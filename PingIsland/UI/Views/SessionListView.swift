@@ -155,7 +155,7 @@ struct SessionListView: View {
                 }
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 10)
         .padding(.vertical, 4)
         .background(
             GeometryReader { geometry in

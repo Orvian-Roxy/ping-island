@@ -13,7 +13,7 @@ enum HoverPreviewDensity: Equatable {
 
     var horizontalPadding: CGFloat {
         switch self {
-        case .regular: 16
+        case .regular: 10
         case .detachedCompact: 12
         }
     }

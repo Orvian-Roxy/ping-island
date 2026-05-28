@@ -65,8 +65,6 @@ class NotchViewModel: ObservableObject {
     // the physical camera housing, so mascot/count content never sits under it.
     private static let physicalNotchContentAllowance: CGFloat =
         defaultClosedWidth - ScreenNotchMetrics.fallbackNotchWidth
-    private static let clickedInstancesPanelWidthRatio: CGFloat = 0.44
-    private static let clickedInstancesPanelMaximumWidth: CGFloat = 520
     private static let detachmentLongPressNarrowedWidthScale: CGFloat = 0.82
     private static let detachmentLongPressMaximumShrink: CGFloat = 56
     @Published private(set) var closedWidth: CGFloat
@@ -196,12 +194,7 @@ class NotchViewModel: ObservableObject {
             switch style {
             case .docked:
                 return CGSize(
-                    width: openReason == .hover
-                        ? min(screenRect.width - 64, 600)
-                        : min(
-                            screenRect.width * Self.clickedInstancesPanelWidthRatio,
-                            Self.clickedInstancesPanelMaximumWidth
-                        ),
+                    width: min(screenRect.width - 64, 600),
                     height: min(maxAllowedHeight, max(closedHeight + 24, measuredHeight))
                 )
             case .detached:
