@@ -31,6 +31,8 @@ class SessionMonitor: ObservableObject {
     private let shouldRefreshUsage: Bool
     private var questionDraftCache = SessionQuestionDraftCache()
     private var telemetryPendingAttentionSessionIDs: Set<String> = []
+    private var codexUsageFileWatcher: CodexUsageFileWatcher?
+    private var lastFileWatcherRefresh: Date = .distantPast
 
     init(
         runtimeCoordinator: any RuntimeCoordinating = RuntimeCoordinator.shared,
@@ -109,6 +111,36 @@ class SessionMonitor: ObservableObject {
             await SessionStore.shared.startLivenessSweep()
         }
 
+        // Proactively discover already-running Claude Code sessions at startup
+        // so they appear immediately instead of waiting for the next hook event.
+        if shouldRefreshUsage {
+            Task { @MainActor [weak self] in
+                let discovered = ClaudeSessionDiscovery.discoverActiveSessions()
+                for entry in discovered {
+                    let event = HookEvent(
+                        sessionId: entry.sessionId,
+                        cwd: entry.cwd,
+                        event: "Notification",
+                        status: "running",
+                        provider: .claude,
+                        clientInfo: SessionClientInfo(
+                            kind: .claudeCode,
+                            profileID: nil,
+                            name: "Claude Code"
+                        ),
+                        pid: Int(entry.pid),
+                        tty: nil,
+                        tool: nil,
+                        toolInput: nil,
+                        toolUseId: nil,
+                        notificationType: "startup-discovery",
+                        message: URL(fileURLWithPath: entry.cwd).lastPathComponent
+                    )
+                    await self?.handleIncomingHookEvent(event)
+                }
+            }
+        }
+
         let handleHookEvent: @Sendable (HookEvent) -> Void = { [self] event in
             Task { @MainActor in
                 await self.handleIncomingHookEvent(event)
@@ -128,6 +160,21 @@ class SessionMonitor: ObservableObject {
 
         Task {
             await CodexAppServerMonitor.shared.start()
+        }
+
+        // Watch Codex rollout files for near-instant usage updates.
+        // Throttled to minimum 5 seconds between file-watcher refreshes
+        // to avoid excessive JSONL parsing overhead.
+        if shouldRefreshUsage {
+            codexUsageFileWatcher = CodexUsageFileWatcher { [weak self] in
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    let now = Date()
+                    guard now.timeIntervalSince(self.lastFileWatcherRefresh) >= 5 else { return }
+                    self.lastFileWatcherRefresh = now
+                    self.refreshUsageState()
+                }
+            }
         }
 
         Task {

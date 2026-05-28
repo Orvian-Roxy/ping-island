@@ -712,7 +712,7 @@ struct NotchView: View {
         HStack {
             if let message = closedCenterMessage {
                 Text(message)
-                    .font(.custom("DepartureMono-Regular", size: 12))
+                    .font(BilingualFont.font(message, size: 13, style: .medium))
                     .foregroundStyle(Color.white.opacity(showClosedActivity ? 0.9 : 0.74))
                     .shadow(color: .white.opacity(showClosedActivity ? 0.9 : 0.74), radius: 0, x: 0.5, y: 0)
                     .lineLimit(1)

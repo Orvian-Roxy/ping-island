@@ -110,7 +110,7 @@ struct SessionListView: View {
     }
 
     private var listContent: some View {
-        LazyVStack(spacing: 2) {
+        LazyVStack(spacing: 4) {
             ForEach(sessionGroups) { group in
                 VStack(spacing: 0) {
                     InstanceRow(
@@ -155,6 +155,7 @@ struct SessionListView: View {
                 }
             }
         }
+        .padding(.horizontal, 16)
         .padding(.vertical, 4)
         .background(
             GeometryReader { geometry in
@@ -701,7 +702,7 @@ struct InstanceRow: View {
     }
 
     private var detailFontSize: CGFloat {
-        max(11, titleFontSize - 2)
+        max(11, titleFontSize - 1)
     }
 
     private var detailsEnabled: Bool {
@@ -729,18 +730,18 @@ struct InstanceRow: View {
     }
 
     private var projectTitleFontSize: CGFloat {
-        max(11, titleFontSize - 1)
+        max(12, titleFontSize)
     }
 
     private var sessionTitleFontSize: CGFloat {
         if usesSingleLineCompactLayout {
-            return max(11, titleFontSize - 1)
+            return max(12, titleFontSize)
         }
-        return max(12, titleFontSize + 1)
+        return max(13, titleFontSize + 1)
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 10) {
+        HStack(alignment: .center, spacing: 12) {
             leadingContent
 
             if isCodexSubagentCompactPresentation {
@@ -756,17 +757,17 @@ struct InstanceRow: View {
                 compactMetaLine
             } else {
                 VStack(alignment: .trailing, spacing: 6) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 4) {
+                        metaBadge(providerLabel, tint: providerColor.opacity(0.2))
+                        if let primarySupplementaryBadge {
+                            supplementaryBadgeView(primarySupplementaryBadge)
+                        }
                         metaBadge(
                             timeLabel,
                             tint: Color.white.opacity(0.1),
                             foreground: .white.opacity(0.64),
                             fontDesign: .monospaced
                         )
-                        metaBadge(providerLabel, tint: providerColor.opacity(0.2))
-                        if let primarySupplementaryBadge {
-                            supplementaryBadgeView(primarySupplementaryBadge)
-                        }
                     }
 
                     trailingActions
@@ -775,8 +776,8 @@ struct InstanceRow: View {
             }
         }
         .padding(.leading, 10)
-        .padding(.trailing, 12)
-        .padding(.vertical, usesSingleLineCompactLayout ? 5 : 8)
+        .padding(.trailing, 10)
+        .padding(.vertical, usesSingleLineCompactLayout ? 4 : 6)
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: session.phase)
         .animation(.spring(response: 0.28, dampingFraction: 0.82), value: isExpanded)
         .saturation(isCollapsedCompactPresentation ? 0 : 1)
@@ -834,7 +835,7 @@ struct InstanceRow: View {
     }
 
     private var baseLeadingContent: some View {
-        HStack(alignment: .center, spacing: 10) {
+        HStack(alignment: .center, spacing: 12) {
             avatarView
 
             leadingTextContent
@@ -846,7 +847,7 @@ struct InstanceRow: View {
     }
 
     private var leadingTextContent: some View {
-        VStack(alignment: .leading, spacing: usesSingleLineCompactLayout ? 0 : 5) {
+        VStack(alignment: .leading, spacing: usesSingleLineCompactLayout ? 0 : 6) {
             if shouldReserveIncomingPreviewLineHeight {
                 reservedPreviewCenteringSpacer
             }
@@ -877,38 +878,37 @@ struct InstanceRow: View {
     private var titleLine: Text {
         if usesCodexSubagentTitleOnlyPresentation || session.shouldHideProjectContextInUI {
             return Text(usesCodexSubagentTitleOnlyPresentation ? session.titleOnlySubagentDisplayTitle : session.displayTitle)
-                .font(.system(size: sessionTitleFontSize, weight: .bold))
+                .font(.system(size: sessionTitleFontSize, weight: .medium))
                 .foregroundColor(.white)
         }
 
         return Text(session.projectName)
-            .font(.system(size: projectTitleFontSize, weight: .semibold))
+            .font(BilingualFont.font(session.projectName, size: projectTitleFontSize))
             .foregroundColor(.white.opacity(0.84))
         + Text(" · ")
-            .font(.system(size: projectTitleFontSize, weight: .bold))
+            .font(.system(size: projectTitleFontSize, weight: .medium))
             .foregroundColor(.white.opacity(0.34))
         + Text(session.displayTitle)
-            .font(.system(size: sessionTitleFontSize, weight: .bold))
+            .font(BilingualFont.font(session.displayTitle, size: sessionTitleFontSize))
             .foregroundColor(.white)
     }
 
     @ViewBuilder
     private var avatarView: some View {
         ZStack(alignment: .bottomTrailing) {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(Color.white.opacity(0.04))
 
             MascotView(
                 kind: settings.mascotKind(for: session.mascotClient),
                 status: MascotStatus(session: session),
-                size: usesSingleLineCompactLayout ? 16 : 18
+                size: 34
             )
-            .padding(6)
 
             avatarStatusBadge
                 .offset(x: 2, y: 2)
         }
-        .frame(width: usesSingleLineCompactLayout ? 30 : 34, height: usesSingleLineCompactLayout ? 30 : 34)
+        .frame(width: 34, height: 34)
     }
 
     @ViewBuilder
@@ -1175,17 +1175,17 @@ struct InstanceRow: View {
 
     @ViewBuilder
     private var previewLinesView: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 2) {
             ForEach(previewLines) { line in
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     if let prefix = line.prefix {
                         Text(prefix)
-                            .font(.system(size: detailFontSize, weight: .semibold))
+                            .font(BilingualFont.font(prefix, size: detailFontSize))
                             .foregroundColor(line.prefixColor)
                     }
 
                     Text(line.text)
-                        .font(.system(size: detailFontSize, weight: .medium))
+                        .font(BilingualFont.font(line.text, size: detailFontSize))
                         .foregroundColor(line.textColor)
                         .lineLimit(1)
                 }
@@ -1416,11 +1416,11 @@ struct InstanceRow: View {
         compact: Bool = false
     ) -> some View {
         Text(text)
-            .font(.system(size: compact ? 7 : 8, weight: .semibold, design: fontDesign))
+            .font(.system(size: compact ? 7 : 8, weight: .medium, design: fontDesign))
             .monospacedDigit()
             .foregroundColor(foreground)
-            .padding(.horizontal, compact ? 5 : 6)
-            .padding(.vertical, compact ? 1 : 3)
+            .padding(.horizontal, compact ? 4 : 5)
+            .padding(.vertical, compact ? 1 : 2)
             .background(tint)
             .clipShape(Capsule())
     }

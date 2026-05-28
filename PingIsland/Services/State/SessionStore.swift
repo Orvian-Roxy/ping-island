@@ -2521,7 +2521,7 @@ actor SessionStore {
             guard !session.needsManualAttention else { continue }
 
             let idleSeconds = Date().timeIntervalSince(session.lastActivity)
-            guard idleSeconds >= 30 else { continue }
+            guard idleSeconds >= 300 else { continue }
 
             if let pid = session.pid, pid > 0 {
                 if Darwin.kill(pid_t(pid), 0) != 0 && errno == ESRCH {
