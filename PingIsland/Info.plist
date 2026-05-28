@@ -45,5 +45,8 @@
     <real>86400</real>
     <key>SUShowReleaseNotes</key>
     <false/>
+
+    <key>ATSApplicationFontsPath</key>
+    <string>Fonts</string>
 </dict>
 </plist>

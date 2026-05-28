@@ -269,19 +269,19 @@ private struct SessionHoverCompactRow: View {
             HoverProviderGlyph(session: session)
 
             VStack(alignment: .leading, spacing: density.rowDetailSpacing) {
-                HStack(alignment: .firstTextBaseline, spacing: density.badgeSpacing) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
                     if !usesTitleOnlySubagentPresentation && !session.shouldHideProjectContextInUI {
                         Text(session.projectName)
-                            .font(.system(size: max(12, settings.contentFontSize), weight: .semibold))
+                            .font(.custom("DepartureMono-Regular", size: max(14, settings.contentFontSize + 2)))
                             .foregroundColor(.white.opacity(0.88))
 
                         Text("·")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.custom("DepartureMono-Regular", size: max(14, settings.contentFontSize + 2)))
                             .foregroundColor(.white.opacity(0.36))
                     }
 
                     Text(usesTitleOnlySubagentPresentation ? session.titleOnlySubagentDisplayTitle : session.displayTitle)
-                        .font(.system(size: max(14, settings.contentFontSize + 2), weight: .bold))
+                        .font(.custom("DepartureMono-Regular", size: max(16, settings.contentFontSize + 4)))
                         .foregroundColor(.white)
                         .lineLimit(1)
                 }
@@ -371,7 +371,7 @@ struct HoverSessionCard: View {
 }
 
 private enum HoverSessionLayout {
-    static let glyphSize: CGFloat = 26
+    static let glyphSize: CGFloat = 38
     static let headerSpacing: CGFloat = 12
     static let headerContentInset: CGFloat = glyphSize + headerSpacing
 }
@@ -383,11 +383,11 @@ private struct HoverConversationCard: View {
     @ObservedObject private var settings = AppSettings.shared
 
     private var userFontSize: CGFloat {
-        compact ? max(11, settings.contentFontSize - 1) : max(12, settings.contentFontSize)
+        compact ? max(13, settings.contentFontSize + 1) : max(14, settings.contentFontSize + 2)
     }
 
     private var assistantFontSize: CGFloat {
-        compact ? max(11, settings.contentFontSize - 2) : max(12, settings.contentFontSize - 1)
+        compact ? max(13, settings.contentFontSize + 1) : max(14, settings.contentFontSize + 2)
     }
 
     var body: some View {
@@ -656,14 +656,14 @@ private struct HoverSessionHeader: View {
                 HoverProviderGlyph(session: session)
 
                 VStack(alignment: .leading, spacing: 5) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
                         if !usesCodexSubagentTitleOnlyPresentation && !session.shouldHideProjectContextInUI {
                             Text(session.projectName)
                                 .font(.system(size: max(13, settings.contentFontSize), weight: .semibold))
                                 .foregroundColor(.white.opacity(0.88))
 
                             Text("·")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.system(size: max(13, settings.contentFontSize), weight: .semibold))
                                 .foregroundColor(.white.opacity(0.42))
                         }
 
@@ -911,7 +911,7 @@ private struct HoverProviderGlyph: View {
             MascotView(
                 kind: settings.mascotKind(for: session.mascotClient),
                 status: MascotStatus(session: session),
-                size: 18
+                size: 34
             )
             .frame(width: HoverSessionLayout.glyphSize, height: HoverSessionLayout.glyphSize)
             .background(attentionTone == nil ? Color.white.opacity(0.04) : Color.clear)
@@ -944,10 +944,10 @@ private struct HoverConversationLine: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(label)
-                .font(.system(size: max(11, fontSize - 1), weight: .semibold))
+                .font(.custom("DepartureMono-Regular", size: max(13, fontSize)))
                 .foregroundColor(labelColor)
 
-            MarkdownText(text, color: textColor, fontSize: fontSize)
+            MarkdownText(text, color: textColor, fontSize: fontSize, fontName: "DepartureMono-Regular")
                 .lineLimit(lineLimit)
         }
     }

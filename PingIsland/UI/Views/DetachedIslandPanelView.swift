@@ -17,7 +17,7 @@ struct DetachedIslandPetMetrics: Equatable {
         self.scale = sanitizedScale
         self.petVisualFrame = 74 * sanitizedScale
         self.petHitFrame = 92 * sanitizedScale
-        self.mascotDisplaySize = 46 * sanitizedScale
+        self.mascotDisplaySize = 62 * sanitizedScale
         self.badgeOffset = CGSize(width: -6 * sanitizedScale, height: -10 * sanitizedScale)
         self.floatingUsageBoltVerticalOffset = 6 * sanitizedScale
     }

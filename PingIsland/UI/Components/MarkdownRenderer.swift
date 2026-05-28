@@ -5,17 +5,19 @@ struct MarkdownText: View {
     let text: String
     let baseColor: Color
     let fontSize: CGFloat
+    let fontName: String?
 
-    init(_ text: String, color: Color = .white.opacity(0.9), fontSize: CGFloat = 13) {
+    init(_ text: String, color: Color = .white.opacity(0.9), fontSize: CGFloat = 13, fontName: String? = nil) {
         self.text = text
         self.baseColor = color
         self.fontSize = fontSize
+        self.fontName = fontName
     }
 
     var body: some View {
         Text(renderedText)
             .foregroundColor(baseColor)
-            .font(.system(size: fontSize))
+            .font(fontName != nil ? .custom(fontName!, size: fontSize) : .system(size: fontSize))
             .textSelection(.enabled)
     }
 
