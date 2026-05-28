@@ -69,22 +69,22 @@ enum HoverPreviewDensity: Equatable {
 
     var badgeHorizontalPadding: CGFloat {
         switch self {
-        case .regular: 8
-        case .detachedCompact: 7
+        case .regular: 5
+        case .detachedCompact: 4
         }
     }
 
     var badgeVerticalPadding: CGFloat {
         switch self {
-        case .regular: 4
-        case .detachedCompact: 3
+        case .regular: 2
+        case .detachedCompact: 2
         }
     }
 
     var badgeFontSize: CGFloat {
         switch self {
-        case .regular: 9
-        case .detachedCompact: 8
+        case .regular: 8
+        case .detachedCompact: 7
         }
     }
 
@@ -206,7 +206,7 @@ struct SessionHoverPreviewView: View {
                !session.cwd.isEmpty,
                session.cwd != "/" {
                 Text(session.cwd)
-                    .font(.system(size: max(11, settings.contentFontSize - 2), weight: .medium, design: .monospaced))
+                    .font(.custom("DepartureMono-Regular", size: max(11, settings.contentFontSize - 2)))
                     .foregroundColor(.white.opacity(0.36))
                     .lineLimit(1)
             }
@@ -272,16 +272,16 @@ private struct SessionHoverCompactRow: View {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     if !usesTitleOnlySubagentPresentation && !session.shouldHideProjectContextInUI {
                         Text(session.projectName)
-                            .font(.custom("DepartureMono-Regular", size: max(14, settings.contentFontSize + 2)))
+                            .font(.custom("DepartureMono-Regular", size: max(12, settings.contentFontSize)))
                             .foregroundColor(.white.opacity(0.88))
 
                         Text("·")
-                            .font(.custom("DepartureMono-Regular", size: max(14, settings.contentFontSize + 2)))
+                            .font(.custom("DepartureMono-Regular", size: max(12, settings.contentFontSize)))
                             .foregroundColor(.white.opacity(0.36))
                     }
 
                     Text(usesTitleOnlySubagentPresentation ? session.titleOnlySubagentDisplayTitle : session.displayTitle)
-                        .font(.custom("DepartureMono-Regular", size: max(16, settings.contentFontSize + 4)))
+                        .font(.custom("DepartureMono-Regular", size: max(13, settings.contentFontSize + 1)))
                         .foregroundColor(.white)
                         .lineLimit(1)
                 }
@@ -318,7 +318,7 @@ struct HoverSessionCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 8) {
             if session.needsApprovalResponse {
                 HoverSessionHeader(session: session)
 
@@ -371,8 +371,8 @@ struct HoverSessionCard: View {
 }
 
 private enum HoverSessionLayout {
-    static let glyphSize: CGFloat = 38
-    static let headerSpacing: CGFloat = 12
+    static let glyphSize: CGFloat = 34
+    static let headerSpacing: CGFloat = 8
     static let headerContentInset: CGFloat = glyphSize + headerSpacing
 }
 
@@ -383,15 +383,15 @@ private struct HoverConversationCard: View {
     @ObservedObject private var settings = AppSettings.shared
 
     private var userFontSize: CGFloat {
-        compact ? max(13, settings.contentFontSize + 1) : max(14, settings.contentFontSize + 2)
+        compact ? 10 : 11
     }
 
     private var assistantFontSize: CGFloat {
-        compact ? max(13, settings.contentFontSize + 1) : max(14, settings.contentFontSize + 2)
+        compact ? 10 : 11
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 8 : 10) {
+        VStack(alignment: .leading, spacing: compact ? 4 : 6) {
             if let userText = snapshot.userText {
                 HoverConversationLine(
                     label: "你：",
@@ -420,15 +420,15 @@ private struct HoverConversationCard: View {
                !session.cwd.isEmpty,
                session.cwd != "/" {
                 Text(session.cwd)
-                    .font(.system(size: max(10, settings.contentFontSize - 2), weight: .medium, design: .monospaced))
+                    .font(.custom("DepartureMono-Regular", size: max(10, settings.contentFontSize - 2)))
                     .foregroundColor(.white.opacity(0.3))
                     .lineLimit(1)
                     .padding(.top, 2)
             }
         }
-        .padding(.horizontal, compact ? 0 : 16)
-        .padding(.top, compact ? 0 : 4)
-        .padding(.bottom, compact ? 0 : 16)
+        .padding(.horizontal, compact ? 0 : 12)
+        .padding(.top, compact ? 0 : 2)
+        .padding(.bottom, compact ? 0 : 10)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -464,15 +464,15 @@ private struct HoverApprovalCard: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(verbatim: AppLocalization.format("%@ 请求批准", providerLabel))
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.custom("DepartureMono-Regular", size: 14))
                     .foregroundColor(.white)
 
                 Text(toolLabel)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.custom("DepartureMono-Regular", size: 13))
                     .foregroundColor(TerminalColors.amber.opacity(0.95))
 
                 Text(detailText)
-                    .font(.system(size: 11, weight: .medium, design: session.pendingToolInput == nil ? .default : .monospaced))
+                    .font(.custom("DepartureMono-Regular", size: 11))
                     .foregroundColor(.white.opacity(0.68))
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -523,10 +523,10 @@ private struct HoverQuestionInterventionCard: View {
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(intervention.title)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.custom("DepartureMono-Regular", size: 14))
                         .foregroundColor(.white)
                     Text(intervention.message)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.custom("DepartureMono-Regular", size: 12))
                         .foregroundColor(.white.opacity(0.72))
                 }
 
@@ -552,7 +552,7 @@ private struct HoverQuestionInterventionCard: View {
 
                     if let statusMessage = intervention.externalContinuationStatusMessage {
                         Text(statusMessage)
-                            .font(.system(size: 11))
+                            .font(.custom("DepartureMono-Regular", size: 11))
                             .foregroundColor(.white.opacity(0.62))
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -630,7 +630,7 @@ private struct HoverApprovalButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 12, weight: .semibold))
+            .font(.custom("DepartureMono-Regular", size: 12))
             .foregroundColor(foreground.opacity(configuration.isPressed ? 0.75 : 1))
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -651,24 +651,24 @@ private struct HoverSessionHeader: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: showPath ? 8 : 0) {
+        VStack(alignment: .leading, spacing: showPath ? 6 : 0) {
             HStack(alignment: .center, spacing: HoverSessionLayout.headerSpacing) {
                 HoverProviderGlyph(session: session)
 
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
                         if !usesCodexSubagentTitleOnlyPresentation && !session.shouldHideProjectContextInUI {
                             Text(session.projectName)
-                                .font(.system(size: max(13, settings.contentFontSize), weight: .semibold))
+                                .font(.custom("DepartureMono-Regular", size: max(12, settings.contentFontSize)))
                                 .foregroundColor(.white.opacity(0.88))
 
                             Text("·")
-                                .font(.system(size: max(13, settings.contentFontSize), weight: .semibold))
+                                .font(.custom("DepartureMono-Regular", size: max(12, settings.contentFontSize)))
                                 .foregroundColor(.white.opacity(0.42))
                         }
 
                         Text(usesCodexSubagentTitleOnlyPresentation ? session.titleOnlySubagentDisplayTitle : session.displayTitle)
-                            .font(.system(size: max(15, settings.contentFontSize + 3), weight: .bold))
+                            .font(.custom("DepartureMono-Regular", size: max(13, settings.contentFontSize + 1)))
                             .foregroundColor(.white)
                             .lineLimit(1)
                     }
@@ -689,7 +689,7 @@ private struct HoverSessionHeader: View {
                !session.cwd.isEmpty,
                session.cwd != "/" {
                 Text(session.cwd)
-                    .font(.system(size: max(11, settings.contentFontSize - 2), weight: .medium, design: .monospaced))
+                    .font(.custom("DepartureMono-Regular", size: max(11, settings.contentFontSize - 2)))
                     .foregroundColor(.white.opacity(0.36))
                     .lineLimit(1)
             }
@@ -714,17 +714,17 @@ private struct HoverSessionPreviewLines: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: compact ? 4 : 8) {
+        VStack(alignment: .leading, spacing: compact ? 2 : 4) {
             ForEach(lines) { line in
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
                     if let prefix = line.prefix {
                         Text(prefix)
-                            .font(.system(size: compact ? max(10, settings.contentFontSize - 2) : max(11, settings.contentFontSize - 1), weight: .semibold))
+                            .font(.custom("DepartureMono-Regular", size: compact ? 10 : 11))
                             .foregroundColor(line.prefixColor)
                     }
 
                     Text(line.text)
-                        .font(.system(size: compact ? max(10, settings.contentFontSize - 2) : max(11, settings.contentFontSize - 1), weight: .medium))
+                        .font(.custom("DepartureMono-Regular", size: compact ? 10 : 11))
                         .foregroundColor(line.color)
                         .lineLimit(compact ? 1 : 2)
                 }
@@ -803,7 +803,7 @@ private struct HoverSessionBadges: View {
         fontDesign: Font.Design = .default
     ) -> some View {
         Text(text)
-            .font(.system(size: density.badgeFontSize, weight: .semibold, design: fontDesign))
+            .font(.custom("DepartureMono-Regular", size: density.badgeFontSize))
             .monospacedDigit()
             .foregroundColor(foreground)
             .padding(.horizontal, density.badgeHorizontalPadding)
@@ -818,7 +818,7 @@ private struct HoverSessionBadges: View {
 
     private func remoteSessionBadge() -> some View {
         Image(systemName: "cloud.fill")
-            .font(.system(size: density.badgeFontSize, weight: .semibold))
+            .font(.system(size: density.badgeFontSize))
             .foregroundColor(.white.opacity(0.92))
             .frame(width: density.remoteBadgeSize, height: density.remoteBadgeSize)
             .background(Color(red: 0.42, green: 0.70, blue: 0.98).opacity(0.26))
@@ -878,7 +878,7 @@ private struct HoverSubagentBadges: View {
         fontDesign: Font.Design = .default
     ) -> some View {
         Text(text)
-            .font(.system(size: density.badgeFontSize, weight: .semibold, design: fontDesign))
+            .font(.custom("DepartureMono-Regular", size: density.badgeFontSize))
             .monospacedDigit()
             .foregroundColor(foreground)
             .padding(.horizontal, density.badgeHorizontalPadding)
@@ -944,7 +944,7 @@ private struct HoverConversationLine: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(label)
-                .font(.custom("DepartureMono-Regular", size: max(13, fontSize)))
+                .font(.custom("DepartureMono-Regular", size: fontSize))
                 .foregroundColor(labelColor)
 
             MarkdownText(text, color: textColor, fontSize: fontSize, fontName: "DepartureMono-Regular")
