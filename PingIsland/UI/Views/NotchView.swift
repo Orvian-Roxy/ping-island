@@ -62,7 +62,9 @@ struct NotchView: View {
 
     @Namespace private var activityNamespace
 
-    private let petIconSize: CGFloat = 16
+    private var petIconSize: CGFloat {
+        max(16, sideWidth - 4)
+    }
 
     /// Whether any tracked session is currently processing or compacting
     private var isAnyProcessing: Bool {

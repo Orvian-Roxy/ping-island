@@ -432,7 +432,9 @@ struct MascotView: View {
         let isIdleProtectionActive = settings.idleAutoRoutePromptsToTerminalActive
 
         ZStack {
-            if isDragging || status == .dragging {
+            if kind == .claude {
+                gifMascotScene
+            } else if isDragging || status == .dragging {
                 draggingScene(time: renderTime)
             } else {
                 switch status {
@@ -454,6 +456,25 @@ struct MascotView: View {
         .frame(width: size, height: size)
         .clipped()
         .accessibilityLabel(accessibilityLabel(isIdleProtectionActive: isIdleProtectionActive))
+    }
+
+    private var gifMascotScene: some View {
+        let gifName: String = switch status {
+        case .idle: "idle"
+        case .working: "working"
+        case .warning: "warning"
+        case .dragging: "dragging"
+        }
+
+        return ZStack {
+            if status == .warning {
+                AlertHalo(tint: kind.alertColor, size: size, time: nil)
+            }
+            AnimatedGIFView(gifName: gifName, size: size)
+            if status == .idle {
+                FloatingZOverlay(size: size, time: nil)
+            }
+        }
     }
 
     private func accessibilityLabel(isIdleProtectionActive: Bool) -> String {
