@@ -120,10 +120,14 @@ enum CodexUsageLoader {
             return lhs.modifiedAt > rhs.modifiedAt
         }
 
+        // Only check the most recent candidates to avoid reading all files
+        let maxCandidates = 5
+        let recentCandidates = Array(sortedCandidates.prefix(maxCandidates))
+
         var bestSnapshot: CodexUsageSnapshot?
         var bestCapturedAt: Date = .distantPast
 
-        for candidate in sortedCandidates {
+        for candidate in recentCandidates {
             guard let snapshot = loadLatestSnapshot(from: candidate.fileURL, modifiedAt: candidate.modifiedAt) else {
                 continue
             }
@@ -138,7 +142,23 @@ enum CodexUsageLoader {
     }
 
     private nonisolated static func loadLatestSnapshot(from fileURL: URL, modifiedAt: Date) -> CodexUsageSnapshot? {
-        guard let contents = try? String(contentsOf: fileURL, encoding: .utf8) else {
+        // Read only the tail of the file to find the latest snapshot
+        // This avoids reading the entire file which can be large
+        guard let fileHandle = try? FileHandle(forReadingFrom: fileURL) else {
+            return nil
+        }
+        defer { try? fileHandle.close() }
+
+        // Read last 64KB of the file (enough for recent events)
+        let tailSize: UInt64 = 64 * 1024
+        guard let fileSize = try? fileHandle.seekToEnd() else {
+            return nil
+        }
+        let offset = fileSize > tailSize ? fileSize - tailSize : 0
+        fileHandle.seek(toFileOffset: offset)
+
+        let data = (try? fileHandle.readToEnd()) ?? Data()
+        guard let contents = String(data: data, encoding: .utf8) else {
             return nil
         }
 

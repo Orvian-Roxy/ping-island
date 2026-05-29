@@ -33,6 +33,8 @@ class SessionMonitor: ObservableObject {
     private var telemetryPendingAttentionSessionIDs: Set<String> = []
     private var codexUsageFileWatcher: CodexUsageFileWatcher?
     private var lastFileWatcherRefresh: Date = .distantPast
+    private var lastUsageRefreshTime: Date = .distantPast
+    private let usageRefreshTTL: TimeInterval = 30  // 30 seconds TTL
 
     init(
         runtimeCoordinator: any RuntimeCoordinating = RuntimeCoordinator.shared,
@@ -345,7 +347,14 @@ class SessionMonitor: ObservableObject {
         }
     }
 
-    func refreshUsageState() {
+    func refreshUsageState(force: Bool = false) {
+        // Skip if refreshed recently (unless forced)
+        let now = Date()
+        guard force || now.timeIntervalSince(lastUsageRefreshTime) >= usageRefreshTTL else {
+            return
+        }
+        lastUsageRefreshTime = now
+
         usageRefreshTask?.cancel()
         usageRefreshTask = Task { [weak self] in
             guard let self else { return }
