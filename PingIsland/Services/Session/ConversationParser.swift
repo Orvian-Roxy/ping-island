@@ -41,15 +41,17 @@ actor ConversationParser {
     /// State for incremental JSONL parsing
     private struct IncrementalParseState {
         var lastFileOffset: UInt64 = 0
-        var messages: [ChatMessage] = []
         var seenToolIds: Set<String> = []
         var toolIdToName: [String: String] = [:]  // Map tool_use_id to tool name
         var completedToolIds: Set<String> = []  // Tools that have received results
-        var toolResults: [String: ToolResult] = [:]  // Tool results keyed by tool_use_id
-        var structuredResults: [String: ToolResultData] = [:]  // Structured results keyed by tool_use_id
         var lastClearOffset: UInt64 = 0  // Offset of last /clear command (0 = none or at start)
         var clearPending: Bool = false  // True if a /clear was just detected
         var summaryText: String? = nil  // Summary from "type":"summary" lines
+        var lastUserRole: String? = nil  // lastMessageRole tracking
+        var lastUserText: String? = nil  // lastMessage text
+        var firstUserText: String? = nil  // firstUserMessage
+        var lastUserDate: Date? = nil  // lastUserMessageDate
+        var lastToolName: String? = nil  // lastToolName
     }
 
     private enum TranscriptFormat {
@@ -63,27 +65,6 @@ actor ConversationParser {
         "askfollowupquestion"
     ]
 
-    /// Parsed tool result data
-    struct ToolResult {
-        let content: String?
-        let stdout: String?
-        let stderr: String?
-        let isError: Bool
-        let isInterrupted: Bool
-
-        init(content: String?, stdout: String?, stderr: String?, isError: Bool) {
-            self.content = content
-            self.stdout = stdout
-            self.stderr = stderr
-            self.isError = isError
-            // Detect if this was an interrupt or rejection (various formats)
-            self.isInterrupted = isError && (
-                content?.contains("Interrupted by user") == true ||
-                content?.contains("interrupted by user") == true ||
-                content?.contains("user doesn't want to proceed") == true
-            )
-        }
-    }
 
     /// Parse a JSONL file to extract conversation info
     /// Uses caching based on file modification time
@@ -307,85 +288,65 @@ actor ConversationParser {
 
     // MARK: - Full Conversation Parsing
 
-    /// Parse full conversation history for chat view (returns ALL messages - use sparingly)
-    func parseFullConversation(sessionId: String, cwd: String, explicitFilePath: String? = nil) -> [ChatMessage] {
+    /// Parse full conversation history for tool tracking and conversation info (no message accumulation)
+    func parseFullConversation(sessionId: String, cwd: String, explicitFilePath: String? = nil) {
         let sessionFile = Self.sessionFilePath(sessionId: sessionId, cwd: cwd, explicitFilePath: explicitFilePath)
         let transcriptFormat = Self.transcriptFormat(for: sessionFile)
 
         guard FileManager.default.fileExists(atPath: sessionFile) else {
-            return []
+            return
         }
 
         if transcriptFormat == .codeBuddyHistory {
             let snapshot = parseCodeBuddyHistorySnapshot(filePath: sessionFile)
             var state = incrementalState[sessionId] ?? IncrementalParseState()
-            state.messages = snapshot.messages
             state.completedToolIds = snapshot.completedToolIds
-            state.toolResults = snapshot.toolResults
-            state.structuredResults = snapshot.structuredResults
             incrementalState[sessionId] = state
-            return snapshot.messages
+            return
         }
 
         var state = incrementalState[sessionId] ?? IncrementalParseState()
-        _ = parseNewLines(filePath: sessionFile, state: &state, transcriptFormat: transcriptFormat)
+        parseNewLines(filePath: sessionFile, state: &state, transcriptFormat: transcriptFormat)
         incrementalState[sessionId] = state
-
-        return state.messages
     }
 
     /// Result of incremental parsing
     struct IncrementalParseResult {
-        let newMessages: [ChatMessage]
-        let allMessages: [ChatMessage]
         let completedToolIds: Set<String>
-        let toolResults: [String: ToolResult]
-        let structuredResults: [String: ToolResultData]
         let clearDetected: Bool
         let conversationInfo: ConversationInfo
     }
 
-    /// Parse only NEW messages since last call (efficient incremental updates)
+    /// Parse only NEW lines since last call (efficient incremental updates)
     func parseIncremental(sessionId: String, cwd: String, explicitFilePath: String? = nil) -> IncrementalParseResult {
         let sessionFile = Self.sessionFilePath(sessionId: sessionId, cwd: cwd, explicitFilePath: explicitFilePath)
         let transcriptFormat = Self.transcriptFormat(for: sessionFile)
 
+        let emptyInfo = ConversationInfo(summary: nil, lastMessage: nil, lastMessageRole: nil, lastToolName: nil, firstUserMessage: nil, lastUserMessageDate: nil)
+
         guard FileManager.default.fileExists(atPath: sessionFile) else {
             return IncrementalParseResult(
-                newMessages: [],
-                allMessages: [],
                 completedToolIds: [],
-                toolResults: [:],
-                structuredResults: [:],
                 clearDetected: false,
-                conversationInfo: ConversationInfo(summary: nil, lastMessage: nil, lastMessageRole: nil, lastToolName: nil, firstUserMessage: nil, lastUserMessageDate: nil)
+                conversationInfo: emptyInfo
             )
         }
 
         if transcriptFormat == .codeBuddyHistory {
             var state = incrementalState[sessionId] ?? IncrementalParseState()
-            let existingMessageIDs = Set(state.messages.map(\.id))
             let snapshot = parseCodeBuddyHistorySnapshot(filePath: sessionFile)
-            let newMessages = snapshot.messages.filter { !existingMessageIDs.contains($0.id) }
-            state.messages = snapshot.messages
             state.completedToolIds = snapshot.completedToolIds
-            state.toolResults = snapshot.toolResults
-            state.structuredResults = snapshot.structuredResults
             incrementalState[sessionId] = state
 
             return IncrementalParseResult(
-                newMessages: newMessages,
-                allMessages: snapshot.messages,
                 completedToolIds: snapshot.completedToolIds,
-                toolResults: snapshot.toolResults,
-                structuredResults: snapshot.structuredResults,
                 clearDetected: false,
-                conversationInfo: buildConversationInfo(from: state)
+                conversationInfo: snapshot.conversationInfo
             )
         }
 
         var state = incrementalState[sessionId] ?? IncrementalParseState()
-        let newMessages = parseNewLines(filePath: sessionFile, state: &state, transcriptFormat: transcriptFormat)
+        parseNewLines(filePath: sessionFile, state: &state, transcriptFormat: transcriptFormat)
         let clearDetected = state.clearPending
         if clearDetected {
             state.clearPending = false
@@ -393,24 +354,21 @@ actor ConversationParser {
         incrementalState[sessionId] = state
 
         return IncrementalParseResult(
-            newMessages: newMessages,
-            allMessages: state.messages,
             completedToolIds: state.completedToolIds,
-            toolResults: state.toolResults,
-            structuredResults: state.structuredResults,
             clearDetected: clearDetected,
             conversationInfo: buildConversationInfo(from: state)
         )
     }
 
-    /// Parse only new lines since last read (incremental)
+    /// Parse only new lines since last read (incremental).
+    /// Updates state for tool tracking, conversation info, and /clear detection.
     private func parseNewLines(
         filePath: String,
         state: inout IncrementalParseState,
         transcriptFormat: TranscriptFormat
-    ) -> [ChatMessage] {
+    ) {
         guard let fileHandle = FileHandle(forReadingAtPath: filePath) else {
-            return []
+            return
         }
         defer { try? fileHandle.close() }
 
@@ -418,7 +376,7 @@ actor ConversationParser {
         do {
             fileSize = try fileHandle.seekToEnd()
         } catch {
-            return []
+            return
         }
 
         if fileSize < state.lastFileOffset {
@@ -426,49 +384,51 @@ actor ConversationParser {
         }
 
         if fileSize == state.lastFileOffset {
-            return state.messages
+            return
         }
 
         do {
             try fileHandle.seek(toOffset: state.lastFileOffset)
         } catch {
-            return state.messages
+            return
         }
 
         guard let newData = try? fileHandle.readToEnd(),
               let newContent = String(data: newData, encoding: .utf8) else {
-            return state.messages
+            return
         }
 
         state.clearPending = false
         let isIncrementalRead = state.lastFileOffset > 0
         let lines = newContent.components(separatedBy: "\n")
-        var newMessages: [ChatMessage] = []
 
         if transcriptFormat == .openClaw {
             for line in lines where !line.isEmpty {
                 guard let lineData = line.data(using: .utf8),
-                      let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
-                      let message = parseOpenClawMessageLine(json) else {
+                      let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] else {
                     continue
                 }
-                newMessages.append(message)
-                state.messages.append(message)
+                extractOpenClawConversationInfo(from: json, state: &state)
             }
 
             state.lastFileOffset = fileSize
-            return newMessages
+            return
         }
+
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
 
         for line in lines where !line.isEmpty {
             if line.contains("<command-name>/clear</command-name>") {
-                state.messages = []
                 state.seenToolIds = []
                 state.toolIdToName = [:]
                 state.completedToolIds = []
-                state.toolResults = [:]
-                state.structuredResults = [:]
                 state.summaryText = nil
+                state.lastUserRole = nil
+                state.lastUserText = nil
+                state.firstUserText = nil
+                state.lastUserDate = nil
+                state.lastToolName = nil
 
                 if isIncrementalRead {
                     state.clearPending = true
@@ -483,38 +443,21 @@ actor ConversationParser {
                    let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
                    let messageDict = json["message"] as? [String: Any],
                    let contentArray = messageDict["content"] as? [[String: Any]] {
-                    let toolUseResult = json["toolUseResult"] as? [String: Any]
-                    let topLevelToolName = json["toolName"] as? String
-                    let stdout = toolUseResult?["stdout"] as? String
-                    let stderr = toolUseResult?["stderr"] as? String
-
                     for block in contentArray {
                         if block["type"] as? String == "tool_result",
                            let toolUseId = block["tool_use_id"] as? String {
                             state.completedToolIds.insert(toolUseId)
-
-                            let content = block["content"] as? String
-                            let isError = block["is_error"] as? Bool ?? false
-                            state.toolResults[toolUseId] = ToolResult(
-                                content: content,
-                                stdout: stdout,
-                                stderr: stderr,
-                                isError: isError
-                            )
-
-                            let toolName = topLevelToolName ?? state.toolIdToName[toolUseId]
-
-                            if let toolUseResult = toolUseResult,
-                               let name = toolName {
-                                let structured = Self.parseStructuredResult(
-                                    toolName: name,
-                                    toolUseResult: toolUseResult,
-                                    isError: isError
-                                )
-                                state.structuredResults[toolUseId] = structured
-                            }
                         }
                     }
+                }
+                // Update lastMessageRole to "tool" for tool results
+                if let lineData = line.data(using: .utf8),
+                   let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
+                   let toolName = json["toolName"] as? String {
+                    state.lastUserRole = "tool"
+                    state.lastToolName = toolName
+                    // Use toolName as lastMessage for tool results
+                    state.lastUserText = toolName
                 }
             } else if line.contains("\"type\":\"summary\"") {
                 if let lineData = line.data(using: .utf8),
@@ -524,16 +467,13 @@ actor ConversationParser {
                 }
             } else if line.contains("\"type\":\"user\"") || line.contains("\"type\":\"assistant\"") {
                 if let lineData = line.data(using: .utf8),
-                   let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
-                   let message = parseMessageLine(json, seenToolIds: &state.seenToolIds, toolIdToName: &state.toolIdToName) {
-                    newMessages.append(message)
-                    state.messages.append(message)
+                   let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] {
+                    extractClaudeLikeConversationInfo(from: json, state: &state, formatter: formatter)
                 }
             }
         }
 
         state.lastFileOffset = fileSize
-        return newMessages
     }
 
     /// Get set of completed tool IDs for a session
@@ -541,54 +481,134 @@ actor ConversationParser {
         return incrementalState[sessionId]?.completedToolIds ?? []
     }
 
-    /// Get tool results for a session
-    func toolResults(for sessionId: String) -> [String: ToolResult] {
-        return incrementalState[sessionId]?.toolResults ?? [:]
-    }
-
-    /// Get structured tool results for a session
-    func structuredResults(for sessionId: String) -> [String: ToolResultData] {
-        return incrementalState[sessionId]?.structuredResults ?? [:]
-    }
-
-    /// Build ConversationInfo from the accumulated messages in incremental state.
+    /// Build ConversationInfo from the incremental state fields.
     /// This avoids a full-file re-read via parse() after incremental parsing.
     private func buildConversationInfo(from state: IncrementalParseState) -> ConversationInfo {
-        let firstUserText = state.messages.first(where: { $0.role == .user })?.textContent
-        let firstUserMsg = firstUserText.map { Self.truncateMessage($0, maxLength: 50) } ?? nil
+        return ConversationInfo(
+            summary: state.summaryText,
+            lastMessage: Self.truncateMessage(state.lastUserText, maxLength: 80),
+            lastMessageRole: state.lastUserRole,
+            lastToolName: state.lastToolName,
+            firstUserMessage: state.firstUserText,
+            lastUserMessageDate: state.lastUserDate
+        )
+    }
 
-        let lastMsg = state.messages.last
-        let lastText = lastMsg?.textContent
+    /// Extract conversation info from a Claude-like JSONL line (user/assistant type)
+    private func extractClaudeLikeConversationInfo(
+        from json: [String: Any],
+        state: inout IncrementalParseState,
+        formatter: ISO8601DateFormatter
+    ) {
+        guard let type = json["type"] as? String else { return }
+        if json["isMeta"] as? Bool == true { return }
+        guard let messageDict = json["message"] as? [String: Any] else { return }
 
-        var lastRole: String? = nil
-        if let role = lastMsg?.role {
-            switch role {
-            case .user: lastRole = "user"
-            case .assistant: lastRole = "assistant"
-            case .system: lastRole = nil
+        let role: String = type == "user" ? "user" : "assistant"
+
+        // Extract text content and tool use info from content blocks
+        var displayText: String? = nil
+        var toolName: String? = nil
+
+        if let content = messageDict["content"] as? String {
+            if !content.hasPrefix("<command-name>") && !content.hasPrefix("<local-command") && !content.hasPrefix("Caveat:") {
+                if let sanitized = SessionTextSanitizer.sanitizedDisplayText(content) {
+                    if !sanitized.hasPrefix("[Request interrupted by user") {
+                        displayText = sanitized
+                    }
+                }
+            }
+        } else if let contentArray = messageDict["content"] as? [[String: Any]] {
+            for block in contentArray.reversed() {
+                if let blockType = block["type"] as? String {
+                    switch blockType {
+                    case "text":
+                        if let text = block["text"] as? String,
+                           let sanitized = SessionTextSanitizer.sanitizedDisplayText(text) {
+                            if !sanitized.hasPrefix("[Request interrupted by user") {
+                                displayText = sanitized
+                            }
+                        }
+                    case "tool_use":
+                        if let tId = block["id"] as? String {
+                            if !state.seenToolIds.contains(tId) {
+                                state.seenToolIds.insert(tId)
+                                if let tName = block["name"] as? String {
+                                    state.toolIdToName[tId] = tName
+                                }
+                            }
+                        }
+                        if toolName == nil, let tName = block["name"] as? String {
+                            toolName = tName
+                        }
+                    default:
+                        break
+                    }
+                }
             }
         }
 
-        var lastTool: String? = nil
-        if let lastMessage = state.messages.last {
-            for block in lastMessage.content.reversed() {
-                if case .toolUse(let toolBlock) = block {
-                    lastTool = toolBlock.name
+        // Update state
+        if role == "user", displayText != nil {
+            if state.firstUserText == nil {
+                state.firstUserText = Self.truncateMessage(displayText, maxLength: 50)
+            }
+            if let timestampStr = json["timestamp"] as? String {
+                state.lastUserDate = formatter.date(from: timestampStr)
+            }
+        }
+
+        if let displayText {
+            state.lastUserRole = role
+            state.lastUserText = displayText
+        }
+
+        if let toolName {
+            state.lastToolName = toolName
+            state.lastUserRole = "tool"
+            state.lastUserText = toolName
+        }
+    }
+
+    /// Extract conversation info from an OpenClaw JSONL line
+    private func extractOpenClawConversationInfo(
+        from json: [String: Any],
+        state: inout IncrementalParseState
+    ) {
+        guard json["type"] as? String == "message",
+              let messageDict = json["message"] as? [String: Any],
+              let roleString = messageDict["role"] as? String else {
+            return
+        }
+
+        var text: String? = nil
+        if let contentArray = messageDict["content"] as? [[String: Any]] {
+            for block in contentArray {
+                if block["type"] as? String == "text",
+                   let t = block["text"] as? String,
+                   let sanitized = SessionTextSanitizer.sanitizedDisplayText(t),
+                   !sanitized.isEmpty {
+                    text = sanitized
                     break
                 }
             }
         }
 
-        let lastUserDate = state.messages.last(where: { $0.role == .user })?.timestamp
+        guard let text, !text.isEmpty else { return }
 
-        return ConversationInfo(
-            summary: state.summaryText,
-            lastMessage: Self.truncateMessage(lastText, maxLength: 80),
-            lastMessageRole: lastRole,
-            lastToolName: lastTool,
-            firstUserMessage: firstUserMsg,
-            lastUserMessageDate: lastUserDate
-        )
+        state.lastUserRole = roleString
+        state.lastUserText = text
+
+        if roleString == "user" {
+            if state.firstUserText == nil {
+                state.firstUserText = Self.truncateMessage(text, maxLength: 50)
+            }
+            if let timestampStr = json["timestamp"] as? String {
+                let formatter = ISO8601DateFormatter()
+                formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+                state.lastUserDate = formatter.date(from: timestampStr)
+            }
+        }
     }
 
     /// Reset incremental state for a session (call when reloading)
@@ -691,6 +711,52 @@ actor ConversationParser {
         return .claudeLike
     }
 
+    /// Parse a single OpenClaw JSONL line into a ChatMessage
+    private func parseOpenClawMessageLine(_ json: [String: Any]) -> ChatMessage? {
+        guard json["type"] as? String == "message",
+              let messageDict = json["message"] as? [String: Any],
+              let roleString = messageDict["role"] as? String else {
+            return nil
+        }
+
+        let chatRole: ChatRole
+        switch roleString {
+        case "user": chatRole = .user
+        case "assistant": chatRole = .assistant
+        default: return nil
+        }
+
+        var blocks: [MessageBlock] = []
+        if let contentArray = messageDict["content"] as? [[String: Any]] {
+            for block in contentArray {
+                if block["type"] as? String == "text",
+                   let text = block["text"] as? String,
+                   let sanitized = SessionTextSanitizer.sanitizedDisplayText(text),
+                   !sanitized.isEmpty {
+                    blocks.append(.text(sanitized))
+                }
+            }
+        }
+
+        guard !blocks.isEmpty else { return nil }
+
+        let timestamp: Date?
+        if let timestampStr = json["timestamp"] as? String {
+            let formatter = ISO8601DateFormatter()
+            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            timestamp = formatter.date(from: timestampStr)
+        } else {
+            timestamp = nil
+        }
+
+        return ChatMessage(
+            id: UUID().uuidString,
+            role: chatRole,
+            timestamp: timestamp ?? Date(),
+            content: blocks
+        )
+    }
+
     private func parseOpenClawContent(_ content: String) -> ConversationInfo {
         let lines = content.components(separatedBy: "\n").filter { !$0.isEmpty }
 
@@ -730,59 +796,13 @@ actor ConversationParser {
     }
 
     private struct CodeBuddyHistorySnapshot {
-        let messages: [ChatMessage]
         let completedToolIds: Set<String>
-        let toolResults: [String: ToolResult]
-        let structuredResults: [String: ToolResultData]
+        let conversationInfo: ConversationInfo
     }
 
     private func parseCodeBuddyHistory(filePath: String) -> ConversationInfo {
         let snapshot = parseCodeBuddyHistorySnapshot(filePath: filePath)
-
-        var firstUserMessage: String?
-        var lastMessage: String?
-        var lastMessageRole: String?
-        var lastToolName: String?
-        var lastUserMessageDate: Date?
-
-        for message in snapshot.messages {
-            if firstUserMessage == nil,
-               message.role == .user,
-               !message.textContent.isEmpty {
-                firstUserMessage = Self.truncateMessage(message.textContent, maxLength: 50)
-            }
-
-            if message.role == .user, !message.textContent.isEmpty {
-                lastUserMessageDate = message.timestamp
-            }
-        }
-
-        for message in snapshot.messages.reversed() {
-            if let toolBlock = message.content.reversed().compactMap({ block -> ToolUseBlock? in
-                guard case .toolUse(let tool) = block else { return nil }
-                return tool
-            }).first {
-                lastMessage = toolBlock.preview
-                lastMessageRole = "tool"
-                lastToolName = toolBlock.name
-                break
-            }
-
-            let text = Self.truncateMessage(message.textContent, maxLength: 80)
-            guard let text, !text.isEmpty else { continue }
-            lastMessage = text
-            lastMessageRole = message.role.rawValue
-            break
-        }
-
-        return ConversationInfo(
-            summary: nil,
-            lastMessage: lastMessage,
-            lastMessageRole: lastMessageRole,
-            lastToolName: lastToolName,
-            firstUserMessage: firstUserMessage,
-            lastUserMessageDate: lastUserMessageDate
-        )
+        return snapshot.conversationInfo
     }
 
     private func parseCodeBuddyHistorySnapshot(filePath: String) -> CodeBuddyHistorySnapshot {
@@ -791,10 +811,8 @@ actor ConversationParser {
             let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else {
             return CodeBuddyHistorySnapshot(
-                messages: [],
                 completedToolIds: [],
-                toolResults: [:],
-                structuredResults: [:]
+                conversationInfo: ConversationInfo(summary: nil, lastMessage: nil, lastMessageRole: nil, lastToolName: nil, firstUserMessage: nil, lastUserMessageDate: nil)
             )
         }
 
@@ -818,9 +836,13 @@ actor ConversationParser {
         var seenToolIDs: Set<String> = []
         var toolIDToName: [String: String] = [:]
         var completedToolIDs: Set<String> = []
-        var toolResults: [String: ToolResult] = [:]
-        var structuredResults: [String: ToolResultData] = [:]
-        var messages: [ChatMessage] = []
+
+        // Conversation info tracking
+        var firstUserMessage: String?
+        var lastMessage: String?
+        var lastMessageRole: String?
+        var lastToolName: String?
+        var lastUserMessageDate: Date?
 
         for entry in messageEntries {
             guard
@@ -848,126 +870,96 @@ actor ConversationParser {
                 parseCodeBuddyHistoryToolMessage(
                     messageJSON,
                     completedToolIDs: &completedToolIDs,
-                    toolResults: &toolResults,
-                    structuredResults: &structuredResults,
                     toolIDToName: &toolIDToName
                 )
                 continue
             }
 
-            guard let chatMessage = parseCodeBuddyHistoryMessage(
-                messageID: messageID,
-                role: role,
-                timestamp: timestamp,
-                messageJSON: messageJSON,
-                seenToolIDs: &seenToolIDs,
-                toolIDToName: &toolIDToName
-            ) else {
+            // Extract conversation info from user/assistant messages
+            guard let messageDict = Self.codeBuddyHistoryMessagePayload(from: messageJSON["message"]) else {
                 continue
             }
 
-            messages.append(chatMessage)
-        }
+            var textBlocks: [String] = []
+            var toolUseName: String? = nil
 
-        return CodeBuddyHistorySnapshot(
-            messages: messages,
-            completedToolIds: completedToolIDs,
-            toolResults: toolResults,
-            structuredResults: structuredResults
-        )
-    }
-
-    private func parseCodeBuddyHistoryMessage(
-        messageID: String,
-        role: String,
-        timestamp: Date,
-        messageJSON: [String: Any],
-        seenToolIDs: inout Set<String>,
-        toolIDToName: inout [String: String]
-    ) -> ChatMessage? {
-        let chatRole: ChatRole
-        switch role {
-        case "user":
-            chatRole = .user
-        case "assistant":
-            chatRole = .assistant
-        default:
-            return nil
-        }
-
-        guard let messageDict = Self.codeBuddyHistoryMessagePayload(from: messageJSON["message"]) else {
-            return nil
-        }
-
-        var blocks: [MessageBlock] = []
-
-        if let content = messageDict["content"] as? String {
-            if let sanitizedContent = sanitizedCodeBuddyHistoryText(content), !sanitizedContent.isEmpty {
-                blocks.append(.text(sanitizedContent))
-            }
-        } else if let contentArray = messageDict["content"] as? [[String: Any]] {
-            for block in contentArray {
-                guard let blockType = block["type"] as? String else { continue }
-                switch blockType {
-                case "text":
-                    if let text = block["text"] as? String,
-                       let sanitizedText = sanitizedCodeBuddyHistoryText(text),
-                       !sanitizedText.isEmpty {
-                        blocks.append(.text(sanitizedText))
-                    }
-                case "reasoning", "thinking":
-                    if let text = (block["text"] as? String) ?? (block["thinking"] as? String),
-                       let sanitizedText = SessionTextSanitizer.sanitizedDisplayText(text),
-                       !sanitizedText.isEmpty {
-                        blocks.append(.thinking(sanitizedText))
-                    }
-                case "tool-call":
-                    guard
-                        let toolID = (block["toolCallId"] as? String) ?? (block["id"] as? String),
-                        let toolName = (block["toolName"] as? String) ?? (block["name"] as? String),
-                        seenToolIDs.insert(toolID).inserted
-                    else {
+            if let content = messageDict["content"] as? String {
+                if let sanitized = sanitizedCodeBuddyHistoryText(content), !sanitized.isEmpty {
+                    textBlocks.append(sanitized)
+                }
+            } else if let contentArray = messageDict["content"] as? [[String: Any]] {
+                for block in contentArray {
+                    guard let blockType = block["type"] as? String else { continue }
+                    switch blockType {
+                    case "text":
+                        if let text = block["text"] as? String,
+                           let sanitized = sanitizedCodeBuddyHistoryText(text),
+                           !sanitized.isEmpty {
+                            textBlocks.append(sanitized)
+                        }
+                    case "tool-call":
+                        if let toolID = (block["toolCallId"] as? String) ?? (block["id"] as? String),
+                           let toolName = (block["toolName"] as? String) ?? (block["name"] as? String),
+                           seenToolIDs.insert(toolID).inserted {
+                            toolIDToName[toolID] = toolName
+                            toolUseName = toolName
+                        }
+                    case "tool_use":
+                        if let toolID = block["id"] as? String, seenToolIDs.contains(toolID) {
+                            continue
+                        }
+                        if let toolID = block["id"] as? String {
+                            seenToolIDs.insert(toolID)
+                        }
+                        if let toolName = block["name"] as? String,
+                           let toolID = block["id"] as? String {
+                            toolIDToName[toolID] = toolName
+                            toolUseName = toolName
+                        }
+                    default:
                         continue
                     }
-                    toolIDToName[toolID] = toolName
-                    blocks.append(
-                        .toolUse(
-                            ToolUseBlock(
-                                id: toolID,
-                                name: toolName,
-                                input: Self.stringDictionary(from: block["args"] ?? block["input"])
-                            )
-                        )
-                    )
-                case "tool_use":
-                    if let toolID = block["id"] as? String, seenToolIDs.contains(toolID) {
-                        continue
-                    }
-                    if let toolID = block["id"] as? String {
-                        seenToolIDs.insert(toolID)
-                    }
-                    if let toolName = block["name"] as? String,
-                       let toolID = block["id"] as? String {
-                        toolIDToName[toolID] = toolName
-                    }
-                    if let toolBlock = parseToolUse(block) {
-                        blocks.append(.toolUse(toolBlock))
-                    }
-                default:
-                    continue
                 }
             }
+
+            // Update conversation info
+            if role == "user" {
+                if let text = textBlocks.first, firstUserMessage == nil {
+                    firstUserMessage = Self.truncateMessage(text, maxLength: 50)
+                }
+                if !textBlocks.isEmpty {
+                    lastUserMessageDate = timestamp
+                }
+            }
+
+            if let toolUseName {
+                lastMessage = toolUseName
+                lastMessageRole = "tool"
+                lastToolName = toolUseName
+            } else if let text = textBlocks.last, !text.isEmpty {
+                lastMessage = Self.truncateMessage(text, maxLength: 80)
+                lastMessageRole = role
+            }
         }
 
-        guard !blocks.isEmpty else { return nil }
-        return ChatMessage(id: messageID, role: chatRole, timestamp: timestamp, content: blocks)
+        let conversationInfo = ConversationInfo(
+            summary: nil,
+            lastMessage: lastMessage,
+            lastMessageRole: lastMessageRole,
+            lastToolName: lastToolName,
+            firstUserMessage: firstUserMessage,
+            lastUserMessageDate: lastUserMessageDate
+        )
+
+        return CodeBuddyHistorySnapshot(
+            completedToolIds: completedToolIDs,
+            conversationInfo: conversationInfo
+        )
     }
 
     private func parseCodeBuddyHistoryToolMessage(
         _ messageJSON: [String: Any],
         completedToolIDs: inout Set<String>,
-        toolResults: inout [String: ToolResult],
-        structuredResults: inout [String: ToolResultData],
         toolIDToName: inout [String: String]
     ) {
         guard let messageDict = Self.codeBuddyHistoryMessagePayload(from: messageJSON["message"]),
@@ -988,29 +980,7 @@ actor ConversationParser {
                 toolIDToName[toolID] = toolName
             }
 
-            let isError = block["isError"] as? Bool ?? block["is_error"] as? Bool ?? false
-            let result = block["result"] as? [String: Any] ?? [:]
-            let content = (result["content"] as? String)
-                ?? (result["message"] as? String)
-                ?? (result["listing"] as? String)
-                ?? (result["path"] as? String)
-                ?? Self.serializedJSONString(from: result)
-
             completedToolIDs.insert(toolID)
-            toolResults[toolID] = ToolResult(
-                content: content,
-                stdout: result["stdout"] as? String,
-                stderr: result["stderr"] as? String,
-                isError: isError
-            )
-
-            if let toolName {
-                structuredResults[toolID] = Self.parseStructuredResult(
-                    toolName: toolName,
-                    toolUseResult: result,
-                    isError: isError
-                )
-            }
         }
     }
 
@@ -1674,481 +1644,6 @@ actor ConversationParser {
         return nil
     }
 
-    private func parseMessageLine(_ json: [String: Any], seenToolIds: inout Set<String>, toolIdToName: inout [String: String]) -> ChatMessage? {
-        guard let type = json["type"] as? String,
-              let uuid = json["uuid"] as? String else {
-            return nil
-        }
-
-        guard type == "user" || type == "assistant" else {
-            return nil
-        }
-
-        if json["isMeta"] as? Bool == true {
-            return nil
-        }
-
-        guard let messageDict = json["message"] as? [String: Any] else {
-            return nil
-        }
-
-        let timestamp: Date
-        if let timestampStr = json["timestamp"] as? String {
-            let formatter = ISO8601DateFormatter()
-            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            timestamp = formatter.date(from: timestampStr) ?? Date()
-        } else {
-            timestamp = Date()
-        }
-
-        var blocks: [MessageBlock] = []
-
-        if let content = messageDict["content"] as? String {
-            let sanitizedContent = SessionTextSanitizer.sanitizedDisplayText(content)
-            if content.hasPrefix("<command-name>") || content.hasPrefix("<local-command") || content.hasPrefix("Caveat:") {
-                return nil
-            }
-            guard let sanitizedContent else { return nil }
-            if sanitizedContent.hasPrefix("[Request interrupted by user") {
-                blocks.append(.interrupted)
-            } else {
-                blocks.append(.text(sanitizedContent))
-            }
-        } else if let contentArray = messageDict["content"] as? [[String: Any]] {
-            for block in contentArray {
-                if let blockType = block["type"] as? String {
-                    switch blockType {
-                    case "text":
-                        if let text = block["text"] as? String,
-                           let sanitizedText = SessionTextSanitizer.sanitizedDisplayText(text) {
-                            if sanitizedText.hasPrefix("[Request interrupted by user") {
-                                blocks.append(.interrupted)
-                            } else {
-                                blocks.append(.text(sanitizedText))
-                            }
-                        }
-                    case "tool_use":
-                        if let toolId = block["id"] as? String {
-                            if seenToolIds.contains(toolId) {
-                                continue
-                            }
-                            seenToolIds.insert(toolId)
-                            if let toolName = block["name"] as? String {
-                                toolIdToName[toolId] = toolName
-                            }
-                        }
-                        if let toolBlock = parseToolUse(block) {
-                            blocks.append(.toolUse(toolBlock))
-                        }
-                    case "thinking":
-                        if let thinking = block["thinking"] as? String,
-                           let sanitizedThinking = SessionTextSanitizer.sanitizedDisplayText(thinking) {
-                            blocks.append(.thinking(sanitizedThinking))
-                        }
-                    default:
-                        break
-                    }
-                }
-            }
-        }
-
-        guard !blocks.isEmpty else { return nil }
-
-        let role: ChatRole = type == "user" ? .user : .assistant
-
-        return ChatMessage(
-            id: uuid,
-            role: role,
-            timestamp: timestamp,
-            content: blocks
-        )
-    }
-
-    private func parseOpenClawMessageLine(_ json: [String: Any]) -> ChatMessage? {
-        guard json["type"] as? String == "message",
-              let id = json["id"] as? String,
-              let messageDict = json["message"] as? [String: Any],
-              let roleString = messageDict["role"] as? String else {
-            return nil
-        }
-
-        let role: ChatRole
-        switch roleString {
-        case "user":
-            role = .user
-        case "assistant":
-            role = .assistant
-        default:
-            role = .system
-        }
-
-        let timestamp: Date = {
-            guard let timestampStr = json["timestamp"] as? String else { return Date() }
-            let formatter = ISO8601DateFormatter()
-            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            return formatter.date(from: timestampStr) ?? Date()
-        }()
-
-        var blocks: [MessageBlock] = []
-        if let contentArray = messageDict["content"] as? [[String: Any]] {
-            for block in contentArray {
-                guard let blockType = block["type"] as? String else { continue }
-                switch blockType {
-                case "text":
-                    if let text = block["text"] as? String,
-                       let sanitizedText = SessionTextSanitizer.sanitizedDisplayText(text) {
-                        blocks.append(.text(sanitizedText))
-                    }
-                case "thinking":
-                    if let thinking = block["thinking"] as? String,
-                       let sanitizedThinking = SessionTextSanitizer.sanitizedDisplayText(thinking) {
-                        blocks.append(.thinking(sanitizedThinking))
-                    }
-                default:
-                    continue
-                }
-            }
-        }
-
-        guard !blocks.isEmpty else { return nil }
-        return ChatMessage(id: id, role: role, timestamp: timestamp, content: blocks)
-    }
-
-    private func parseToolUse(_ block: [String: Any]) -> ToolUseBlock? {
-        guard let id = block["id"] as? String,
-              let name = block["name"] as? String else {
-            return nil
-        }
-
-        var input: [String: String] = [:]
-        if let inputDict = block["input"] as? [String: Any] {
-            for (key, value) in inputDict {
-                if let strValue = value as? String {
-                    input[key] = strValue
-                } else if let intValue = value as? Int {
-                    input[key] = String(intValue)
-                } else if let boolValue = value as? Bool {
-                    input[key] = boolValue ? "true" : "false"
-                } else if JSONSerialization.isValidJSONObject(value),
-                          let data = try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]),
-                          let json = String(data: data, encoding: .utf8) {
-                    input[key] = json
-                }
-            }
-        }
-
-        return ToolUseBlock(id: id, name: name, input: input)
-    }
-
-    // MARK: - Structured Result Parsing
-
-    /// Parse tool result JSON into structured ToolResultData
-    private static func parseStructuredResult(
-        toolName: String,
-        toolUseResult: [String: Any],
-        isError: Bool
-    ) -> ToolResultData {
-        if toolName.hasPrefix("mcp__") {
-            let parts = toolName.dropFirst(5).split(separator: "_", maxSplits: 2)
-            let serverName = parts.count > 0 ? String(parts[0]) : "unknown"
-            let mcpToolName = parts.count > 1 ? String(parts[1].dropFirst()) : toolName
-            return .mcp(MCPResult(
-                serverName: serverName,
-                toolName: mcpToolName,
-                rawResult: toolUseResult
-            ))
-        }
-
-        switch toolName {
-        case "Read":
-            return parseReadResult(toolUseResult)
-        case "Edit":
-            return parseEditResult(toolUseResult)
-        case "Write":
-            return parseWriteResult(toolUseResult)
-        case "Bash":
-            return parseBashResult(toolUseResult)
-        case "Grep":
-            return parseGrepResult(toolUseResult)
-        case "Glob":
-            return parseGlobResult(toolUseResult)
-        case "TodoWrite":
-            return parseTodoWriteResult(toolUseResult)
-        case "Task":
-            return parseTaskResult(toolUseResult)
-        case "WebFetch":
-            return parseWebFetchResult(toolUseResult)
-        case "WebSearch":
-            return parseWebSearchResult(toolUseResult)
-        case "AskUserQuestion":
-            return parseAskUserQuestionResult(toolUseResult)
-        case "BashOutput":
-            return parseBashOutputResult(toolUseResult)
-        case "KillShell":
-            return parseKillShellResult(toolUseResult)
-        case "ExitPlanMode":
-            return parseExitPlanModeResult(toolUseResult)
-        default:
-            let content = toolUseResult["content"] as? String ??
-                          toolUseResult["stdout"] as? String ??
-                          toolUseResult["result"] as? String
-            return .generic(GenericResult(rawContent: content, rawData: toolUseResult))
-        }
-    }
-
-    // MARK: - Individual Tool Result Parsers
-
-    private static func parseReadResult(_ data: [String: Any]) -> ToolResultData {
-        if let fileData = data["file"] as? [String: Any] {
-            return .read(ReadResult(
-                filePath: fileData["filePath"] as? String ?? "",
-                content: fileData["content"] as? String ?? "",
-                numLines: fileData["numLines"] as? Int ?? 0,
-                startLine: fileData["startLine"] as? Int ?? 1,
-                totalLines: fileData["totalLines"] as? Int ?? 0
-            ))
-        }
-        return .read(ReadResult(
-            filePath: data["filePath"] as? String ?? "",
-            content: data["content"] as? String ?? "",
-            numLines: data["numLines"] as? Int ?? 0,
-            startLine: data["startLine"] as? Int ?? 1,
-            totalLines: data["totalLines"] as? Int ?? 0
-        ))
-    }
-
-    private static func parseEditResult(_ data: [String: Any]) -> ToolResultData {
-        var patches: [PatchHunk]? = nil
-        if let patchArray = data["structuredPatch"] as? [[String: Any]] {
-            patches = patchArray.compactMap { patch -> PatchHunk? in
-                guard let oldStart = patch["oldStart"] as? Int,
-                      let oldLines = patch["oldLines"] as? Int,
-                      let newStart = patch["newStart"] as? Int,
-                      let newLines = patch["newLines"] as? Int,
-                      let lines = patch["lines"] as? [String] else {
-                    return nil
-                }
-                return PatchHunk(
-                    oldStart: oldStart,
-                    oldLines: oldLines,
-                    newStart: newStart,
-                    newLines: newLines,
-                    lines: lines
-                )
-            }
-        }
-
-        return .edit(EditResult(
-            filePath: data["filePath"] as? String ?? "",
-            oldString: data["oldString"] as? String ?? "",
-            newString: data["newString"] as? String ?? "",
-            replaceAll: data["replaceAll"] as? Bool ?? false,
-            userModified: data["userModified"] as? Bool ?? false,
-            structuredPatch: patches
-        ))
-    }
-
-    private static func parseWriteResult(_ data: [String: Any]) -> ToolResultData {
-        let typeStr = data["type"] as? String ?? "create"
-        let writeType: WriteResult.WriteType = typeStr == "overwrite" ? .overwrite : .create
-
-        var patches: [PatchHunk]? = nil
-        if let patchArray = data["structuredPatch"] as? [[String: Any]] {
-            patches = patchArray.compactMap { patch -> PatchHunk? in
-                guard let oldStart = patch["oldStart"] as? Int,
-                      let oldLines = patch["oldLines"] as? Int,
-                      let newStart = patch["newStart"] as? Int,
-                      let newLines = patch["newLines"] as? Int,
-                      let lines = patch["lines"] as? [String] else {
-                    return nil
-                }
-                return PatchHunk(
-                    oldStart: oldStart,
-                    oldLines: oldLines,
-                    newStart: newStart,
-                    newLines: newLines,
-                    lines: lines
-                )
-            }
-        }
-
-        return .write(WriteResult(
-            type: writeType,
-            filePath: data["filePath"] as? String ?? "",
-            content: data["content"] as? String ?? "",
-            structuredPatch: patches
-        ))
-    }
-
-    private static func parseBashResult(_ data: [String: Any]) -> ToolResultData {
-        return .bash(BashResult(
-            stdout: data["stdout"] as? String ?? "",
-            stderr: data["stderr"] as? String ?? "",
-            interrupted: data["interrupted"] as? Bool ?? false,
-            isImage: data["isImage"] as? Bool ?? false,
-            returnCodeInterpretation: data["returnCodeInterpretation"] as? String,
-            backgroundTaskId: data["backgroundTaskId"] as? String
-        ))
-    }
-
-    private static func parseGrepResult(_ data: [String: Any]) -> ToolResultData {
-        let modeStr = data["mode"] as? String ?? "files_with_matches"
-        let mode: GrepResult.Mode
-        switch modeStr {
-        case "content": mode = .content
-        case "count": mode = .count
-        default: mode = .filesWithMatches
-        }
-
-        return .grep(GrepResult(
-            mode: mode,
-            filenames: data["filenames"] as? [String] ?? [],
-            numFiles: data["numFiles"] as? Int ?? 0,
-            content: data["content"] as? String,
-            numLines: data["numLines"] as? Int,
-            appliedLimit: data["appliedLimit"] as? Int
-        ))
-    }
-
-    private static func parseGlobResult(_ data: [String: Any]) -> ToolResultData {
-        return .glob(GlobResult(
-            filenames: data["filenames"] as? [String] ?? [],
-            durationMs: data["durationMs"] as? Int ?? 0,
-            numFiles: data["numFiles"] as? Int ?? 0,
-            truncated: data["truncated"] as? Bool ?? false
-        ))
-    }
-
-    private static func parseTodoWriteResult(_ data: [String: Any]) -> ToolResultData {
-        func parseTodos(_ array: [[String: Any]]?) -> [TodoItem] {
-            guard let array = array else { return [] }
-            return array.compactMap { item -> TodoItem? in
-                guard let content = item["content"] as? String,
-                      let status = item["status"] as? String else {
-                    return nil
-                }
-                return TodoItem(
-                    content: content,
-                    status: status,
-                    activeForm: item["activeForm"] as? String
-                )
-            }
-        }
-
-        return .todoWrite(TodoWriteResult(
-            oldTodos: parseTodos(data["oldTodos"] as? [[String: Any]]),
-            newTodos: parseTodos(data["newTodos"] as? [[String: Any]])
-        ))
-    }
-
-    private static func parseTaskResult(_ data: [String: Any]) -> ToolResultData {
-        return .task(TaskResult(
-            agentId: data["agentId"] as? String ?? "",
-            status: data["status"] as? String ?? "unknown",
-            content: data["content"] as? String ?? "",
-            prompt: data["prompt"] as? String,
-            totalDurationMs: data["totalDurationMs"] as? Int,
-            totalTokens: data["totalTokens"] as? Int,
-            totalToolUseCount: data["totalToolUseCount"] as? Int
-        ))
-    }
-
-    private static func parseWebFetchResult(_ data: [String: Any]) -> ToolResultData {
-        return .webFetch(WebFetchResult(
-            url: data["url"] as? String ?? "",
-            code: data["code"] as? Int ?? 0,
-            codeText: data["codeText"] as? String ?? "",
-            bytes: data["bytes"] as? Int ?? 0,
-            durationMs: data["durationMs"] as? Int ?? 0,
-            result: data["result"] as? String ?? ""
-        ))
-    }
-
-    private static func parseWebSearchResult(_ data: [String: Any]) -> ToolResultData {
-        var results: [SearchResultItem] = []
-        if let resultsArray = data["results"] as? [[String: Any]] {
-            results = resultsArray.compactMap { item -> SearchResultItem? in
-                guard let title = item["title"] as? String,
-                      let url = item["url"] as? String else {
-                    return nil
-                }
-                return SearchResultItem(
-                    title: title,
-                    url: url,
-                    snippet: item["snippet"] as? String ?? ""
-                )
-            }
-        }
-
-        return .webSearch(WebSearchResult(
-            query: data["query"] as? String ?? "",
-            durationSeconds: data["durationSeconds"] as? Double ?? 0,
-            results: results
-        ))
-    }
-
-    private static func parseAskUserQuestionResult(_ data: [String: Any]) -> ToolResultData {
-        var questions: [QuestionItem] = []
-        if let questionsArray = data["questions"] as? [[String: Any]] {
-            questions = questionsArray.compactMap { q -> QuestionItem? in
-                guard let question = q["question"] as? String else { return nil }
-                var options: [QuestionOption] = []
-                if let optionsArray = q["options"] as? [[String: Any]] {
-                    options = optionsArray.compactMap { opt -> QuestionOption? in
-                        guard let label = opt["label"] as? String else { return nil }
-                        return QuestionOption(
-                            label: label,
-                            description: opt["description"] as? String
-                        )
-                    }
-                }
-                return QuestionItem(
-                    question: question,
-                    header: q["header"] as? String,
-                    options: options
-                )
-            }
-        }
-
-        var answers: [String: String] = [:]
-        if let answersDict = data["answers"] as? [String: String] {
-            answers = answersDict
-        }
-
-        return .askUserQuestion(AskUserQuestionResult(
-            questions: questions,
-            answers: answers
-        ))
-    }
-
-    private static func parseBashOutputResult(_ data: [String: Any]) -> ToolResultData {
-        return .bashOutput(BashOutputResult(
-            shellId: data["shellId"] as? String ?? "",
-            status: data["status"] as? String ?? "",
-            stdout: data["stdout"] as? String ?? "",
-            stderr: data["stderr"] as? String ?? "",
-            stdoutLines: data["stdoutLines"] as? Int ?? 0,
-            stderrLines: data["stderrLines"] as? Int ?? 0,
-            exitCode: data["exitCode"] as? Int,
-            command: data["command"] as? String,
-            timestamp: data["timestamp"] as? String
-        ))
-    }
-
-    private static func parseKillShellResult(_ data: [String: Any]) -> ToolResultData {
-        return .killShell(KillShellResult(
-            shellId: data["shell_id"] as? String ?? data["shellId"] as? String ?? "",
-            message: data["message"] as? String ?? ""
-        ))
-    }
-
-    private static func parseExitPlanModeResult(_ data: [String: Any]) -> ToolResultData {
-        return .exitPlanMode(ExitPlanModeResult(
-            filePath: data["filePath"] as? String,
-            plan: data["plan"] as? String,
-            isAgent: data["isAgent"] as? Bool ?? false
-        ))
-    }
 
     // MARK: - Subagent Tools Parsing
 

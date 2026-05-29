@@ -59,24 +59,13 @@ final class HookWalkthroughDemoRunner {
                 toolUseId: toolUseId,
                 result: ToolCompletionResult(
                     status: .success,
-                    result: AppLocalization.string("Ping Island 已处理这次演示审批。"),
-                    structuredResult: nil
+                    result: AppLocalization.string("Ping Island 已处理这次演示审批。")
                 )
             ))
 
             await SessionStore.shared.process(.historyLoaded(
                 sessionId: sessionId,
-                messages: [
-                    ChatMessage(
-                        id: "\(sessionId)-assistant-complete",
-                        role: .assistant,
-                        timestamp: now,
-                        content: [.text(AppLocalization.string("Hooks 审批演示完成：你刚刚体验了通知、审批提交、处理完成、以及完成提醒。顶部 Island 和独立悬浮宠物会共用这一套流程。"))]
-                    )
-                ],
                 completedTools: [toolUseId],
-                toolResults: [:],
-                structuredResults: [:],
                 conversationInfo: ConversationInfo(
                     summary: AppLocalization.string("Hooks 审批演示案例"),
                     lastMessage: AppLocalization.string("Hooks 审批演示完成：你刚刚体验了通知、审批提交、处理完成、以及完成提醒。顶部 Island 和独立悬浮宠物会共用这一套流程。"),

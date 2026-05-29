@@ -48,24 +48,24 @@ class ChatHistoryManager: ObservableObject {
 
     func syncFromFile(sessionId: String, cwd: String) async {
         let session = await SessionStore.shared.session(for: sessionId)
-        let messages = await ConversationParser.shared.parseFullConversation(
+        await ConversationParser.shared.parseFullConversation(
             sessionId: sessionId,
             cwd: cwd,
             explicitFilePath: session?.clientInfo.sessionFilePath
         )
         let completedTools = await ConversationParser.shared.completedToolIds(for: sessionId)
-        let toolResults = await ConversationParser.shared.toolResults(for: sessionId)
-        let structuredResults = await ConversationParser.shared.structuredResults(for: sessionId)
+        let conversationInfo = await ConversationParser.shared.parse(
+            sessionId: sessionId,
+            cwd: cwd,
+            explicitFilePath: session?.clientInfo.sessionFilePath
+        )
 
         let payload = FileUpdatePayload(
             sessionId: sessionId,
             cwd: cwd,
-            messages: messages,
-            isIncremental: false,  // Full sync
             completedToolIds: completedTools,
-            toolResults: toolResults,
-            structuredResults: structuredResults,
-            conversationInfo: nil
+            clearDetected: false,
+            conversationInfo: conversationInfo
         )
 
         await SessionStore.shared.process(.fileUpdated(payload))

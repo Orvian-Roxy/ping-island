@@ -207,15 +207,12 @@ actor ClaudeDesktopWatcher {
                     await SessionStore.shared.process(.clearDetected(sessionId: sessionId))
                 }
 
-                if !result.newMessages.isEmpty || result.clearDetected {
+                if result.clearDetected || !result.completedToolIds.isEmpty {
                     let payload = FileUpdatePayload(
                         sessionId: sessionId,
                         cwd: cwd,
-                        messages: result.newMessages,
-                        isIncremental: !result.clearDetected,
                         completedToolIds: result.completedToolIds,
-                        toolResults: result.toolResults,
-                        structuredResults: result.structuredResults,
+                        clearDetected: result.clearDetected,
                         conversationInfo: result.conversationInfo
                     )
                     await SessionStore.shared.process(.fileUpdated(payload))

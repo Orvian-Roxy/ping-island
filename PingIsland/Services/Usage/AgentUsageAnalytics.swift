@@ -288,24 +288,6 @@ actor AgentUsageStore {
             sessionID: session.sessionId
         )
 
-        for message in payload.messages {
-            for block in message.content {
-                guard case .toolUse(let tool) = block,
-                      let toolName = normalizedToolName(tool.name),
-                      document.seenToolEventIDs.insert(
-                        toolEventID(
-                            sessionID: payload.sessionId,
-                            toolID: tool.id,
-                            toolName: toolName,
-                            fallbackEvent: "file"
-                        )
-                      ).inserted else {
-                    continue
-                }
-                bucket.recordTool(toolName)
-            }
-        }
-
         document.buckets[day] = bucket
         pruneDocument(&document, now: now)
         self.document = document

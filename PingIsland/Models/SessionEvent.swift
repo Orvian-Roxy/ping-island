@@ -102,21 +102,15 @@ enum SessionEvent: Sendable {
     case loadHistory(sessionId: String, cwd: String)
 
     /// History load completed
-    case historyLoaded(sessionId: String, messages: [ChatMessage], completedTools: Set<String>, toolResults: [String: ConversationParser.ToolResult], structuredResults: [String: ToolResultData], conversationInfo: ConversationInfo)
+    case historyLoaded(sessionId: String, completedTools: Set<String>, conversationInfo: ConversationInfo)
 }
 
 /// Payload for file update events
 struct FileUpdatePayload: Sendable {
     let sessionId: String
     let cwd: String
-    /// Messages to process - either only new messages (if isIncremental) or all messages
-    let messages: [ChatMessage]
-    /// When true, messages contains only NEW messages since last update
-    /// When false, messages contains ALL messages (used for initial load or after /clear)
-    let isIncremental: Bool
     let completedToolIds: Set<String>
-    let toolResults: [String: ConversationParser.ToolResult]
-    let structuredResults: [String: ToolResultData]
+    let clearDetected: Bool
     /// ConversationInfo derived from incremental parse (avoids redundant full-file re-read)
     let conversationInfo: ConversationInfo?
 }
@@ -134,32 +128,9 @@ struct ClaudeDesktopSessionInfo: Sendable {
 struct ToolCompletionResult: Sendable {
     let status: ToolStatus
     let result: String?
-    let structuredResult: ToolResultData?
 
-    nonisolated static func from(parserResult: ConversationParser.ToolResult?, structuredResult: ToolResultData?) -> ToolCompletionResult {
-        let status: ToolStatus
-        if parserResult?.isInterrupted == true {
-            status = .interrupted
-        } else if parserResult?.isError == true {
-            status = .error
-        } else {
-            status = .success
-        }
-
-        var resultText: String? = nil
-        if let r = parserResult {
-            if !r.isInterrupted {
-                if let stdout = r.stdout, !stdout.isEmpty {
-                    resultText = stdout
-                } else if let stderr = r.stderr, !stderr.isEmpty {
-                    resultText = stderr
-                } else if let content = r.content, !content.isEmpty {
-                    resultText = content
-                }
-            }
-        }
-
-        return ToolCompletionResult(status: status, result: resultText, structuredResult: structuredResult)
+    nonisolated static func completed(status: ToolStatus = .success) -> ToolCompletionResult {
+        ToolCompletionResult(status: status, result: nil)
     }
 }
 
@@ -697,7 +668,7 @@ extension SessionEvent: CustomStringConvertible {
         case .pruneTimedOutExternalContinuations(let now):
             return "pruneTimedOutExternalContinuations(now: \(now))"
         case .fileUpdated(let payload):
-            return "fileUpdated(session: \(payload.sessionId.prefix(8)), messages: \(payload.messages.count))"
+            return "fileUpdated(session: \(payload.sessionId.prefix(8)), clearDetected: \(payload.clearDetected))"
         case .interruptDetected(let sessionId):
             return "interruptDetected(session: \(sessionId.prefix(8)))"
         case .clearDetected(let sessionId):
@@ -708,8 +679,8 @@ extension SessionEvent: CustomStringConvertible {
             return "sessionArchived(session: \(sessionId.prefix(8)))"
         case .loadHistory(let sessionId, _):
             return "loadHistory(session: \(sessionId.prefix(8)))"
-        case .historyLoaded(let sessionId, let messages, _, _, _, _):
-            return "historyLoaded(session: \(sessionId.prefix(8)), messages: \(messages.count))"
+        case .historyLoaded(let sessionId, _, _):
+            return "historyLoaded(session: \(sessionId.prefix(8)))"
         case .toolCompleted(let sessionId, let toolUseId, let result):
             return "toolCompleted(session: \(sessionId.prefix(8)), tool: \(toolUseId.prefix(12)), status: \(result.status))"
         case .subagentStarted(let sessionId, let taskToolId):
@@ -803,7 +774,7 @@ extension SessionEvent {
              .sessionEnded(let sessionId),
              .sessionArchived(let sessionId),
              .loadHistory(let sessionId, _),
-             .historyLoaded(let sessionId, _, _, _, _, _),
+             .historyLoaded(let sessionId, _, _),
              .toolCompleted(let sessionId, _, _),
              .subagentStarted(let sessionId, _),
              .subagentToolExecuted(let sessionId, _),
