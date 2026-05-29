@@ -180,6 +180,16 @@ struct NotchView: View {
         return latestHookMessageSession?.compactHookMessage
     }
 
+    /// Latest running or recently completed tool display from active sessions.
+    private var latestToolDisplayMessage: String? {
+        guard settings.notchDisplayMode == .detailed else { return nil }
+        return sessionMonitor.instances
+            .filter { $0.phase != .ended }
+            .sorted { $0.lastActivity > $1.lastActivity }
+            .compactMap(\.latestToolDisplay)
+            .first
+    }
+
     /// Whether any tracked session completed and is ready for the user to continue.
     private var hasCompletedReadyState: Bool {
         let now = Date()
@@ -717,7 +727,18 @@ struct NotchView: View {
     @ViewBuilder
     private var closedCenterContent: some View {
         HStack {
-            if let message = closedCenterMessage {
+            if let toolMessage = latestToolDisplayMessage {
+                Text(toolMessage)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Color.white.opacity(showClosedActivity ? 0.9 : 0.74))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .minimumScaleFactor(0.85)
+                    .padding(.horizontal, 6)
+                    .frame(width: compactCenterContentWidth, alignment: .center)
+                    .allowsHitTesting(false)
+                    .accessibilityLabel("当前工具执行")
+            } else if let message = closedCenterMessage {
                 Text(message)
                     .font(BilingualFont.font(message, size: 13, style: .medium))
                     .foregroundStyle(Color.white.opacity(showClosedActivity ? 0.9 : 0.74))

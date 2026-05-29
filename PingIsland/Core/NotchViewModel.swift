@@ -552,14 +552,6 @@ class NotchViewModel: ObservableObject {
             notchClose()
         }
 
-        // Start hover timer to auto-expand after a short dwell
-        if isHovering && (status == .closed || status == .popping) {
-            let workItem = DispatchWorkItem { [weak self] in
-                self?.performDeferredHoverOpenIfNeeded()
-            }
-            hoverTimer = workItem
-            DispatchQueue.main.asyncAfter(deadline: .now() + hoverActivationDelay, execute: workItem)
-        }
     }
 
     private func handleMouseDown(_ event: NSEvent) {
@@ -805,9 +797,7 @@ class NotchViewModel: ObservableObject {
     }
 
     func performDeferredHoverOpenIfNeeded() {
-        guard isHovering else { return }
-        guard status == .closed || status == .popping else { return }
-        notchOpen(reason: .hover)
+        // Hover-to-expand disabled — notch only opens on click or notification.
     }
 
     func notchClose() {

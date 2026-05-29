@@ -885,13 +885,7 @@ actor SessionStore {
         switch event.event {
         case "UserPromptSubmit":
             guard let message = Self.normalizedHookMessage(event.message), !message.isEmpty else { return }
-            let id = "hermes-user-\(session.chatItems.count)-\(Int(Date().timeIntervalSince1970 * 1000))"
-            session.chatItems.append(ChatHistoryItem(
-                id: id,
-                type: .user(message),
-                timestamp: Date()
-            ))
-            // Capture as first user message for session display title.
+            // Skip appending user text chat item; only update conversationInfo.
             if session.conversationInfo.firstUserMessage == nil {
                 session.conversationInfo = ConversationInfo(
                     summary: session.conversationInfo.summary,
@@ -903,20 +897,13 @@ actor SessionStore {
                 )
             }
             Self.logger.debug(
-                "Hermes chat item appended type=user session=\(event.sessionId.prefix(8), privacy: .public) length=\(message.count)"
+                "Hermes hook processed type=user session=\(event.sessionId.prefix(8), privacy: .public) length=\(message.count)"
             )
 
         case "Notification":
             guard event.notificationType == "assistant_message" else { return }
             guard let message = Self.normalizedHookMessage(event.message), !message.isEmpty else { return }
-            let id = "hermes-assistant-\(session.chatItems.count)-\(Int(Date().timeIntervalSince1970 * 1000))"
-            session.chatItems.append(ChatHistoryItem(
-                id: id,
-                type: .assistant(message),
-                timestamp: Date()
-            ))
-            // Keep conversationInfo.lastMessage in sync so the UI
-            // can show the latest assistant reply everywhere.
+            // Skip appending assistant text chat item; only update conversationInfo.
             session.conversationInfo = ConversationInfo(
                 summary: session.conversationInfo.summary,
                 lastMessage: message,
@@ -926,7 +913,7 @@ actor SessionStore {
                 lastUserMessageDate: session.conversationInfo.lastUserMessageDate
             )
             Self.logger.debug(
-                "Hermes chat item appended type=assistant session=\(event.sessionId.prefix(8), privacy: .public) length=\(message.count)"
+                "Hermes hook processed type=assistant session=\(event.sessionId.prefix(8), privacy: .public) length=\(message.count)"
             )
 
         default:
@@ -940,12 +927,7 @@ actor SessionStore {
         switch event.event {
         case "BeforeAgent", "BeforeToolSelection":
             guard let message = Self.normalizedHookMessage(event.message), !message.isEmpty else { return }
-            let id = "gemini-user-\(session.chatItems.count)-\(Int(Date().timeIntervalSince1970 * 1000))"
-            session.chatItems.append(ChatHistoryItem(
-                id: id,
-                type: .user(message),
-                timestamp: Date()
-            ))
+            // Skip appending user text chat item; only update conversationInfo.
             if session.conversationInfo.firstUserMessage == nil {
                 session.conversationInfo = ConversationInfo(
                     summary: session.conversationInfo.summary,
@@ -957,17 +939,12 @@ actor SessionStore {
                 )
             }
             Self.logger.debug(
-                "Gemini chat item appended type=user session=\(event.sessionId.prefix(8), privacy: .public) length=\(message.count)"
+                "Gemini hook processed type=user session=\(event.sessionId.prefix(8), privacy: .public) length=\(message.count)"
             )
 
         case "AfterAgent", "AfterModel":
             guard let message = Self.normalizedHookMessage(event.message), !message.isEmpty else { return }
-            let id = "gemini-assistant-\(session.chatItems.count)-\(Int(Date().timeIntervalSince1970 * 1000))"
-            session.chatItems.append(ChatHistoryItem(
-                id: id,
-                type: .assistant(message),
-                timestamp: Date()
-            ))
+            // Skip appending assistant text chat item; only update conversationInfo.
             session.conversationInfo = ConversationInfo(
                 summary: session.conversationInfo.summary,
                 lastMessage: message,
@@ -977,7 +954,7 @@ actor SessionStore {
                 lastUserMessageDate: session.conversationInfo.lastUserMessageDate
             )
             Self.logger.debug(
-                "Gemini chat item appended type=assistant session=\(event.sessionId.prefix(8), privacy: .public) length=\(message.count)"
+                "Gemini hook processed type=assistant session=\(event.sessionId.prefix(8), privacy: .public) length=\(message.count)"
             )
 
         default:
@@ -2142,15 +2119,8 @@ actor SessionStore {
         toolTracker: inout ToolTracker
     ) -> ChatHistoryItem? {
         switch block {
-        case .text(let text):
-            let itemId = "\(message.id)-text-\(blockIndex)"
-            guard !existingIds.contains(itemId) else { return nil }
-
-            if message.role == .user {
-                return ChatHistoryItem(id: itemId, type: .user(text), timestamp: message.timestamp)
-            } else {
-                return ChatHistoryItem(id: itemId, type: .assistant(text), timestamp: message.timestamp)
-            }
+        case .text:
+            return nil  // Skip user/assistant text messages
 
         case .toolUse(let tool):
             guard toolTracker.markSeen(tool.id) else { return nil }
@@ -2180,10 +2150,8 @@ actor SessionStore {
                 timestamp: message.timestamp
             )
 
-        case .thinking(let text):
-            let itemId = "\(message.id)-thinking-\(blockIndex)"
-            guard !existingIds.contains(itemId) else { return nil }
-            return ChatHistoryItem(id: itemId, type: .thinking(text), timestamp: message.timestamp)
+        case .thinking:
+            return nil  // Skip thinking blocks
 
         case .interrupted:
             let itemId = "\(message.id)-interrupted-\(blockIndex)"

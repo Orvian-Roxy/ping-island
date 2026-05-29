@@ -896,6 +896,23 @@ struct SessionState: Equatable, Identifiable, Sendable {
         clientInfo.isOpenClawGatewayClient
     }
 
+    /// Latest tool execution info for closed-notch display.
+    nonisolated var latestToolDisplay: String? {
+        let now = Date()
+        for item in chatItems.reversed() {
+            if case .toolCall(let tool) = item.type {
+                if tool.status == .running {
+                    return "\(tool.name) \(tool.inputPreview)"
+                }
+                // For completed tools, only show if recent (within 30 seconds)
+                if now.timeIntervalSince(item.timestamp) < 30 {
+                    return "\(tool.name) \(tool.inputPreview)"
+                }
+            }
+        }
+        return nil
+    }
+
     /// Latest hook bridge message formatted for compact notch display.
     nonisolated var compactHookMessage: String? {
         guard let latestHookMessage else { return nil }
