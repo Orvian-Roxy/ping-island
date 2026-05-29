@@ -2548,6 +2548,11 @@ actor SessionStore {
         if !wasAlreadyEnded {
             session.lastActivity = Date()
         }
+        // Prune heavy data for ended sessions to free memory.
+        // The session will be fully removed by the liveness sweep.
+        session.chatItems = []
+        session.toolTracker = ToolTracker()
+        session.subagentState = SubagentState()
     }
 
     // MARK: - Liveness Sweep
