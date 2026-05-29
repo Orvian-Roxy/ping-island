@@ -1003,6 +1003,10 @@ actor SessionStore {
                         )),
                         timestamp: Date()
                     )
+                    session.chatItems.removeAll { item in
+                        if case .toolCall = item.type { return true }
+                        return false
+                    }
                     session.chatItems.append(placeholderItem)
                     Self.logger.debug("Created placeholder tool entry for \(toolUseId.prefix(16), privacy: .public)")
                 }
@@ -1028,6 +1032,11 @@ actor SessionStore {
                         )
                         break
                     }
+                }
+                // Keep only the latest toolCall, discard older ones
+                session.chatItems.removeAll { item in
+                    if case .toolCall = item.type, item.id != toolUseId { return true }
+                    return false
                 }
             }
 
@@ -1849,6 +1858,12 @@ actor SessionStore {
                     )
 
                     if let item = item {
+                        if case .toolCall = item.type {
+                            session.chatItems.removeAll { existing in
+                                if case .toolCall = existing.type { return true }
+                                return false
+                            }
+                        }
                         session.chatItems.append(item)
                     }
                 }
@@ -1887,6 +1902,12 @@ actor SessionStore {
                     )
 
                     if let item = item {
+                        if case .toolCall = item.type {
+                            session.chatItems.removeAll { existing in
+                                if case .toolCall = existing.type { return true }
+                                return false
+                            }
+                        }
                         session.chatItems.append(item)
                     }
                 }
@@ -2620,6 +2641,12 @@ actor SessionStore {
                 )
 
                 if let item = item {
+                    if case .toolCall = item.type {
+                        session.chatItems.removeAll { existing in
+                            if case .toolCall = existing.type { return true }
+                            return false
+                        }
+                    }
                     session.chatItems.append(item)
                 }
             }

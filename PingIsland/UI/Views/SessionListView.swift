@@ -123,7 +123,6 @@ struct SessionListView: View {
                         onActivate: { activateSession(group.session) },
                         onToggleExpanded: { toggleExpanded(group.session) },
                         onFocus: { activateSession(group.session) },
-                        onChat: { openChat(group.session) },
                         onOpenClient: { openClient(group.session) },
                         onArchive: { archiveSession(group.session) },
                         onTerminate: { terminateSession(group.session) },
@@ -141,8 +140,7 @@ struct SessionListView: View {
                                     isSelected: selectedSessionStableID == childSession.stableId,
                                     isHighlighted: highlightedSessionStableID == childSession.stableId,
                                     onSelect: { selectSession(childSession) },
-                                    onActivate: { activateSession(childSession) },
-                                    onChat: { openChat(childSession) }
+                                    onActivate: { activateSession(childSession) }
                                 )
                                 .id(childSession.stableId)
                             }
@@ -226,16 +224,6 @@ struct SessionListView: View {
                 expandedSessionStableID = nil
             } else {
                 expandedSessionStableID = session.stableId
-            }
-        }
-    }
-
-    private func openChat(_ session: SessionState) {
-        selectSession(session)
-        Task {
-            let targetSession = await interactionTargetSession(for: session)
-            await MainActor.run {
-                viewModel.showChat(for: targetSession)
             }
         }
     }
@@ -462,7 +450,6 @@ private struct SubagentAttachmentRow: View {
     let isHighlighted: Bool
     let onSelect: () -> Void
     let onActivate: () -> Void
-    let onChat: () -> Void
 
     @State private var isHovered = false
 
@@ -601,7 +588,7 @@ private struct SubagentAttachmentRow: View {
         .contentShape(Rectangle())
         .onTapGesture(count: 2) {
             onSelect()
-            onChat()
+            onActivate()
         }
         .onTapGesture {
             onSelect()
@@ -649,7 +636,6 @@ struct InstanceRow: View {
     let onActivate: () -> Void
     let onToggleExpanded: () -> Void
     let onFocus: () -> Void
-    let onChat: () -> Void
     let onOpenClient: () -> Void
     let onArchive: () -> Void
     let onTerminate: () -> Void
@@ -814,7 +800,7 @@ struct InstanceRow: View {
                 baseLeadingContent
                     .onTapGesture(count: 2) {
                         onSelect()
-                        onChat()
+                        onActivate()
                     }
                     .onTapGesture {
                         onSelect()
@@ -824,7 +810,7 @@ struct InstanceRow: View {
                 baseLeadingContent
                     .onTapGesture(count: 2) {
                         onSelect()
-                        onChat()
+                        onActivate()
                     }
                     .onTapGesture {
                         onSelect()
@@ -863,6 +849,8 @@ struct InstanceRow: View {
                     )
             }
 
+            statusLineView
+
             if shouldReserveIncomingPreviewLineHeight {
                 reservedPreviewCenteringSpacer
             }
@@ -873,6 +861,46 @@ struct InstanceRow: View {
         Color.clear
             .frame(height: reservedPreviewLineHeight / 2)
             .accessibilityHidden(true)
+    }
+
+    /// Status line text showing current tool activity or session phase.
+    private var statusLineText: String? {
+        // Prioritize showing the current/recent tool execution
+        if let toolDisplay = session.latestToolDisplay {
+            return toolDisplay
+        }
+
+        // Fall back to session phase for active sessions
+        switch session.phase {
+        case .processing:
+            return "Processing..."
+        case .compacting:
+            return "Compacting context..."
+        case .waitingForApproval:
+            return session.needsQuestionResponse
+                ? "Awaiting your input"
+                : "Awaiting approval"
+        case .waitingForInput:
+            return "Idle"
+        case .idle:
+            return nil
+        case .ended:
+            return "Ended"
+        }
+    }
+
+    /// Subtle status line below preview showing current tool or phase.
+    @ViewBuilder
+    private var statusLineView: some View {
+        if let statusLineText {
+            Text(statusLineText)
+                .font(.system(size: 10, weight: .regular, design: .monospaced))
+                .foregroundColor(.white.opacity(0.34))
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 2)
+        }
     }
 
     private var titleLine: Text {
@@ -1348,10 +1376,6 @@ struct InstanceRow: View {
     private var trailingActions: some View {
         if session.needsQuestionResponse {
             HStack(spacing: 6) {
-                IconButton(icon: "bubble.left") {
-                    onChat()
-                }
-
                 if session.clientInfo.prefersAnsweredQuestionFollowupAction {
                     Button {
                         onOpenClient()
@@ -1376,17 +1400,12 @@ struct InstanceRow: View {
         } else if isWaitingForApproval {
             InlineApprovalButtons(
                 sessionAction: session.scopedApprovalAction,
-                onChat: onChat,
                 onApprove: onApprove,
                 onApproveForSession: onApproveForSession,
                 onReject: onReject
             )
         } else {
             HStack(spacing: 6) {
-                IconButton(icon: "bubble.left") {
-                    onChat()
-                }
-
                 if session.isInTmux && isYabaiAvailable {
                     IconButton(icon: "eye") {
                         onFocus()
@@ -1512,25 +1531,16 @@ private struct QueuePreviewLine: Identifiable {
 /// Compact inline approval buttons with staggered animation
 struct InlineApprovalButtons: View {
     let sessionAction: SessionScopedApprovalAction?
-    let onChat: () -> Void
     let onApprove: () -> Void
     let onApproveForSession: () -> Void
     let onReject: () -> Void
 
-    @State private var showChatButton = false
     @State private var showDenyButton = false
     @State private var showAllowButton = false
     @State private var showSessionButton = false
 
     var body: some View {
         HStack(spacing: 5) {
-            // Chat button
-            IconButton(icon: "bubble.left") {
-                onChat()
-            }
-            .opacity(showChatButton ? 1 : 0)
-            .scaleEffect(showChatButton ? 1 : 0.8)
-
             Button {
                 onReject()
             } label: {
@@ -1580,15 +1590,12 @@ struct InlineApprovalButtons: View {
         }
         .onAppear {
             withAnimation(.spring(response: 0.3, dampingFraction: 0.7).delay(0.0)) {
-                showChatButton = true
-            }
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.7).delay(0.05)) {
                 showDenyButton = true
             }
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.7).delay(0.1)) {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.7).delay(0.05)) {
                 showSessionButton = sessionAction != nil
             }
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.7).delay(0.15)) {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.7).delay(0.1)) {
                 showAllowButton = true
             }
         }

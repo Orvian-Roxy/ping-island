@@ -17,7 +17,6 @@ enum NotchStatus: Equatable {
 
 enum NotchOpenReason {
     case click
-    case hover
     case notification
     case boot
     case unknown
@@ -118,22 +117,6 @@ class NotchViewModel: ObservableObject {
         return max(defaultClosedWidth, systemWidth + physicalNotchContentAllowance)
     }
 
-    static func shouldAutoCollapseHoverPreview(
-        isHovering: Bool,
-        status: NotchStatus,
-        openReason: NotchOpenReason,
-        isSettingsPopoverPresented: Bool,
-        isInlineTextInputActive: Bool,
-        autoCollapseOnLeave: Bool
-    ) -> Bool {
-        !isHovering
-            && status == .opened
-            && openReason == .hover
-            && !isSettingsPopoverPresented
-            && !isInlineTextInputActive
-            && autoCollapseOnLeave
-    }
-
     private var narrowedClosedWidth: CGFloat {
         if hasPhysicalNotch {
             let systemWidth = ceil(deviceNotchRect.width)
@@ -188,7 +171,7 @@ class NotchViewModel: ObservableObject {
                 )
             }
         case .instances:
-            let fallbackHeight: CGFloat = openReason == .hover ? 150 : 170
+            let fallbackHeight: CGFloat = 170
             let measuredHeight = openedMeasuredHeight ?? fallbackHeight
 
             switch style {
@@ -232,16 +215,7 @@ class NotchViewModel: ObservableObject {
         let maxPanelHeight = CGFloat(AppSettings.maxPanelHeight)
         let screenLimit = screenRect.height - 120
 
-        if openReason == .hover {
-            return min(screenLimit, maxPanelHeight)
-        }
-
-        switch contentType {
-        case .chat:
-            return min(screenLimit, maxPanelHeight)
-        case .instances:
-            return min(screenLimit, maxPanelHeight)
-        }
+        return min(screenLimit, maxPanelHeight)
     }
 
     // MARK: - Animation
@@ -273,11 +247,6 @@ class NotchViewModel: ObservableObject {
     private let fullscreenBrowserHiddenProvider: @MainActor (CGRect) -> Bool
     private let hideInFullscreenProvider: @MainActor () -> Bool
     private let autoHideWhenIdleProvider: @MainActor () -> Bool
-    private var hoverTimer: DispatchWorkItem?
-    // Keep hover previews feeling responsive without making incidental cursor
-    // passes over the notch expand it too aggressively.
-    private let defaultHoverActivationDelay: TimeInterval = 0.24
-    private let fullscreenHoverActivationDelay: TimeInterval = 0.18
     private let fullscreenRevealZoneHeight: CGFloat = 8
     private let fullscreenRevealZoneHorizontalInset: CGFloat = 36
     private let fullscreenStateSettleDelay: TimeInterval
@@ -421,8 +390,6 @@ class NotchViewModel: ObservableObject {
         isFullscreenEdgeRevealActive = shouldUseEdgeReveal
 
         if shouldUseEdgeReveal {
-            hoverTimer?.cancel()
-            hoverTimer = nil
             isHovering = false
             if status == .opened {
                 notchClose()
@@ -430,8 +397,6 @@ class NotchViewModel: ObservableObject {
         }
 
         if shouldHideForFullscreenBrowser {
-            hoverTimer?.cancel()
-            hoverTimer = nil
             isHovering = false
             if status == .opened {
                 notchClose()
@@ -536,22 +501,6 @@ class NotchViewModel: ObservableObject {
         guard newHovering != isHovering else { return }
 
         isHovering = newHovering
-
-        // Cancel any pending hover timer
-        hoverTimer?.cancel()
-        hoverTimer = nil
-
-        if Self.shouldAutoCollapseHoverPreview(
-            isHovering: newHovering,
-            status: status,
-            openReason: openReason,
-            isSettingsPopoverPresented: isSettingsPopoverPresented,
-            isInlineTextInputActive: isInlineTextInputActive,
-            autoCollapseOnLeave: AppSettings.autoCollapseOnLeave
-        ) {
-            notchClose()
-        }
-
     }
 
     private func handleMouseDown(_ event: NSEvent) {
@@ -652,8 +601,6 @@ class NotchViewModel: ObservableObject {
         source: IslandDetachmentSource,
         startLocation: CGPoint
     ) {
-        hoverTimer?.cancel()
-        hoverTimer = nil
         cancelDockedDetachmentTracking()
 
         let trackingID = UUID()
@@ -691,10 +638,6 @@ class NotchViewModel: ObservableObject {
             animated: true,
             animation: .easeOut(duration: detachmentLongPressResetDuration)
         )
-    }
-
-    private var hoverActivationDelay: TimeInterval {
-        isFullscreenEdgeRevealActive ? fullscreenHoverActivationDelay : defaultHoverActivationDelay
     }
 
     var shouldHideWindowPresentation: Bool {
@@ -762,9 +705,6 @@ class NotchViewModel: ObservableObject {
     // MARK: - Actions
 
     func notchOpen(reason: NotchOpenReason = .unknown) {
-        hoverTimer?.cancel()
-        hoverTimer = nil
-
         if reason == .notification && shouldSuppressAutomaticPresentation {
             return
         }
@@ -781,11 +721,6 @@ class NotchViewModel: ObservableObject {
             return
         }
 
-        // Hover opens a lightweight preview instead of restoring the full chat view.
-        if reason == .hover {
-            return
-        }
-
         // Restore chat session if we had one open before
         if let chatSession = currentChatSession {
             // Avoid unnecessary updates if already showing this chat
@@ -794,10 +729,6 @@ class NotchViewModel: ObservableObject {
             }
             contentType = .chat(chatSession)
         }
-    }
-
-    func performDeferredHoverOpenIfNeeded() {
-        // Hover-to-expand disabled — notch only opens on click or notification.
     }
 
     func notchClose() {
@@ -809,8 +740,6 @@ class NotchViewModel: ObservableObject {
     }
 
     func beginDetachedPresentation(contentType: NotchContentType, playSound: Bool = true) {
-        hoverTimer?.cancel()
-        hoverTimer = nil
         detachmentLongPressWorkItem?.cancel()
         detachmentLongPressWorkItem = nil
         detachmentTracking = nil

@@ -49,52 +49,12 @@ final class NotchViewModelTests: XCTestCase {
         }
     }
 
-    func testDeferredHoverOpenDoesNotOverrideActiveNotificationPresentation() async {
-        await MainActor.run {
-            let viewModel = makeViewModel()
-
-            viewModel.isHovering = true
-            viewModel.notchOpen(reason: .notification)
-            viewModel.performDeferredHoverOpenIfNeeded()
-
-            XCTAssertEqual(viewModel.status, .opened)
-            XCTAssertEqual(viewModel.openReason, .notification)
-            XCTAssertEqual(viewModel.contentType, .instances)
-        }
-    }
-
-    func testHoverAutoCollapseWaitsWhileInlineTextInputIsActive() async {
-        await MainActor.run {
-            XCTAssertFalse(
-                NotchViewModel.shouldAutoCollapseHoverPreview(
-                    isHovering: false,
-                    status: .opened,
-                    openReason: .hover,
-                    isSettingsPopoverPresented: false,
-                    isInlineTextInputActive: true,
-                    autoCollapseOnLeave: true
-                )
-            )
-
-            XCTAssertTrue(
-                NotchViewModel.shouldAutoCollapseHoverPreview(
-                    isHovering: false,
-                    status: .opened,
-                    openReason: .hover,
-                    isSettingsPopoverPresented: false,
-                    isInlineTextInputActive: false,
-                    autoCollapseOnLeave: true
-                )
-            )
-        }
-    }
-
     func testClosingNotchClearsInlineTextInputState() async {
         await MainActor.run {
             let viewModel = makeViewModel()
 
             viewModel.setInlineTextInputActive(true)
-            viewModel.notchOpen(reason: .hover)
+            viewModel.notchOpen(reason: .click)
             viewModel.notchClose()
 
             XCTAssertFalse(viewModel.isInlineTextInputActive)

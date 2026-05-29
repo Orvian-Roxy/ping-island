@@ -115,7 +115,7 @@ struct IslandDetachedContentResolver {
         guard status == .opened else { return true }
 
         switch openReason {
-        case .hover, .notification:
+        case .notification:
             return true
         case .click, .boot, .unknown:
             return false

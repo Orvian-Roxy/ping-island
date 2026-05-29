@@ -830,8 +830,6 @@ struct NotchView: View {
 
     private var triggerForCurrentPresentation: IslandExpandedTrigger {
         switch viewModel.openReason {
-        case .hover:
-            return .hover
         case .notification:
             return .notification
         case .click, .boot, .unknown:
@@ -874,7 +872,7 @@ struct NotchView: View {
                 recordIslandOpened()
             }
             // Clear waiting-for-input timestamps only when manually opened (user acknowledged)
-            if viewModel.openReason == .click || viewModel.openReason == .hover {
+            if viewModel.openReason == .click {
                 waitingForInputTimestamps.removeAll()
                 clearCompletionNotifications(keepPanelOpen: true)
             }
@@ -927,8 +925,6 @@ struct NotchView: View {
         switch reason {
         case .click:
             return "click"
-        case .hover:
-            return "hover"
         case .notification:
             return "notification"
         case .boot:
