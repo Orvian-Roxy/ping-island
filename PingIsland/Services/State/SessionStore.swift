@@ -1807,13 +1807,10 @@ actor SessionStore {
             )
         }
 
-        // Update conversationInfo from JSONL (summary, lastMessage, etc.)
-        let conversationInfo = await ConversationParser.shared.parse(
-            sessionId: payload.sessionId,
-            cwd: session.cwd,
-            explicitFilePath: session.clientInfo.sessionFilePath
-        )
-        session.conversationInfo = conversationInfo
+        // Update conversationInfo from incremental parse result (avoids full-file re-read)
+        if let conversationInfo = payload.conversationInfo {
+            session.conversationInfo = conversationInfo
+        }
 
         // Handle /clear reconciliation - remove items that no longer exist in parser state
         if session.needsClearReconciliation {
@@ -2456,11 +2453,13 @@ actor SessionStore {
         cancelPendingSync(sessionId: resolvedSessionId)
         cancelPendingCodexPlaceholderPrune(sessionId: resolvedSessionId)
         cancelPendingQoderConversationPoll(sessionId: resolvedSessionId)
+        Task { await ConversationParser.shared.resetState(for: resolvedSessionId) }
         for childSessionId in linkedChildSessionIDs {
             clearCodexSessionAliases(for: childSessionId)
             cancelPendingSync(sessionId: childSessionId)
             cancelPendingCodexPlaceholderPrune(sessionId: childSessionId)
             cancelPendingQoderConversationPoll(sessionId: childSessionId)
+            Task { await ConversationParser.shared.resetState(for: childSessionId) }
         }
     }
 
@@ -2596,6 +2595,7 @@ actor SessionStore {
             cancelPendingQoderConversationPoll(sessionId: sessionId)
             cancelPendingOpenClawConversationPoll(sessionId: sessionId)
             cancelPendingCodeBuddyCLIQuestionPoll(sessionId: sessionId)
+            Task { await ConversationParser.shared.resetState(for: sessionId) }
             removedAny = true
         }
         if removedAny {
@@ -2709,7 +2709,8 @@ actor SessionStore {
                 isIncremental: false,
                 completedToolIds: completedTools,
                 toolResults: toolResults,
-                structuredResults: structuredResults
+                structuredResults: structuredResults,
+                conversationInfo: nil
             )
         )
     }
@@ -2752,7 +2753,8 @@ actor SessionStore {
                 isIncremental: !result.clearDetected,
                 completedToolIds: result.completedToolIds,
                 toolResults: result.toolResults,
-                structuredResults: result.structuredResults
+                structuredResults: result.structuredResults,
+                conversationInfo: result.conversationInfo
             )
 
             await self?.process(.fileUpdated(payload))

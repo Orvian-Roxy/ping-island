@@ -117,6 +117,8 @@ struct FileUpdatePayload: Sendable {
     let completedToolIds: Set<String>
     let toolResults: [String: ConversationParser.ToolResult]
     let structuredResults: [String: ToolResultData]
+    /// ConversationInfo derived from incremental parse (avoids redundant full-file re-read)
+    let conversationInfo: ConversationInfo?
 }
 
 /// Info about a Claude Desktop local-agent session discovered via file monitoring

@@ -49,6 +49,7 @@ actor ConversationParser {
         var structuredResults: [String: ToolResultData] = [:]  // Structured results keyed by tool_use_id
         var lastClearOffset: UInt64 = 0  // Offset of last /clear command (0 = none or at start)
         var clearPending: Bool = false  // True if a /clear was just detected
+        var summaryText: String? = nil  // Summary from "type":"summary" lines
     }
 
     private enum TranscriptFormat {
@@ -341,6 +342,7 @@ actor ConversationParser {
         let toolResults: [String: ToolResult]
         let structuredResults: [String: ToolResultData]
         let clearDetected: Bool
+        let conversationInfo: ConversationInfo
     }
 
     /// Parse only NEW messages since last call (efficient incremental updates)
@@ -355,7 +357,8 @@ actor ConversationParser {
                 completedToolIds: [],
                 toolResults: [:],
                 structuredResults: [:],
-                clearDetected: false
+                clearDetected: false,
+                conversationInfo: ConversationInfo(summary: nil, lastMessage: nil, lastMessageRole: nil, lastToolName: nil, firstUserMessage: nil, lastUserMessageDate: nil)
             )
         }
 
@@ -376,7 +379,8 @@ actor ConversationParser {
                 completedToolIds: snapshot.completedToolIds,
                 toolResults: snapshot.toolResults,
                 structuredResults: snapshot.structuredResults,
-                clearDetected: false
+                clearDetected: false,
+                conversationInfo: buildConversationInfo(from: state)
             )
         }
 
@@ -394,7 +398,8 @@ actor ConversationParser {
             completedToolIds: state.completedToolIds,
             toolResults: state.toolResults,
             structuredResults: state.structuredResults,
-            clearDetected: clearDetected
+            clearDetected: clearDetected,
+            conversationInfo: buildConversationInfo(from: state)
         )
     }
 
@@ -463,6 +468,7 @@ actor ConversationParser {
                 state.completedToolIds = []
                 state.toolResults = [:]
                 state.structuredResults = [:]
+                state.summaryText = nil
 
                 if isIncrementalRead {
                     state.clearPending = true
@@ -510,6 +516,12 @@ actor ConversationParser {
                         }
                     }
                 }
+            } else if line.contains("\"type\":\"summary\"") {
+                if let lineData = line.data(using: .utf8),
+                   let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
+                   let summaryText = json["summary"] as? String {
+                    state.summaryText = summaryText
+                }
             } else if line.contains("\"type\":\"user\"") || line.contains("\"type\":\"assistant\"") {
                 if let lineData = line.data(using: .utf8),
                    let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
@@ -537,6 +549,46 @@ actor ConversationParser {
     /// Get structured tool results for a session
     func structuredResults(for sessionId: String) -> [String: ToolResultData] {
         return incrementalState[sessionId]?.structuredResults ?? [:]
+    }
+
+    /// Build ConversationInfo from the accumulated messages in incremental state.
+    /// This avoids a full-file re-read via parse() after incremental parsing.
+    private func buildConversationInfo(from state: IncrementalParseState) -> ConversationInfo {
+        let firstUserText = state.messages.first(where: { $0.role == .user })?.textContent
+        let firstUserMsg = firstUserText.map { Self.truncateMessage($0, maxLength: 50) } ?? nil
+
+        let lastMsg = state.messages.last
+        let lastText = lastMsg?.textContent
+
+        var lastRole: String? = nil
+        if let role = lastMsg?.role {
+            switch role {
+            case .user: lastRole = "user"
+            case .assistant: lastRole = "assistant"
+            case .system: lastRole = nil
+            }
+        }
+
+        var lastTool: String? = nil
+        if let lastMessage = state.messages.last {
+            for block in lastMessage.content.reversed() {
+                if case .toolUse(let toolBlock) = block {
+                    lastTool = toolBlock.name
+                    break
+                }
+            }
+        }
+
+        let lastUserDate = state.messages.last(where: { $0.role == .user })?.timestamp
+
+        return ConversationInfo(
+            summary: state.summaryText,
+            lastMessage: Self.truncateMessage(lastText, maxLength: 80),
+            lastMessageRole: lastRole,
+            lastToolName: lastTool,
+            firstUserMessage: firstUserMsg,
+            lastUserMessageDate: lastUserDate
+        )
     }
 
     /// Reset incremental state for a session (call when reloading)

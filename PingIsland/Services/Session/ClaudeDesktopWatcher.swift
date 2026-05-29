@@ -215,7 +215,8 @@ actor ClaudeDesktopWatcher {
                         isIncremental: !result.clearDetected,
                         completedToolIds: result.completedToolIds,
                         toolResults: result.toolResults,
-                        structuredResults: result.structuredResults
+                        structuredResults: result.structuredResults,
+                        conversationInfo: result.conversationInfo
                     )
                     await SessionStore.shared.process(.fileUpdated(payload))
                 }
