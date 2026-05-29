@@ -56,6 +56,7 @@ struct NotchView: View {
     @State private var activeCompletionNotification: SessionCompletionNotification?
     @State private var completionNotificationDismissWorkItem: DispatchWorkItem?
     @State private var shouldDismissCompletionNotificationOnHoverExit: Bool = false
+    @State private var hasMaskExpanded: Bool = false
     @State private var isShowingDetachmentHint: Bool = false
     @State private var detachmentHintDismissWorkItem: DispatchWorkItem?
     @State private var detachmentHintPresentationWorkItem: DispatchWorkItem?
@@ -562,6 +563,7 @@ struct NotchView: View {
                 maxHeight: isOpened ? notchSize.height : nil,
                 alignment: .top
             )
+            .scaleEffect(x: hasMaskExpanded ? 1 : 0.05, y: 1, anchor: .center)
             .animation(isOpened ? openAnimation : closeAnimation, value: viewModel.status)
             .animation(viewModel.closedNotchResizeAnimation, value: notchSize)
             .animation(.smooth, value: activityCoordinator.expandingActivity)
@@ -570,6 +572,11 @@ struct NotchView: View {
             .animation(.smooth, value: hasCompletedReadyState)
             .animation(.spring(response: 0.3, dampingFraction: 0.5), value: isBouncing)
             .contentShape(Rectangle())
+            .onAppear {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
+                    hasMaskExpanded = true
+                }
+            }
             .onHover { hovering in
                 withAnimation(.spring(response: 0.38, dampingFraction: 0.8)) {
                     isHovering = hovering
@@ -723,9 +730,13 @@ struct NotchView: View {
                     .allowsHitTesting(false)
                     .accessibilityLabel("最新 hooks 消息")
             } else {
-                // Preserve the compact notch footprint when there is no hook text to show.
-                Color.clear
-                    .frame(width: compactCenterContentWidth)
+                Text("Vibe Island")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Color(red: 147/255, green: 147/255, blue: 147/255))
+                    .lineLimit(1)
+                    .padding(.horizontal, 6)
+                    .frame(width: compactCenterContentWidth, alignment: .center)
+                    .allowsHitTesting(false)
             }
         }
         .frame(width: closedCenterWidth, alignment: .center)
@@ -1688,3 +1699,4 @@ private struct ClosedNotchUsageRemainingIndicator: View {
         }
     }
 }
+
