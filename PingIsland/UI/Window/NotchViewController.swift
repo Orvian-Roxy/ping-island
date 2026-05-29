@@ -79,8 +79,7 @@ class NotchViewController: NSViewController {
 
             // Window coordinates: origin at bottom-left, Y increases upward
             // The window is positioned at top of screen, so panel is at top of window
-            // Use actual window height (may be smaller when closed to save memory)
-            let windowHeight = self.view.window?.frame.height ?? geometry.windowHeight
+            let windowHeight = geometry.windowHeight
 
             switch vm.status {
             case .opened:

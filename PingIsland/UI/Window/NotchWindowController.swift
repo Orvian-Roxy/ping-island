@@ -12,7 +12,6 @@ import SwiftUI
 class NotchWindowController: NSWindowController {
     let viewModel: NotchViewModel
     private let fullWindowFrame: NSRect
-    private let closedWindowFrame: NSRect
     private var cancellables = Set<AnyCancellable>()
 
     init(
@@ -34,16 +33,6 @@ class NotchWindowController: NSWindowController {
             height: windowHeight
         )
         self.fullWindowFrame = windowFrame
-
-        // Closed notch window - much smaller, only around the notch area
-        let closedWidth: CGFloat = 400  // Enough for notch + padding
-        let closedFrame = NSRect(
-            x: screenFrame.midX - closedWidth / 2,
-            y: screenFrame.maxY - windowHeight,
-            width: closedWidth,
-            height: windowHeight
-        )
-        self.closedWindowFrame = closedFrame
 
         // Create the window
         let notchWindow = NotchPanel(
@@ -142,10 +131,9 @@ class NotchWindowController: NSWindowController {
             return
         }
 
-        // Use smaller window when closed to save memory
-        let targetFrame = viewModel.status == .opened ? fullWindowFrame : closedWindowFrame
-        if window.frame != targetFrame {
-            window.setFrame(targetFrame, display: true)
+        // Keep window at full size to avoid animation issues
+        if window.frame != fullWindowFrame {
+            window.setFrame(fullWindowFrame, display: true)
         }
 
         if !window.isVisible {
