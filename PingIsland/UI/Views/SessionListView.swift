@@ -870,7 +870,12 @@ struct InstanceRow: View {
             return toolDisplay
         }
 
-        // Fall back to session phase for active sessions
+        // Fall back to last conversation message for idle sessions
+        if let lastMessage = session.conversationInfo.lastMessage, !lastMessage.isEmpty {
+            return lastMessage
+        }
+
+        // Fall back to session phase
         switch session.phase {
         case .processing:
             return "Processing..."
@@ -881,7 +886,7 @@ struct InstanceRow: View {
                 ? "Awaiting your input"
                 : "Awaiting approval"
         case .waitingForInput:
-            return "Idle"
+            return "Waiting for input"
         case .idle:
             return nil
         case .ended:
@@ -893,13 +898,20 @@ struct InstanceRow: View {
     @ViewBuilder
     private var statusLineView: some View {
         if let statusLineText {
-            Text(statusLineText)
-                .font(.system(size: 10, weight: .regular, design: .monospaced))
-                .foregroundColor(.white.opacity(0.34))
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 2)
+            HStack(spacing: 5) {
+                // Colored provider indicator
+                Circle()
+                    .fill(providerColor)
+                    .frame(width: 6, height: 6)
+
+                Text(statusLineText)
+                    .font(.system(size: 10, weight: .regular, design: .monospaced))
+                    .foregroundColor(.white.opacity(0.34))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 2)
         }
     }
 
