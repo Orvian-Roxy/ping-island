@@ -50,35 +50,38 @@ class WindowManager {
 
     // MARK: - Focus-based screen migration
 
-    /// Track application focus changes. When the user activates an app on a
-    /// different screen, migrate the notch to follow.
     private func startFocusTracking() {
+        // Track app-level focus changes
         NSWorkspace.shared.notificationCenter
             .publisher(for: NSWorkspace.didActivateApplicationNotification)
-            .compactMap { $0.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication }
-            .sink { [weak self] app in
-                self?.handleFocusChanged(to: app)
+            .sink { [weak self] _ in
+                self?.handleFocusChange()
+            }
+            .store(in: &cancellables)
+
+        // Track window-level focus changes (covers same-app window switches)
+        NotificationCenter.default
+            .publisher(for: NSWindow.didBecomeKeyNotification)
+            .sink { [weak self] _ in
+                self?.handleFocusChange()
             }
             .store(in: &cancellables)
     }
 
-    private func handleFocusChanged(to app: NSRunningApplication) {
+    private func handleFocusChange() {
         let selector = ScreenSelector.shared
         guard selector.selectionMode == .automatic else { return }
-
-        // Skip if the activated app is Ping Island itself
-        guard app.processIdentifier != getpid() else { return }
 
         // Debounce
         let now = Date()
         guard now.timeIntervalSince(lastMigrationTime) > 1.0 else { return }
 
-        // Determine target screen from cursor position at the moment of focus change
+        // Determine target screen from cursor position
         guard let targetScreen = selector.screenContaining(NSEvent.mouseLocation),
               let currentScreen = selector.selectedScreen else { return }
 
-        let targetID = targetScreen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
-        let currentID = currentScreen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
+        let targetID = selector.screenID(of: targetScreen)
+        let currentID = selector.screenID(of: currentScreen)
 
         guard targetID != currentID else { return }
 

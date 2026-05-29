@@ -122,17 +122,21 @@ class ScreenSelector: ObservableObject {
 
     // MARK: - Private Methods
 
-    private func screenID(of screen: NSScreen) -> CGDirectDisplayID? {
+    func screenID(of screen: NSScreen) -> CGDirectDisplayID? {
         screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
     }
 
     private func resolveSelectedScreen() -> NSScreen? {
         switch selectionMode {
         case .automatic:
-            // Prefer cursor-followed screen, then built-in, then main
+            // Prefer cursor-followed screen, then cursor's current screen, then built-in, then main
             if let cursor = cursorFollowScreen,
                availableScreens.contains(where: { screenID(of: $0) == screenID(of: cursor) }) {
                 return cursor
+            }
+            if let cursorScreen = screenContaining(NSEvent.mouseLocation),
+               availableScreens.contains(where: { screenID(of: $0) == screenID(of: cursorScreen) }) {
+                return cursorScreen
             }
             return NSScreen.builtin ?? NSScreen.main
 
