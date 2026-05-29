@@ -497,7 +497,7 @@ private struct SubagentAttachmentRow: View {
             if !preview.isEmpty {
                 return "\(latestTool.name): \(preview)"
             }
-            return latestTool.statusDisplay.text
+            return latestTool.status == .running ? "Running..." : "Completed"
         }
 
         if let lastToolName = sanitized(session.lastToolName) {

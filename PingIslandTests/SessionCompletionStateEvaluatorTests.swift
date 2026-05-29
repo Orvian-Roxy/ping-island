@@ -15,11 +15,8 @@ final class SessionCompletionStateEvaluatorTests: XCTestCase {
                     type: .toolCall(
                         ToolCallItem(
                             name: "Read",
-                            input: ["path": "/tmp/project/file.swift"],
-                            status: .success,
-                            result: "done",
-                            structuredResult: nil,
-                            subagentTools: []
+                            inputPreview: "file.swift",
+                            status: .success
                         )
                     ),
                     timestamp: Date(timeIntervalSince1970: 2)

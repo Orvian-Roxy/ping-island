@@ -1050,17 +1050,13 @@ struct ToolCallView: View {
         }
     }
 
-    private var hasResult: Bool {
-        tool.result != nil || tool.structuredResult != nil
-    }
-
-    /// Whether the tool can be expanded (has result, NOT Task tools, NOT Edit tools)
+    /// Whether the tool can be expanded (not Task tools)
     private var canExpand: Bool {
-        tool.name != "Task" && tool.name != "Edit" && hasResult
+        false
     }
 
     private var showContent: Bool {
-        tool.name == "Edit" || isExpanded
+        false
     }
 
     private var truncationNotice: String {
@@ -1068,12 +1064,7 @@ struct ToolCallView: View {
     }
 
     private var agentDescription: String? {
-        guard tool.name == "AgentOutputTool",
-              let agentId = tool.input["agentId"],
-              let sessionDescriptions = ChatHistoryManager.shared.agentDescriptions[sessionId] else {
-            return nil
-        }
-        return sessionDescriptions[agentId]
+        nil
     }
 
     private func boundedInlineDetail(_ text: String) -> String {
@@ -1095,29 +1086,14 @@ struct ToolCallView: View {
                     .foregroundColor(textColor)
                     .fixedSize()
 
-                if tool.name == "Task" && !tool.subagentTools.isEmpty {
-                    let taskDesc = boundedInlineDetail(tool.input["description"] ?? AppLocalization.string("Running agent..."))
-                    Text(verbatim: AppLocalization.format("%@ (%lld tools)", taskDesc, tool.subagentTools.count))
-                        .font(.system(size: 11))
-                        .foregroundColor(textColor.opacity(0.7))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                } else if tool.name == "AgentOutputTool", let desc = agentDescription {
-                    let blocking = tool.input["block"] == "true"
-                    let detail = boundedInlineDetail(desc)
-                    Text(blocking ? "Waiting: \(detail)" : detail)
-                        .font(.system(size: 11))
-                        .foregroundColor(textColor.opacity(0.7))
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                } else if MCPToolFormatter.isMCPTool(tool.name) && !tool.input.isEmpty {
-                    Text(MCPToolFormatter.formatArgs(tool.input))
+                if !tool.inputPreview.isEmpty {
+                    Text(tool.inputPreview)
                         .font(.system(size: 11))
                         .foregroundColor(textColor.opacity(0.7))
                         .lineLimit(1)
                         .truncationMode(.tail)
                 } else {
-                    Text(tool.statusDisplay.text)
+                    Text(tool.status == .running ? "Running..." : "Completed")
                         .font(.system(size: 11))
                         .foregroundColor(textColor.opacity(0.7))
                         .lineLimit(1)
@@ -1125,58 +1101,10 @@ struct ToolCallView: View {
                 }
 
                 Spacer()
-
-                // Expand indicator (only for expandable tools)
-                if canExpand && tool.status != .running && tool.status != .waitingForApproval {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 9, weight: .medium))
-                        .foregroundColor(.white.opacity(0.3))
-                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                        .animation(.spring(response: 0.25, dampingFraction: 0.8), value: isExpanded)
-                }
-            }
-
-            // Subagent tools list (for Task tools)
-            if tool.name == "Task" && !tool.subagentTools.isEmpty {
-                SubagentToolsList(tools: tool.subagentTools)
-                    .padding(.leading, 12)
-                    .padding(.top, 2)
-            }
-
-            // Result content (Edit always shows, others when expanded)
-            // Edit tools bypass hasResult check - fallback in ToolResultContent renders from input params
-            if showContent && tool.status != .running && tool.name != "Task" && (hasResult || tool.name == "Edit") {
-                ToolResultContent(tool: tool)
-                    .padding(.leading, 12)
-                    .padding(.top, 4)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
-            }
-
-            // Edit tools show diff from input even while running
-            if tool.name == "Edit" && tool.status == .running {
-                EditInputDiffView(input: tool.input)
-                    .padding(.leading, 12)
-                    .padding(.top, 4)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 6)
-                .fill(canExpand && isHovering ? Color.white.opacity(0.05) : Color.clear)
-        )
         .contentShape(Rectangle())
-        .onHover { hovering in
-            isHovering = hovering
-        }
-        .onTapGesture {
-            if canExpand {
-                withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
-                    isExpanded.toggle()
-                }
-            }
-        }
-        .animation(.easeOut(duration: 0.15), value: isHovering)
-        .animation(.spring(response: 0.25, dampingFraction: 0.8), value: isExpanded)
     }
 
     @ViewBuilder
@@ -1275,11 +1203,11 @@ struct SubagentToolRow: View {
         if tool.status == .interrupted {
             return AppLocalization.string("Interrupted")
         } else if tool.status == .running {
-            return ToolStatusDisplay.running(for: tool.name, input: tool.input).text
+            return ToolStatusDisplay.running(for: tool.name, inputPreview: tool.input.values.first ?? "").text
         } else {
             // For completed subagent tools, we don't have the result data
             // so use a simple display based on tool name and input
-            return ToolStatusDisplay.running(for: tool.name, input: tool.input).text
+            return ToolStatusDisplay.running(for: tool.name, inputPreview: tool.input.values.first ?? "").text
         }
     }
 

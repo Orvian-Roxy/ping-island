@@ -226,7 +226,6 @@ final class SessionInterventionFallbackTests: XCTestCase {
             return
         }
         XCTAssertEqual(tool.status, .success)
-        XCTAssertEqual(tool.result, "Answered in transcript")
 
         await store.process(.sessionArchived(sessionId: sessionId))
     }

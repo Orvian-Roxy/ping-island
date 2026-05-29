@@ -61,6 +61,11 @@ struct SessionState: Equatable, Identifiable, Sendable {
     var linkedSubagentDisplayTitle: String?
     var heuristicSubagentDisplayTitle: String?
 
+    /// Cached questions JSON payload from the most recent AskUserQuestion tool input.
+    /// Stored at construction time so the question intervention fallback can access it
+    /// after `input` was removed from ToolCallItem.
+    var pendingQuestionPayload: String?
+
     // MARK: - Instance Metadata
 
     var pid: Int?

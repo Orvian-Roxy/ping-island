@@ -263,37 +263,25 @@ struct ToolStatusDisplay {
     let text: String
     let isRunning: Bool
 
-    /// Get running status text for a tool
-    static func running(for toolName: String, input: [String: String]) -> ToolStatusDisplay {
+    /// Get running status text for a tool using input preview string
+    static func running(for toolName: String, inputPreview: String) -> ToolStatusDisplay {
         switch toolName {
         case "Read":
-            return ToolStatusDisplay(text: "Reading...", isRunning: true)
+            return ToolStatusDisplay(text: inputPreview.isEmpty ? "Reading..." : "Reading \(inputPreview)", isRunning: true)
         case "Edit":
-            return ToolStatusDisplay(text: "Editing...", isRunning: true)
+            return ToolStatusDisplay(text: inputPreview.isEmpty ? "Editing..." : "Editing \(inputPreview)", isRunning: true)
         case "Write":
-            return ToolStatusDisplay(text: "Writing...", isRunning: true)
+            return ToolStatusDisplay(text: inputPreview.isEmpty ? "Writing..." : "Writing \(inputPreview)", isRunning: true)
         case "Bash":
-            if let desc = input["description"], !desc.isEmpty {
-                return ToolStatusDisplay(text: desc, isRunning: true)
-            }
-            return ToolStatusDisplay(text: "Running...", isRunning: true)
+            return ToolStatusDisplay(text: inputPreview.isEmpty ? "Running..." : inputPreview, isRunning: true)
         case "Grep", "Glob":
-            if let pattern = input["pattern"] {
-                return ToolStatusDisplay(text: "Searching: \(pattern)", isRunning: true)
-            }
-            return ToolStatusDisplay(text: "Searching...", isRunning: true)
+            return ToolStatusDisplay(text: inputPreview.isEmpty ? "Searching..." : "Searching: \(inputPreview)", isRunning: true)
         case "WebSearch":
-            if let query = input["query"] {
-                return ToolStatusDisplay(text: "Searching: \(query)", isRunning: true)
-            }
-            return ToolStatusDisplay(text: "Searching...", isRunning: true)
+            return ToolStatusDisplay(text: inputPreview.isEmpty ? "Searching..." : "Searching: \(inputPreview)", isRunning: true)
         case "WebFetch":
             return ToolStatusDisplay(text: "Fetching...", isRunning: true)
         case "Task":
-            if let desc = input["description"], !desc.isEmpty {
-                return ToolStatusDisplay(text: desc, isRunning: true)
-            }
-            return ToolStatusDisplay(text: "Running agent...", isRunning: true)
+            return ToolStatusDisplay(text: inputPreview.isEmpty ? "Running agent..." : inputPreview, isRunning: true)
         case "TodoWrite":
             return ToolStatusDisplay(text: "Updating todos...", isRunning: true)
         case "EnterPlanMode":
@@ -301,81 +289,7 @@ struct ToolStatusDisplay {
         case "ExitPlanMode":
             return ToolStatusDisplay(text: "Exiting plan mode...", isRunning: true)
         default:
-            return ToolStatusDisplay(text: "Running...", isRunning: true)
-        }
-    }
-
-    /// Get completed status text for a tool result
-    static func completed(for toolName: String, result: ToolResultData?) -> ToolStatusDisplay {
-        guard let result = result else {
-            return ToolStatusDisplay(text: "Completed", isRunning: false)
-        }
-
-        switch result {
-        case .read(let r):
-            let lineText = r.totalLines > r.numLines ? "\(r.numLines)+ lines" : "\(r.numLines) lines"
-            return ToolStatusDisplay(text: "Read \(r.filename) (\(lineText))", isRunning: false)
-
-        case .edit(let r):
-            return ToolStatusDisplay(text: "Edited \(r.filename)", isRunning: false)
-
-        case .write(let r):
-            let action = r.type == .create ? "Created" : "Wrote"
-            return ToolStatusDisplay(text: "\(action) \(r.filename)", isRunning: false)
-
-        case .bash(let r):
-            if let bgId = r.backgroundTaskId {
-                return ToolStatusDisplay(text: "Running in background (\(bgId))", isRunning: false)
-            }
-            if let interpretation = r.returnCodeInterpretation {
-                return ToolStatusDisplay(text: interpretation, isRunning: false)
-            }
-            return ToolStatusDisplay(text: "Completed", isRunning: false)
-
-        case .grep(let r):
-            let fileWord = r.numFiles == 1 ? "file" : "files"
-            return ToolStatusDisplay(text: "Found \(r.numFiles) \(fileWord)", isRunning: false)
-
-        case .glob(let r):
-            let fileWord = r.numFiles == 1 ? "file" : "files"
-            if r.numFiles == 0 {
-                return ToolStatusDisplay(text: "No files found", isRunning: false)
-            }
-            return ToolStatusDisplay(text: "Found \(r.numFiles) \(fileWord)", isRunning: false)
-
-        case .todoWrite:
-            return ToolStatusDisplay(text: "Updated todos", isRunning: false)
-
-        case .task(let r):
-            return ToolStatusDisplay(text: r.status.capitalized, isRunning: false)
-
-        case .webFetch(let r):
-            return ToolStatusDisplay(text: "\(r.code) \(r.codeText)", isRunning: false)
-
-        case .webSearch(let r):
-            let time = r.durationSeconds >= 1 ?
-                "\(Int(r.durationSeconds))s" :
-                "\(Int(r.durationSeconds * 1000))ms"
-            let searchWord = r.results.count == 1 ? "search" : "searches"
-            return ToolStatusDisplay(text: "Did 1 \(searchWord) in \(time)", isRunning: false)
-
-        case .askUserQuestion:
-            return ToolStatusDisplay(text: "Answered", isRunning: false)
-
-        case .bashOutput(let r):
-            return ToolStatusDisplay(text: "Status: \(r.status)", isRunning: false)
-
-        case .killShell:
-            return ToolStatusDisplay(text: "Terminated", isRunning: false)
-
-        case .exitPlanMode:
-            return ToolStatusDisplay(text: "Plan ready", isRunning: false)
-
-        case .mcp:
-            return ToolStatusDisplay(text: "Completed", isRunning: false)
-
-        case .generic:
-            return ToolStatusDisplay(text: "Completed", isRunning: false)
+            return ToolStatusDisplay(text: inputPreview.isEmpty ? "Running..." : inputPreview, isRunning: true)
         }
     }
 }

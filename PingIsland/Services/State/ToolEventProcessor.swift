@@ -33,11 +33,8 @@ enum ToolEventProcessor {
                 id: toolUseId,
                 type: .toolCall(ToolCallItem(
                     name: toolName,
-                    input: input,
-                    status: .running,
-                    result: nil,
-                    structuredResult: nil,
-                    subagentTools: []
+                    inputPreview: ToolCallItem.computeInputPreview(name: toolName, input: input),
+                    status: .running
                 )),
                 timestamp: Date()
             )
@@ -191,19 +188,8 @@ enum ToolEventProcessor {
     ) {
         guard !subagentTools.isEmpty else { return }
 
-        for i in 0..<session.chatItems.count {
-            if session.chatItems[i].id == taskToolId,
-               case .toolCall(var tool) = session.chatItems[i].type {
-                tool.subagentTools = subagentTools
-                session.chatItems[i] = ChatHistoryItem(
-                    id: taskToolId,
-                    type: .toolCall(tool),
-                    timestamp: session.chatItems[i].timestamp
-                )
-                logger.debug("Attached \(subagentTools.count) subagent tools to Task \(taskToolId.prefix(12), privacy: .public)")
-                break
-            }
-        }
+        // subagentTools field removed from ToolCallItem; attachment is now a no-op
+        logger.debug("Skipping subagent tool attachment for Task \(taskToolId.prefix(12), privacy: .public) (field removed)")
     }
 
     /// Extract tool input from AnyCodable dictionary

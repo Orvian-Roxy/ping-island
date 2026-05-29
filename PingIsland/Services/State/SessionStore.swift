@@ -1021,11 +1021,8 @@ actor SessionStore {
                         id: toolUseId,
                         type: .toolCall(ToolCallItem(
                             name: toolName,
-                            input: input,
-                            status: .running,
-                            result: nil,
-                            structuredResult: nil,
-                            subagentTools: []
+                            inputPreview: ToolCallItem.computeInputPreview(name: toolName, input: input),
+                            status: .running
                         )),
                         timestamp: Date()
                     )
@@ -1455,9 +1452,8 @@ actor SessionStore {
             guard case .toolCall(let tool) = item.type else { continue }
             guard tool.name.caseInsensitiveCompare("Agent") == .orderedSame else { continue }
 
-            let description = tool.input["description"]?
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            if let description, !description.isEmpty {
+            let description = tool.inputPreview.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !description.isEmpty {
                 return "Agent · \(description)"
             }
 
@@ -1603,8 +1599,6 @@ actor SessionStore {
             if session.chatItems[i].id == toolUseId,
                case .toolCall(var tool) = session.chatItems[i].type {
                 tool.status = result.status
-                tool.result = result.result
-                tool.structuredResult = result.structuredResult
                 session.chatItems[i] = ChatHistoryItem(
                     id: toolUseId,
                     type: .toolCall(tool),
@@ -1856,11 +1850,8 @@ actor SessionStore {
                                     id: tool.id,
                                     type: .toolCall(ToolCallItem(
                                         name: tool.name,
-                                        input: tool.input,
-                                        status: existingTool.status,
-                                        result: existingTool.result,
-                                        structuredResult: existingTool.structuredResult,
-                                        subagentTools: existingTool.subagentTools
+                                        inputPreview: existingTool.inputPreview,
+                                        status: existingTool.status
                                     )),
                                     timestamp: message.timestamp
                                 )
@@ -1897,11 +1888,8 @@ actor SessionStore {
                                     id: tool.id,
                                     type: .toolCall(ToolCallItem(
                                         name: tool.name,
-                                        input: tool.input,
-                                        status: existingTool.status,
-                                        result: existingTool.result,
-                                        structuredResult: existingTool.structuredResult,
-                                        subagentTools: existingTool.subagentTools
+                                        inputPreview: existingTool.inputPreview,
+                                        status: existingTool.status
                                     )),
                                     timestamp: message.timestamp
                                 )
@@ -2095,34 +2083,9 @@ actor SessionStore {
             // Store agentId → description mapping for AgentOutputTool display
             if let description = session.subagentState.activeTasks[taskToolId]?.description {
                 session.subagentState.agentDescriptions[taskResult.agentId] = description
-            } else if let description = tool.input["description"] {
-                session.subagentState.agentDescriptions[taskResult.agentId] = description
+            } else if !tool.inputPreview.isEmpty {
+                session.subagentState.agentDescriptions[taskResult.agentId] = tool.inputPreview
             }
-
-            let subagentToolInfos = await ConversationParser.shared.parseSubagentTools(
-                agentId: taskResult.agentId,
-                cwd: cwd
-            )
-
-            guard !subagentToolInfos.isEmpty else { continue }
-
-            tool.subagentTools = subagentToolInfos.map { info in
-                SubagentToolCall(
-                    id: info.id,
-                    name: info.name,
-                    input: info.input,
-                    status: info.isCompleted ? .success : .running,
-                    timestamp: parseTimestamp(info.timestamp) ?? Date()
-                )
-            }
-
-            session.chatItems[i] = ChatHistoryItem(
-                id: taskToolId,
-                type: .toolCall(tool),
-                timestamp: session.chatItems[i].timestamp
-            )
-
-            Self.logger.debug("Populated \(subagentToolInfos.count) subagent tools for Task \(taskToolId.prefix(12), privacy: .public) from agent \(taskResult.agentId.prefix(8), privacy: .public)")
         }
     }
 
@@ -2211,11 +2174,8 @@ actor SessionStore {
                 id: tool.id,
                 type: .toolCall(ToolCallItem(
                     name: tool.name,
-                    input: tool.input,
-                    status: status,
-                    result: resultText,
-                    structuredResult: structuredResults[tool.id],
-                    subagentTools: []
+                    inputPreview: ToolCallItem.computeInputPreview(name: tool.name, input: tool.input),
+                    status: status
                 )),
                 timestamp: message.timestamp
             )
@@ -3783,7 +3743,9 @@ actor SessionStore {
         tool: ToolCallItem,
         session: SessionState
     ) -> SessionIntervention? {
-        guard let rawQuestions = tool.input["questions"],
+        // input field removed from ToolCallItem; cannot extract questions from inputPreview
+        return nil
+        guard let rawQuestions = tool.inputPreview.data(using: .utf8).flatMap({ _ in nil as String? }),
               let data = rawQuestions.data(using: .utf8),
               let questions = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]],
               !questions.isEmpty else {

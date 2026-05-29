@@ -1116,11 +1116,8 @@ actor CodexAppServerMonitor {
                         id: itemId,
                         type: .toolCall(ToolCallItem(
                             name: toolName,
-                            input: input,
-                            status: toolStatus,
-                            result: result,
-                            structuredResult: nil,
-                            subagentTools: []
+                            inputPreview: ToolCallItem.computeInputPreview(name: toolName, input: input),
+                            status: toolStatus
                         )),
                         timestamp: timestamp
                     ))

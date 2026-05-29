@@ -87,7 +87,14 @@ class ChatHistoryManager: ObservableObject {
         var newAgentDescriptions: [String: [String: String]] = [:]
         var newHistoryRevisions = historyRevisions
         for session in sessions {
-            let filteredItems = filterOutSubagentTools(session.chatItems)
+            // Collect subagent tool IDs from SubagentState for filtering
+            var subagentIds = Set<String>()
+            for task in session.subagentState.activeTasks.values {
+                for tool in task.subagentTools {
+                    subagentIds.insert(tool.id)
+                }
+            }
+            let filteredItems = filterOutSubagentTools(session.chatItems, subagentToolIds: subagentIds)
             newHistories[session.sessionId] = filteredItems
             newAgentDescriptions[session.sessionId] = session.subagentState.agentDescriptions
             if histories[session.sessionId] != filteredItems {
@@ -105,16 +112,8 @@ class ChatHistoryManager: ObservableObject {
         }
     }
 
-    private func filterOutSubagentTools(_ items: [ChatHistoryItem]) -> [ChatHistoryItem] {
-        var subagentToolIds = Set<String>()
-        for item in items {
-            if case .toolCall(let tool) = item.type, tool.name == "Task" {
-                for subagentTool in tool.subagentTools {
-                    subagentToolIds.insert(subagentTool.id)
-                }
-            }
-        }
-
+    private func filterOutSubagentTools(_ items: [ChatHistoryItem], subagentToolIds: Set<String>) -> [ChatHistoryItem] {
+        guard !subagentToolIds.isEmpty else { return items }
         return items.filter { !subagentToolIds.contains($0.id) }
     }
 }
@@ -141,16 +140,12 @@ enum ChatHistoryItemType: Equatable, Sendable {
 
 struct ToolCallItem: Equatable, Sendable {
     let name: String
-    let input: [String: String]
+    let inputPreview: String
     var status: ToolStatus
-    var result: String?
-    var structuredResult: ToolResultData?
 
-    /// For Task tools: nested subagent tool calls
-    var subagentTools: [SubagentToolCall]
-
-    /// Preview text for the tool (input-based)
-    var inputPreview: String {
+    /// Compute input preview from a tool input dictionary.
+    /// Called at construction time so the dict doesn't need to be stored.
+    static func computeInputPreview(name: String, input: [String: String]) -> String {
         if let filePath = input["file_path"] ?? input["path"] {
             return URL(fileURLWithPath: filePath).lastPathComponent
         }
@@ -172,30 +167,6 @@ struct ToolCallItem: Equatable, Sendable {
             return blocking ? "Waiting..." : "Checking \(agentId.prefix(8))..."
         }
         return input.values.first.map { String($0.prefix(60)) } ?? ""
-    }
-
-    /// Status display text for the tool
-    var statusDisplay: ToolStatusDisplay {
-        if status == .running {
-            return ToolStatusDisplay.running(for: name, input: input)
-        }
-        if status == .waitingForApproval {
-            return ToolStatusDisplay(text: "Waiting for approval...", isRunning: true)
-        }
-        if status == .interrupted {
-            return ToolStatusDisplay(text: "Interrupted", isRunning: false)
-        }
-        return ToolStatusDisplay.completed(for: name, result: structuredResult)
-    }
-
-    // Custom Equatable implementation to handle structuredResult
-    static func == (lhs: ToolCallItem, rhs: ToolCallItem) -> Bool {
-        lhs.name == rhs.name &&
-        lhs.input == rhs.input &&
-        lhs.status == rhs.status &&
-        lhs.result == rhs.result &&
-        lhs.structuredResult == rhs.structuredResult &&
-        lhs.subagentTools == rhs.subagentTools
     }
 }
 

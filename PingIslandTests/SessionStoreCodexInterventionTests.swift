@@ -324,11 +324,8 @@ final class SessionStoreCodexInterventionTests: XCTestCase {
                         id: "tool-1",
                         type: .toolCall(ToolCallItem(
                             name: "shell",
-                            input: ["command": "sleep 120"],
-                            status: .running,
-                            result: nil,
-                            structuredResult: nil,
-                            subagentTools: []
+                            inputPreview: "sleep 120",
+                            status: .running
                         )),
                         timestamp: startedAt
                     )
@@ -374,11 +371,8 @@ final class SessionStoreCodexInterventionTests: XCTestCase {
             id: "tool-1",
             type: .toolCall(ToolCallItem(
                 name: "shell",
-                input: ["command": "xcodebuild test"],
-                status: .running,
-                result: nil,
-                structuredResult: nil,
-                subagentTools: []
+                inputPreview: "xcodebuild test",
+                status: .running
             )),
             timestamp: startedAt
         )

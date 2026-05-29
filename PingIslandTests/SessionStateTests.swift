@@ -1556,11 +1556,8 @@ final class SessionStateTests: XCTestCase {
                     type: .toolCall(
                         ToolCallItem(
                             name: "ask_followup_question",
-                            input: [:],
-                            status: .success,
-                            result: nil,
-                            structuredResult: nil,
-                            subagentTools: []
+                            inputPreview: "",
+                            status: .success
                         )
                     ),
                     timestamp: Date()
@@ -1600,11 +1597,8 @@ final class SessionStateTests: XCTestCase {
                     type: .toolCall(
                         ToolCallItem(
                             name: "ask_followup_question",
-                            input: [:],
-                            status: .success,
-                            result: nil,
-                            structuredResult: nil,
-                            subagentTools: []
+                            inputPreview: "",
+                            status: .success
                         )
                     ),
                     timestamp: Date()
@@ -1666,11 +1660,8 @@ final class SessionStateTests: XCTestCase {
                     type: .toolCall(
                         ToolCallItem(
                             name: "ask_followup_question",
-                            input: [:],
-                            status: .success,
-                            result: nil,
-                            structuredResult: nil,
-                            subagentTools: []
+                            inputPreview: "",
+                            status: .success
                         )
                     ),
                     timestamp: Date().addingTimeInterval(-1)

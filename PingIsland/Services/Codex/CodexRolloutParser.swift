@@ -209,11 +209,8 @@ actor CodexRolloutParser {
                         id: callId,
                         type: .toolCall(ToolCallItem(
                             name: name,
-                            input: input,
-                            status: .running,
-                            result: nil,
-                            structuredResult: nil,
-                            subagentTools: []
+                            inputPreview: ToolCallItem.computeInputPreview(name: name, input: input),
+                            status: .running
                         )),
                         timestamp: timestamp
                     )
@@ -240,11 +237,8 @@ actor CodexRolloutParser {
                         id: callId,
                         type: .toolCall(ToolCallItem(
                             name: name,
-                            input: input,
-                            status: status,
-                            result: nil,
-                            structuredResult: nil,
-                            subagentTools: []
+                            inputPreview: ToolCallItem.computeInputPreview(name: name, input: input),
+                            status: status
                         )),
                         timestamp: timestamp
                     )
@@ -262,11 +256,8 @@ actor CodexRolloutParser {
                         id: callId,
                         type: .toolCall(ToolCallItem(
                             name: "web_search",
-                            input: query.isEmpty ? [:] : ["query": query],
-                            status: .running,
-                            result: nil,
-                            structuredResult: nil,
-                            subagentTools: []
+                            inputPreview: query,
+                            status: .running
                         )),
                         timestamp: timestamp
                     )
@@ -280,7 +271,6 @@ actor CodexRolloutParser {
                           case .toolCall(var tool) = historyItems[toolIndex].type else { continue }
                     let output = normalizedText(payload["output"])
                     tool.status = inferredToolStatus(fromOutput: output) ?? .success
-                    tool.result = output
                     historyItems[toolIndex] = ChatHistoryItem(
                         id: callId,
                         type: .toolCall(tool),
@@ -302,7 +292,6 @@ actor CodexRolloutParser {
                         return intValue(metadata["exit_code"])
                     }
                     tool.status = (exitCode == nil || exitCode == 0) ? .success : .error
-                    tool.result = output
                     historyItems[toolIndex] = ChatHistoryItem(
                         id: callId,
                         type: .toolCall(tool),
