@@ -791,6 +791,19 @@ actor SessionStore {
             sessionId: event.sessionId
         )
 
+        // Read firstUserPrompt from disk when session is created (one-time read)
+        var firstUserPrompt: String? = nil
+        if event.provider == .claude || event.provider == .codex {
+            let sessionFile = ConversationParser.sessionFilePath(
+                sessionId: event.sessionId,
+                cwd: resolvedCwd,
+                explicitFilePath: resolvedClientInfo.sessionFilePath
+            )
+            if FileManager.default.fileExists(atPath: sessionFile) {
+                firstUserPrompt = Self.readFirstUserPrompt(from: sessionFile)
+            }
+        }
+
         return SessionState(
             sessionId: event.sessionId,
             cwd: resolvedCwd,
@@ -802,8 +815,50 @@ actor SessionStore {
             pid: event.pid,
             tty: event.tty?.replacingOccurrences(of: "/dev/", with: ""),
             isInTmux: false,  // Will be updated
-            phase: .idle
+            phase: .idle,
+            firstUserPrompt: firstUserPrompt
         )
+    }
+
+    /// Read first user prompt from JSONL file (one-time read, cached in session)
+    private static func readFirstUserPrompt(from filePath: String) -> String? {
+        guard let fileHandle = FileHandle(forReadingAtPath: filePath) else {
+            return nil
+        }
+        defer { fileHandle.closeFile() }
+
+        // Read first 8KB to find the first user message
+        let data = fileHandle.readData(ofLength: 8 * 1024)
+        guard let content = String(data: data, encoding: .utf8) else {
+            return nil
+        }
+
+        let lines = content.components(separatedBy: "\n")
+        for line in lines {
+            guard let lineData = line.data(using: .utf8),
+                  let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
+                  let type = json["type"] as? String,
+                  type == "user",
+                  json["isMeta"] as? Bool != true,
+                  let message = json["message"] as? [String: Any] else {
+                continue
+            }
+
+            // Extract text from content blocks
+            if let contentArray = message["content"] as? [[String: Any]] {
+                for block in contentArray {
+                    if block["type"] as? String == "text",
+                       let text = block["text"] as? String,
+                       !text.isEmpty {
+                        return String(text.prefix(80))
+                    }
+                }
+            } else if let text = message["content"] as? String, !text.isEmpty {
+                return String(text.prefix(80))
+            }
+        }
+
+        return nil
     }
 
     private nonisolated func applyHookWorkspace(_ incomingCwd: String, to session: inout SessionState) {

@@ -628,7 +628,7 @@ actor ConversationParser {
     }
 
     /// Build session file path
-    private static func sessionFilePath(sessionId: String, cwd: String, explicitFilePath: String? = nil) -> String {
+    static func sessionFilePath(sessionId: String, cwd: String, explicitFilePath: String? = nil) -> String {
         if let explicitFilePath, !explicitFilePath.isEmpty {
             if FileManager.default.fileExists(atPath: explicitFilePath) {
                 return explicitFilePath
