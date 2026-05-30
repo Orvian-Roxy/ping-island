@@ -7,19 +7,19 @@ enum BilingualFontStyle {
 }
 
 enum BilingualFont {
-    /// SFNSMono Semibold for English text
+    /// SF Mono Semibold for English text (system monospaced font)
     static func mono(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
-        Font.custom("SFNSMono", size: size).weight(weight)
+        .system(size: size, weight: weight, design: .monospaced)
     }
 
     /// PingFang SC Semibold for Chinese text
     static func pingFang(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
-        Font.custom("PingFang SC", size: size).weight(weight)
+        Font.custom("PingFangSC-Semibold", size: size)
     }
 
     /// SF Pro Text Semibold for numbers
     static func sfProText(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
-        Font.custom("SF Pro Text", size: size).weight(weight)
+        .system(size: size, weight: weight, design: .default)
     }
 
     /// Auto-detect language and return appropriate font
@@ -33,8 +33,7 @@ enum BilingualFont {
 
     /// Font for mixed content (English + Chinese)
     static func mixed(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
-        // Use system font as fallback for mixed content
-        return .system(size: size, weight: weight, design: .default)
+        .system(size: size, weight: weight, design: .default)
     }
 
     private static func containsChinese(_ text: String) -> Bool {
