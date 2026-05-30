@@ -754,7 +754,7 @@ struct NotchView: View {
         HStack {
             if let toolMessage = latestToolDisplayMessage {
                 Text(toolMessage)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(BilingualFont.font(toolMessage, size: 13, style: .semibold))
                     .foregroundStyle(Color.white.opacity(showClosedActivity ? 0.9 : 0.74))
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -765,7 +765,7 @@ struct NotchView: View {
                     .accessibilityLabel("当前工具执行")
             } else if let message = closedCenterMessage {
                 Text(message)
-                    .font(BilingualFont.font(message, size: 13, style: .medium))
+                    .font(BilingualFont.font(message, size: 13, style: .semibold))
                     .foregroundStyle(Color.white.opacity(showClosedActivity ? 0.9 : 0.74))
                     .shadow(color: .white.opacity(showClosedActivity ? 0.9 : 0.74), radius: 0, x: 0.5, y: 0)
                     .lineLimit(1)
@@ -1706,7 +1706,7 @@ private struct ClosedNotchUsageRemainingIndicator: View {
 
     var body: some View {
         Text(remainingText)
-            .font(.system(size: remainingPercentage >= 100 ? 8.0 : 8.8, weight: .semibold, design: .rounded))
+            .font(BilingualFont.sfProText(remainingPercentage >= 100 ? 8.0 : 8.8, weight: .semibold))
             .foregroundStyle(color(for: window.severity))
             .lineLimit(1)
             .minimumScaleFactor(0.82)

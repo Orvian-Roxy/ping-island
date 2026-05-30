@@ -13,7 +13,7 @@ struct PixelNumberView: View {
 
     var body: some View {
         Text(verbatim: displayValue)
-            .font(.system(size: fontSize, weight: weight, design: .default))
+            .font(BilingualFont.sfProText(fontSize, weight: weight))
             .foregroundStyle(color)
             .tracking(tracking)
             .lineLimit(1)
