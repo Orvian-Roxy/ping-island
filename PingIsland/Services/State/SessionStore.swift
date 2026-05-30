@@ -3088,7 +3088,9 @@ actor SessionStore {
                 cwd: snapshot.cwd,
                 phase: snapshot.phase,
                 clientInfo: snapshot.clientInfo,
-                conversationInfo: snapshot.conversationInfo,
+                firstUserPrompt: snapshot.conversationInfo.firstUserMessage,
+                latestOutput: snapshot.conversationInfo.lastMessage,
+                latestOutputRole: snapshot.conversationInfo.lastMessageRole,
                 activityAt: snapshot.updatedAt,
                 ingress: ingress
             )
@@ -3894,7 +3896,9 @@ actor SessionStore {
             sessionName: name,
             previewText: preview,
             phase: phase,
-            conversationInfo: conversationInfo,
+            firstUserPrompt: firstUserPrompt,
+            latestOutput: latestOutput,
+            latestOutputRole: latestOutputRole,
             lastActivity: activityAt
         )
 
