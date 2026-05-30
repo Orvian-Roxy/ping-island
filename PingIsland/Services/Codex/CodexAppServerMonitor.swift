@@ -1153,6 +1153,7 @@ actor CodexAppServerMonitor {
             lastMessageRole: lastMessageRole,
             lastToolName: nil,
             firstUserMessage: firstUserMessage,
+            latestUserMessage: lastMessageRole == "user" ? lastMessage : firstUserMessage,
             lastUserMessageDate: lastUserMessageDate
         )
 

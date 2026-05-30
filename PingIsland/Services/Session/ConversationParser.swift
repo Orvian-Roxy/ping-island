@@ -15,6 +15,7 @@ struct ConversationInfo: Equatable, Sendable {
     let lastMessageRole: String?  // "user", "assistant", or "tool"
     let lastToolName: String?  // Tool name if lastMessageRole is "tool"
     let firstUserMessage: String?  // Fallback title when no summary
+    let latestUserMessage: String?  // Most recent user message (may not be lastMessage)
     let lastUserMessageDate: Date?  // Timestamp of last user message (for stable sorting)
 }
 
@@ -49,6 +50,7 @@ actor ConversationParser {
         var summaryText: String? = nil  // Summary from "type":"summary" lines
         var lastUserRole: String? = nil  // lastMessageRole tracking
         var lastUserText: String? = nil  // lastMessage text
+        var latestUserText: String? = nil  // latestUserMessage (most recent user message)
         var firstUserText: String? = nil  // firstUserMessage
         var lastUserDate: Date? = nil  // lastUserMessageDate
         var lastToolName: String? = nil  // lastToolName
@@ -76,7 +78,7 @@ actor ConversationParser {
         guard fileManager.fileExists(atPath: sessionFile),
               let attrs = try? fileManager.attributesOfItem(atPath: sessionFile),
               let modDate = attrs[.modificationDate] as? Date else {
-            return ConversationInfo(summary: nil, lastMessage: nil, lastMessageRole: nil, lastToolName: nil, firstUserMessage: nil, lastUserMessageDate: nil)
+            return ConversationInfo(summary: nil, lastMessage: nil, lastMessageRole: nil, lastToolName: nil, firstUserMessage: nil, latestUserMessage: nil, lastUserMessageDate: nil)
         }
 
         if let cached = cache[sessionFile], cached.modificationDate == modDate {
@@ -85,7 +87,7 @@ actor ConversationParser {
 
         guard let data = fileManager.contents(atPath: sessionFile),
               let content = String(data: data, encoding: .utf8) else {
-            return ConversationInfo(summary: nil, lastMessage: nil, lastMessageRole: nil, lastToolName: nil, firstUserMessage: nil, lastUserMessageDate: nil)
+            return ConversationInfo(summary: nil, lastMessage: nil, lastMessageRole: nil, lastToolName: nil, firstUserMessage: nil, latestUserMessage: nil, lastUserMessageDate: nil)
         }
 
         let info = switch transcriptFormat {
@@ -190,12 +192,28 @@ actor ConversationParser {
             }
         }
 
+        // Also extract latest user message from full parse
+        var latestUserMessage: String?
+        for line in lines.reversed() {
+            guard let lineData = line.data(using: .utf8),
+                  let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
+                  json["type"] as? String == "user",
+                  json["isMeta"] as? Bool != true,
+                  let message = json["message"] as? [String: Any],
+                  let msgContent = Self.firstDisplayText(in: message) else {
+                continue
+            }
+            latestUserMessage = Self.truncateMessage(msgContent, maxLength: 80)
+            break
+        }
+
         return ConversationInfo(
             summary: summary,
             lastMessage: Self.truncateMessage(lastMessage, maxLength: 80),
             lastMessageRole: lastMessageRole,
             lastToolName: lastToolName,
             firstUserMessage: firstUserMessage,
+            latestUserMessage: latestUserMessage,
             lastUserMessageDate: lastUserMessageDate
         )
     }
@@ -322,7 +340,7 @@ actor ConversationParser {
         let sessionFile = Self.sessionFilePath(sessionId: sessionId, cwd: cwd, explicitFilePath: explicitFilePath)
         let transcriptFormat = Self.transcriptFormat(for: sessionFile)
 
-        let emptyInfo = ConversationInfo(summary: nil, lastMessage: nil, lastMessageRole: nil, lastToolName: nil, firstUserMessage: nil, lastUserMessageDate: nil)
+        let emptyInfo = ConversationInfo(summary: nil, lastMessage: nil, lastMessageRole: nil, lastToolName: nil, firstUserMessage: nil, latestUserMessage: nil, lastUserMessageDate: nil)
 
         guard FileManager.default.fileExists(atPath: sessionFile) else {
             return IncrementalParseResult(
@@ -426,6 +444,7 @@ actor ConversationParser {
                 state.summaryText = nil
                 state.lastUserRole = nil
                 state.lastUserText = nil
+                state.latestUserText = nil
                 state.firstUserText = nil
                 state.lastUserDate = nil
                 state.lastToolName = nil
@@ -490,6 +509,7 @@ actor ConversationParser {
             lastMessageRole: state.lastUserRole,
             lastToolName: state.lastToolName,
             firstUserMessage: state.firstUserText,
+            latestUserMessage: state.latestUserText,
             lastUserMessageDate: state.lastUserDate
         )
     }
@@ -553,6 +573,7 @@ actor ConversationParser {
             if state.firstUserText == nil {
                 state.firstUserText = Self.truncateMessage(displayText, maxLength: 50)
             }
+            state.latestUserText = Self.truncateMessage(displayText, maxLength: 80)
             if let timestampStr = json["timestamp"] as? String {
                 state.lastUserDate = formatter.date(from: timestampStr)
             }
@@ -603,6 +624,7 @@ actor ConversationParser {
             if state.firstUserText == nil {
                 state.firstUserText = Self.truncateMessage(text, maxLength: 50)
             }
+            state.latestUserText = Self.truncateMessage(text, maxLength: 80)
             if let timestampStr = json["timestamp"] as? String {
                 let formatter = ISO8601DateFormatter()
                 formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -761,6 +783,7 @@ actor ConversationParser {
         let lines = content.components(separatedBy: "\n").filter { !$0.isEmpty }
 
         var firstUserMessage: String?
+        var latestUserMessage: String?
         var lastMessage: String?
         var lastMessageRole: String?
         var lastUserMessageDate: Date?
@@ -781,6 +804,7 @@ actor ConversationParser {
             lastMessage = text
             lastMessageRole = message.role.rawValue
             if message.role == .user {
+                latestUserMessage = Self.truncateMessage(text, maxLength: 80)
                 lastUserMessageDate = message.timestamp
             }
         }
@@ -791,6 +815,7 @@ actor ConversationParser {
             lastMessageRole: lastMessageRole,
             lastToolName: nil,
             firstUserMessage: firstUserMessage,
+            latestUserMessage: latestUserMessage,
             lastUserMessageDate: lastUserMessageDate
         )
     }
@@ -812,7 +837,7 @@ actor ConversationParser {
         else {
             return CodeBuddyHistorySnapshot(
                 completedToolIds: [],
-                conversationInfo: ConversationInfo(summary: nil, lastMessage: nil, lastMessageRole: nil, lastToolName: nil, firstUserMessage: nil, lastUserMessageDate: nil)
+                conversationInfo: ConversationInfo(summary: nil, lastMessage: nil, lastMessageRole: nil, lastToolName: nil, firstUserMessage: nil, latestUserMessage: nil, lastUserMessageDate: nil)
             )
         }
 
@@ -839,6 +864,7 @@ actor ConversationParser {
 
         // Conversation info tracking
         var firstUserMessage: String?
+        var latestUserMessage: String?
         var lastMessage: String?
         var lastMessageRole: String?
         var lastToolName: String?
@@ -927,6 +953,9 @@ actor ConversationParser {
                 if let text = textBlocks.first, firstUserMessage == nil {
                     firstUserMessage = Self.truncateMessage(text, maxLength: 50)
                 }
+                if let text = textBlocks.last, !text.isEmpty {
+                    latestUserMessage = Self.truncateMessage(text, maxLength: 80)
+                }
                 if !textBlocks.isEmpty {
                     lastUserMessageDate = timestamp
                 }
@@ -948,6 +977,7 @@ actor ConversationParser {
             lastMessageRole: lastMessageRole,
             lastToolName: lastToolName,
             firstUserMessage: firstUserMessage,
+            latestUserMessage: latestUserMessage,
             lastUserMessageDate: lastUserMessageDate
         )
 

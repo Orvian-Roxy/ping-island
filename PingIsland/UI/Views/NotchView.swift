@@ -175,40 +175,27 @@ struct NotchView: View {
         latestHookMessageSession(from: sessionMonitor.instances)
     }
 
-    private var closedCenterMessage: String? {
-        guard settings.notchDisplayMode == .detailed else { return nil }
-        return latestHookMessageSession?.compactHookMessage
-    }
-
-    /// Latest running or recently completed tool display from active sessions.
-    /// In closed state, show max info without provider prefix (space limited).
-    private var latestToolDisplayMessage: String? {
+    /// Single source of truth for closed notch center text.
+    /// Decision tree: tool display → assistant output → hook message → nil (shows "Vibe Island").
+    private var closedNotchCenterText: String? {
         guard settings.notchDisplayMode == .detailed else { return nil }
 
-        // Find the most active session
         guard let session = sessionMonitor.instances
-            .filter({ $0.phase != .ended })
+            .filter({ $0.phase.isActive || $0.phase.needsAttention })
             .sorted(by: { $0.lastActivity > $1.lastActivity })
             .first else { return nil }
 
-        // Show tool display if available (no provider prefix in closed state)
         if let toolDisplay = session.latestToolDisplay {
             return toolDisplay
         }
 
-        // Show latest output from socket
-        if let latestOutput = session.latestOutput, !latestOutput.isEmpty {
-            let truncated = String(latestOutput.prefix(60))
-            if session.latestOutputRole == "user" {
-                return "你: \(truncated)"
-            } else {
-                return truncated
-            }
+        if session.latestOutputRole != "user",
+           let output = session.latestOutput, !output.isEmpty {
+            return String(output.prefix(60))
         }
 
-        // Show last message
-        if let lastMessage = session.lastMessage, !lastMessage.isEmpty {
-            return String(lastMessage.prefix(60))
+        if let hook = session.compactHookMessage, !hook.isEmpty {
+            return hook
         }
 
         return nil
@@ -302,7 +289,7 @@ struct NotchView: View {
 
     private func latestHookMessageSession(from instances: [SessionState]) -> SessionState? {
         instances
-            .filter { $0.phase != .ended && $0.compactHookMessage != nil }
+            .filter { ($0.phase.isActive || $0.phase.needsAttention) && $0.compactHookMessage != nil }
             .sorted { $0.lastActivity > $1.lastActivity }
             .first
     }
@@ -751,29 +738,15 @@ struct NotchView: View {
     @ViewBuilder
     private var closedCenterContent: some View {
         HStack {
-            if let toolMessage = latestToolDisplayMessage {
-                Text(toolMessage)
-                    .font(NotchFont.auto(toolMessage))
-                    .foregroundStyle(Color.white.opacity(showClosedActivity ? 0.9 : 0.74))
+            if let text = closedNotchCenterText {
+                Text(text)
+                    .font(NotchFont.auto(text))
+                    .foregroundStyle(.white)
                     .lineLimit(1)
                     .truncationMode(.tail)
-                    .minimumScaleFactor(0.85)
                     .padding(.horizontal, 6)
                     .frame(width: compactCenterContentWidth, alignment: .center)
                     .allowsHitTesting(false)
-                    .accessibilityLabel("当前工具执行")
-            } else if let message = closedCenterMessage {
-                Text(message)
-                    .font(NotchFont.auto(message))
-                    .foregroundStyle(Color.white.opacity(showClosedActivity ? 0.9 : 0.74))
-                    .shadow(color: .white.opacity(showClosedActivity ? 0.9 : 0.74), radius: 0, x: 0.5, y: 0)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .minimumScaleFactor(0.85)
-                    .padding(.horizontal, 6)
-                    .frame(width: compactCenterContentWidth, alignment: .center)
-                    .allowsHitTesting(false)
-                    .accessibilityLabel("最新 hooks 消息")
             } else {
                 Text("Vibe Island")
                     .font(NotchFont.english())

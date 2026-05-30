@@ -290,6 +290,7 @@ actor SessionStore {
             completedErrorToolIDs: existing?.completedErrorToolIDs ?? [],
             subagentState: existing?.subagentState ?? SubagentState(),
             firstUserPrompt: existing?.firstUserPrompt,
+            latestUserMessage: existing?.latestUserMessage,
             latestOutput: existing?.latestOutput,
             latestOutputRole: existing?.latestOutputRole,
             needsClearReconciliation: existing?.needsClearReconciliation ?? false,
@@ -947,6 +948,8 @@ actor SessionStore {
             if session.firstUserPrompt == nil {
                 session.firstUserPrompt = String(message.prefix(80))
             }
+            // Track latest user message independently
+            session.latestUserMessage = String(message.prefix(80))
             Self.logger.debug(
                 "Hermes hook processed type=user session=\(event.sessionId.prefix(8), privacy: .public) length=\(message.count)"
             )
@@ -976,6 +979,8 @@ actor SessionStore {
             if session.firstUserPrompt == nil {
                 session.firstUserPrompt = String(message.prefix(80))
             }
+            // Track latest user message independently
+            session.latestUserMessage = String(message.prefix(80))
             Self.logger.debug(
                 "Gemini hook processed type=user session=\(event.sessionId.prefix(8), privacy: .public) length=\(message.count)"
             )
@@ -1826,6 +1831,9 @@ actor SessionStore {
                 session.latestOutput = lastMessage
                 session.latestOutputRole = conversationInfo.lastMessageRole
             }
+            if let latestUser = conversationInfo.latestUserMessage {
+                session.latestUserMessage = latestUser
+            }
         }
 
         // Handle /clear reconciliation - reset chat items
@@ -2470,6 +2478,9 @@ actor SessionStore {
             session.latestOutput = lastMessage
             session.latestOutputRole = conversationInfo.lastMessageRole
         }
+        if let latestUser = conversationInfo.latestUserMessage {
+            session.latestUserMessage = latestUser
+        }
 
         // Update tool statuses for completed tools
         for toolUseId in completedTools {
@@ -2531,10 +2542,6 @@ actor SessionStore {
                 sessionId: sessionId,
                 completedToolIds: result.completedToolIds
             ) ?? false
-
-            guard result.clearDetected || hasPendingCompletedToolResult else {
-                return
-            }
 
             let payload = FileUpdatePayload(
                 sessionId: sessionId,
@@ -3011,6 +3018,7 @@ actor SessionStore {
             phase: phase,
             clientInfo: clientInfo,
             firstUserPrompt: nil,
+            latestUserMessage: nil,
             latestOutput: nil,
             latestOutputRole: nil,
             activityAt: activityAt ?? Date(),
@@ -3162,6 +3170,7 @@ actor SessionStore {
                 phase: snapshot.phase,
                 clientInfo: snapshot.clientInfo,
                 firstUserPrompt: snapshot.conversationInfo.firstUserMessage,
+                latestUserMessage: snapshot.conversationInfo.latestUserMessage,
                 latestOutput: snapshot.conversationInfo.lastMessage,
                 latestOutputRole: snapshot.conversationInfo.lastMessageRole,
                 activityAt: snapshot.updatedAt,
@@ -3218,6 +3227,9 @@ actor SessionStore {
         if let lastMessage = snapshot.conversationInfo.lastMessage {
             session.latestOutput = lastMessage
             session.latestOutputRole = snapshot.conversationInfo.lastMessageRole
+        }
+        if let latestUser = snapshot.conversationInfo.latestUserMessage {
+            session.latestUserMessage = latestUser
         }
         session.codexParentThreadId = snapshot.parentThreadId
         session.codexSubagentDepth = snapshot.subagentDepth
@@ -3934,6 +3946,7 @@ actor SessionStore {
         phase: SessionPhase,
         clientInfo: SessionClientInfo?,
         firstUserPrompt: String?,
+        latestUserMessage: String?,
         latestOutput: String?,
         latestOutputRole: String?,
         activityAt: Date,
@@ -3970,6 +3983,7 @@ actor SessionStore {
             previewText: preview,
             phase: phase,
             firstUserPrompt: firstUserPrompt,
+            latestUserMessage: latestUserMessage,
             latestOutput: latestOutput,
             latestOutputRole: latestOutputRole,
             lastActivity: activityAt
@@ -4034,6 +4048,7 @@ actor SessionStore {
             completedErrorToolIDs: previousSession.completedErrorToolIDs,
             subagentState: previousSession.subagentState,
             firstUserPrompt: previousSession.firstUserPrompt,
+            latestUserMessage: previousSession.latestUserMessage,
             latestOutput: previousSession.latestOutput,
             latestOutputRole: previousSession.latestOutputRole,
             needsClearReconciliation: previousSession.needsClearReconciliation,

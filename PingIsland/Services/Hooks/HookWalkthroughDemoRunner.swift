@@ -72,6 +72,7 @@ final class HookWalkthroughDemoRunner {
                     lastMessageRole: "assistant",
                     lastToolName: nil,
                     firstUserMessage: AppLocalization.string("体验一轮 Ping Island Hooks 审批通知流程"),
+                    latestUserMessage: AppLocalization.string("体验一轮 Ping Island Hooks 审批通知流程"),
                     lastUserMessageDate: now
                 )
             ))

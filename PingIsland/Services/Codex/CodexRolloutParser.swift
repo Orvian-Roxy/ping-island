@@ -325,6 +325,7 @@ actor CodexRolloutParser {
             lastMessageRole: lastMessageRole,
             lastToolName: nil,
             firstUserMessage: firstUserMessage,
+            latestUserMessage: lastMessageRole == "user" ? lastMessage : firstUserMessage,
             lastUserMessageDate: lastUserMessageDate
         )
 

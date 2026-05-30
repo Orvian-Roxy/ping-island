@@ -136,6 +136,11 @@ enum SessionCompletionStateEvaluator {
     /// Treat tool-only or commentary-only updates as in-progress. A completion notification
     /// should only fire once the session has an actual assistant reply ready for the user.
     static func hasCompletedAssistantReply(for session: SessionState) -> Bool {
+        // Prefer latestOutputRole from socket events (most up-to-date)
+        if let role = session.latestOutputRole {
+            return role == "assistant"
+        }
+
         for item in session.chatItems.reversed() {
             switch item.type {
             case .assistant:
@@ -145,7 +150,7 @@ enum SessionCompletionStateEvaluator {
             }
         }
 
-        return session.lastMessageRole == "assistant"
+        return false
     }
 }
 

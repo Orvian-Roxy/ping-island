@@ -102,10 +102,13 @@ struct SessionState: Equatable, Identifiable, Sendable {
     /// First user prompt in the session (read from disk once, cached)
     var firstUserPrompt: String?
 
+    /// Latest user message (from socket, overwrite — independent of latestOutput)
+    var latestUserMessage: String?
+
     /// Latest assistant/tool output for display (from socket, overwrite)
     var latestOutput: String?
 
-    /// Latest output role: "user", "assistant", or "tool"
+    /// Latest output role: "assistant" or "tool"
     var latestOutputRole: String?
 
     // MARK: - Clear Reconciliation
@@ -154,6 +157,7 @@ struct SessionState: Equatable, Identifiable, Sendable {
         completedErrorToolIDs: Set<String> = [],
         subagentState: SubagentState = SubagentState(),
         firstUserPrompt: String? = nil,
+        latestUserMessage: String? = nil,
         latestOutput: String? = nil,
         latestOutputRole: String? = nil,
         needsClearReconciliation: Bool = false,
@@ -188,6 +192,7 @@ struct SessionState: Equatable, Identifiable, Sendable {
         self.completedErrorToolIDs = completedErrorToolIDs
         self.subagentState = subagentState
         self.firstUserPrompt = firstUserPrompt
+        self.latestUserMessage = latestUserMessage
         self.latestOutput = latestOutput
         self.latestOutputRole = latestOutputRole
         self.needsClearReconciliation = needsClearReconciliation
@@ -480,6 +485,7 @@ struct SessionState: Equatable, Identifiable, Sendable {
             SessionTextSanitizer.sanitizedDisplayText(previewText),
             compactHookMessage,
             SessionTextSanitizer.sanitizedDisplayText(firstUserPrompt),
+            SessionTextSanitizer.sanitizedDisplayText(latestUserMessage),
             SessionTextSanitizer.sanitizedDisplayText(latestOutput)
         ].compactMap { $0 }
 
@@ -534,6 +540,7 @@ struct SessionState: Equatable, Identifiable, Sendable {
             || (sessionName?.isEmpty == false)
             || (SessionTextSanitizer.sanitizedDisplayText(previewText) != nil && !hasOnlyTransientCodexProgressContent)
             || (firstUserPrompt?.isEmpty == false)
+            || (latestUserMessage?.isEmpty == false)
             || (latestOutput?.isEmpty == false)
     }
 
@@ -547,6 +554,7 @@ struct SessionState: Equatable, Identifiable, Sendable {
         guard clientInfo.sessionFilePath?.isEmpty != false else { return false }
         guard sessionName?.isEmpty != false else { return false }
         guard firstUserPrompt?.isEmpty != false else { return false }
+        guard latestUserMessage?.isEmpty != false else { return false }
         guard latestOutput?.isEmpty != false else { return false }
         if let compactHookMessage, !Self.isLikelyGenericCodexProgressText(compactHookMessage) {
             return false
@@ -561,6 +569,7 @@ struct SessionState: Equatable, Identifiable, Sendable {
             || (clientInfo.sessionFilePath?.isEmpty == false)
             || (sessionName?.isEmpty == false)
             || (firstUserPrompt?.isEmpty == false)
+            || (latestUserMessage?.isEmpty == false)
             || (latestOutput?.isEmpty == false)
     }
 
@@ -572,6 +581,7 @@ struct SessionState: Equatable, Identifiable, Sendable {
         guard intervention == nil else { return false }
         guard sessionName?.isEmpty != false else { return false }
         guard firstUserPrompt?.isEmpty != false else { return false }
+        guard latestUserMessage?.isEmpty != false else { return false }
         guard latestOutput?.isEmpty != false else { return false }
 
         let visibleTexts = [
@@ -590,6 +600,7 @@ struct SessionState: Equatable, Identifiable, Sendable {
             SessionTextSanitizer.sanitizedDisplayText(previewText),
             compactHookMessage,
             SessionTextSanitizer.sanitizedDisplayText(firstUserPrompt),
+            SessionTextSanitizer.sanitizedDisplayText(latestUserMessage),
             SessionTextSanitizer.sanitizedDisplayText(latestOutput)
         ].compactMap { $0 }
 
@@ -658,6 +669,7 @@ struct SessionState: Equatable, Identifiable, Sendable {
         guard clientInfo.sessionFilePath?.isEmpty != false else { return false }
         guard sessionName?.isEmpty != false else { return false }
         guard firstUserPrompt?.isEmpty != false else { return false }
+        guard latestUserMessage?.isEmpty != false else { return false }
         guard latestOutput?.isEmpty != false else { return false }
 
         let visibleTexts = [

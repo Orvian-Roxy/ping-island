@@ -863,26 +863,17 @@ struct InstanceRow: View {
             .accessibilityHidden(true)
     }
 
-    /// Status line text showing current tool activity or session phase.
+    /// Status line text showing agent output, tool activity, or session phase.
     private var statusLineText: String? {
-        // Prioritize showing the current/recent tool execution
+        // Show current/recent tool execution
         if let toolDisplay = session.latestToolDisplay {
             return "\(providerLabel): \(toolDisplay)"
         }
 
-        // Fall back to latest output from socket
-        if let latestOutput = session.latestOutput, !latestOutput.isEmpty {
-            let truncated = String(latestOutput.prefix(60))
-            if session.latestOutputRole == "user" {
-                return "你: \(truncated)"
-            } else {
-                return "\(providerLabel): \(truncated)"
-            }
-        }
-
-        // Fall back to last message
-        if let lastMessage = session.lastMessage, !lastMessage.isEmpty {
-            return "\(providerLabel): \(String(lastMessage.prefix(60)))"
+        // Show latest assistant/tool output (skip user — shown in preview line above)
+        if session.latestOutputRole != "user",
+           let latestOutput = session.latestOutput, !latestOutput.isEmpty {
+            return "\(providerLabel): \(String(latestOutput.prefix(60)))"
         }
 
         // Fall back to session phase
@@ -1342,6 +1333,10 @@ struct InstanceRow: View {
             if case .user(let text) = item.type {
                 return sanitized(text)
             }
+        }
+        // Check latestUserMessage from socket (independent of latestOutput)
+        if let userMsg = sanitized(session.latestUserMessage) {
+            return userMsg
         }
         return sanitized(session.firstUserMessage)
     }
