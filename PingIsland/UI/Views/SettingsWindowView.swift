@@ -111,19 +111,12 @@ struct ClosedNotchUsageAvailability: Equatable {
 
     static func current() -> ClosedNotchUsageAvailability {
         let cachedClaudeSnapshot = UsageSnapshotCacheStore.loadClaude()
-        let cachedCodexSnapshot = UsageSnapshotCacheStore.loadCodex()
         let claudeSnapshot = if cachedClaudeSnapshot?.sevenDay == nil {
             (try? ClaudeUsageLoader.load()) ?? cachedClaudeSnapshot
         } else {
             cachedClaudeSnapshot
         }
-        let codexSnapshot = if cachedCodexSnapshot?.windows.contains(where: {
-            UsageSummaryPresenter.isSevenDayWindowLabel($0.label)
-        }) != true {
-            (try? CodexUsageLoader.load()) ?? cachedCodexSnapshot
-        } else {
-            cachedCodexSnapshot
-        }
+        let codexSnapshot = try? CodexUsageLoader.load()
 
         return ClosedNotchUsageAvailability(
             hasClaudeSevenDay: claudeSnapshot?.sevenDay != nil,

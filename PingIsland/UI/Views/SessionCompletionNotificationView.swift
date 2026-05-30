@@ -71,7 +71,7 @@ enum SessionCompletionPreviewBuilder {
                 return sanitized(text)
             }
         }
-        return sanitized(session.firstUserMessage)
+        return sanitized(session.latestUserMessage) ?? sanitized(session.firstUserMessage)
     }
 
     static func latestAssistantText(for session: SessionState) -> String? {
@@ -136,9 +136,10 @@ enum SessionCompletionStateEvaluator {
     /// Treat tool-only or commentary-only updates as in-progress. A completion notification
     /// should only fire once the session has an actual assistant reply ready for the user.
     static func hasCompletedAssistantReply(for session: SessionState) -> Bool {
-        // Prefer latestOutputRole from socket events (most up-to-date)
+        // Prefer latestOutputRole from socket/parser (most up-to-date)
+        // "tool" is part of the assistant's turn — treat as completed reply
         if let role = session.latestOutputRole {
-            return role == "assistant"
+            return role == "assistant" || role == "tool"
         }
 
         for item in session.chatItems.reversed() {

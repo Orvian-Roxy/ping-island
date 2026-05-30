@@ -23,8 +23,10 @@ enum BilingualFont {
     }
 
     /// Auto-detect language and return appropriate font
-    static func font(_ text: String, size: CGFloat, style: BilingualFontStyle = .semibold) -> Font {
-        let effectiveSize = containsChinese(text) ? size - 0.5 : size
+    /// - Parameters:
+    ///   - chineseReduction: How much smaller Chinese text should be (default 1px)
+    static func font(_ text: String, size: CGFloat, style: BilingualFontStyle = .semibold, chineseReduction: CGFloat = 1) -> Font {
+        let effectiveSize = containsChinese(text) ? size - chineseReduction : size
         if containsChinese(text) {
             return pingFang(effectiveSize, weight: style.fontWeight)
         }

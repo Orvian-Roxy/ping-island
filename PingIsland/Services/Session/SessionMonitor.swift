@@ -45,7 +45,7 @@ class SessionMonitor: ObservableObject {
         guard observeSharedState else { return }
         if shouldRefreshUsage {
             claudeUsageSnapshot = UsageSnapshotCacheStore.loadClaude()
-            codexUsageSnapshot = UsageSnapshotCacheStore.loadCodex()
+            // Codex cache loaded only when active sessions exist (see updateCodexFileWatcher)
         }
 
         SessionStore.shared.sessionsPublisher
@@ -164,20 +164,8 @@ class SessionMonitor: ObservableObject {
             await CodexAppServerMonitor.shared.start()
         }
 
-        // Watch Codex rollout files for near-instant usage updates.
-        // Throttled to minimum 5 seconds between file-watcher refreshes
-        // to avoid excessive JSONL parsing overhead.
-        if shouldRefreshUsage {
-            codexUsageFileWatcher = CodexUsageFileWatcher { [weak self] in
-                Task { @MainActor [weak self] in
-                    guard let self else { return }
-                    let now = Date()
-                    guard now.timeIntervalSince(self.lastFileWatcherRefresh) >= 5 else { return }
-                    self.lastFileWatcherRefresh = now
-                    self.refreshUsageState()
-                }
-            }
-        }
+        // CodexUsageFileWatcher is started/stopped dynamically based on active Codex sessions.
+        // See updateCodexFileWatcher() called from updateFromSessions().
 
         Task {
             await ClaudeDesktopWatcher.shared.start()
@@ -360,29 +348,32 @@ class SessionMonitor: ObservableObject {
             guard let self else { return }
 
             let cachedClaudeSnapshot = UsageSnapshotCacheStore.loadClaude()
-            let cachedCodexSnapshot = UsageSnapshotCacheStore.loadCodex()
 
             let claudeSnapshot = await Task.detached(priority: .utility) {
                 try? ClaudeUsageLoader.load()
             }.value
 
-            let codexSnapshot = await Task.detached(priority: .utility) {
-                try? CodexUsageLoader.load()
-            }.value
+            // Only fetch Codex usage when there are active Codex sessions
+            let hasActiveCodex = self.allSessions.contains { $0.provider == .codex && $0.phase != .ended }
+            if hasActiveCodex {
+                let codexSnapshot = await Task.detached(priority: .utility) {
+                    try? CodexUsageLoader.load()
+                }.value
+                if let codexSnapshot {
+                    await AgentUsageStore.shared.recordCodexUsageSnapshot(codexSnapshot)
+                }
+                self.codexUsageSnapshot = codexSnapshot
+            } else {
+                self.codexUsageSnapshot = nil
+            }
 
             guard !Task.isCancelled else { return }
 
             if let claudeSnapshot {
                 UsageSnapshotCacheStore.saveClaude(claudeSnapshot)
             }
-            if let codexSnapshot {
-                UsageSnapshotCacheStore.saveCodex(codexSnapshot)
-                await AgentUsageStore.shared.recordCodexUsageSnapshot(codexSnapshot)
-            }
 
             self.claudeUsageSnapshot = claudeSnapshot ?? cachedClaudeSnapshot
-            self.codexUsageSnapshot = codexSnapshot ?? cachedCodexSnapshot
-            self.syncCodexThreadDiscovery(using: self.codexUsageSnapshot)
         }
     }
 
@@ -791,6 +782,31 @@ class SessionMonitor: ObservableObject {
     private func updateFromSessions(_ sessions: [SessionState]) {
         allSessions = sessions
         refreshVisibleSessions()
+        updateCodexFileWatcher(sessions)
+    }
+
+    /// Start/stop CodexUsageFileWatcher based on active Codex sessions.
+    private func updateCodexFileWatcher(_ sessions: [SessionState]) {
+        guard shouldRefreshUsage else { return }
+
+        let hasActiveCodex = sessions.contains { $0.provider == .codex && $0.phase != .ended }
+
+        if hasActiveCodex, codexUsageFileWatcher == nil {
+            codexUsageFileWatcher = CodexUsageFileWatcher { [weak self] in
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    let now = Date()
+                    guard now.timeIntervalSince(self.lastFileWatcherRefresh) >= 5 else { return }
+                    self.lastFileWatcherRefresh = now
+                    self.refreshUsageState()
+                }
+            }
+            // Immediately fetch usage on watcher start
+            refreshUsageState(force: true)
+        } else if !hasActiveCodex, codexUsageFileWatcher != nil {
+            codexUsageFileWatcher?.stop()
+            codexUsageFileWatcher = nil
+        }
     }
 
     private func refreshVisibleSessions() {
@@ -1191,15 +1207,6 @@ class SessionMonitor: ObservableObject {
         return snapshot
     }
 
-    private func syncCodexThreadDiscovery(using snapshot: CodexUsageSnapshot?) {
-        guard let threadID = snapshot?.threadID else { return }
-
-        Task {
-            let alreadyTracked = await SessionStore.shared.containsSession(threadID)
-            guard !alreadyTracked else { return }
-            await CodexAppServerMonitor.shared.refreshThreadDiscovery(threadId: threadID)
-        }
-    }
 
     nonisolated static func shouldWatchTranscript(for event: HookEvent, phase: SessionPhase) -> Bool {
         guard event.ingress != .remoteBridge else { return false }

@@ -6,7 +6,6 @@ enum UsageSnapshotCacheStore {
         .appendingPathComponent("cache", isDirectory: true)
 
     private static let claudeFileName = "claude-usage.json"
-    private static let codexFileName = "codex-usage.json"
 
     static func loadClaude(from directoryURL: URL = defaultDirectoryURL) -> ClaudeUsageSnapshot? {
         load(ClaudeUsageSnapshot.self, from: directoryURL.appendingPathComponent(claudeFileName))
@@ -14,14 +13,6 @@ enum UsageSnapshotCacheStore {
 
     static func saveClaude(_ snapshot: ClaudeUsageSnapshot, to directoryURL: URL = defaultDirectoryURL) {
         save(snapshot, to: directoryURL.appendingPathComponent(claudeFileName))
-    }
-
-    static func loadCodex(from directoryURL: URL = defaultDirectoryURL) -> CodexUsageSnapshot? {
-        load(CodexUsageSnapshot.self, from: directoryURL.appendingPathComponent(codexFileName))
-    }
-
-    static func saveCodex(_ snapshot: CodexUsageSnapshot, to directoryURL: URL = defaultDirectoryURL) {
-        save(snapshot, to: directoryURL.appendingPathComponent(codexFileName))
     }
 
     private static func load<T: Decodable>(_ type: T.Type, from fileURL: URL) -> T? {

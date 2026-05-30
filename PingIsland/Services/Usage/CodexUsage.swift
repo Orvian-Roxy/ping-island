@@ -113,32 +113,12 @@ enum CodexUsageLoader {
             )
         }
 
-        let sortedCandidates = candidates.sorted { lhs, rhs in
-            if lhs.modifiedAt == rhs.modifiedAt {
-                return lhs.fileURL.path.localizedStandardCompare(rhs.fileURL.path) == .orderedDescending
-            }
-            return lhs.modifiedAt > rhs.modifiedAt
+        // Only read the most recent file to minimize I/O
+        guard let newest = candidates.max(by: { $0.modifiedAt < $1.modifiedAt }) else {
+            return nil
         }
 
-        // Only check the most recent candidates to avoid reading all files
-        let maxCandidates = 5
-        let recentCandidates = Array(sortedCandidates.prefix(maxCandidates))
-
-        var bestSnapshot: CodexUsageSnapshot?
-        var bestCapturedAt: Date = .distantPast
-
-        for candidate in recentCandidates {
-            guard let snapshot = loadLatestSnapshot(from: candidate.fileURL, modifiedAt: candidate.modifiedAt) else {
-                continue
-            }
-            let capturedAt = snapshot.capturedAt ?? candidate.modifiedAt
-            if capturedAt > bestCapturedAt {
-                bestSnapshot = snapshot
-                bestCapturedAt = capturedAt
-            }
-        }
-
-        return bestSnapshot
+        return loadLatestSnapshot(from: newest.fileURL, modifiedAt: newest.modifiedAt)
     }
 
     private nonisolated static func loadLatestSnapshot(from fileURL: URL, modifiedAt: Date) -> CodexUsageSnapshot? {
