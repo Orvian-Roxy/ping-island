@@ -799,8 +799,12 @@ actor SessionStore {
                 cwd: resolvedCwd,
                 explicitFilePath: resolvedClientInfo.sessionFilePath
             )
+            Self.logger.debug("Reading firstUserPrompt from: \(sessionFile, privacy: .public)")
             if FileManager.default.fileExists(atPath: sessionFile) {
                 firstUserPrompt = Self.readFirstUserPrompt(from: sessionFile)
+                Self.logger.debug("firstUserPrompt result: \(firstUserPrompt ?? "nil", privacy: .public)")
+            } else {
+                Self.logger.debug("Session file does not exist")
             }
         }
 
@@ -823,15 +827,19 @@ actor SessionStore {
     /// Read first user prompt from JSONL file (one-time read, cached in session)
     private static func readFirstUserPrompt(from filePath: String) -> String? {
         guard let fileHandle = FileHandle(forReadingAtPath: filePath) else {
+            logger.debug("readFirstUserPrompt: cannot open file")
             return nil
         }
         defer { fileHandle.closeFile() }
 
-        // Read first 8KB to find the first user message
-        let data = fileHandle.readData(ofLength: 8 * 1024)
+        // Read first 64KB to find the first user message (messages can be after meta/clear commands)
+        let data = fileHandle.readData(ofLength: 64 * 1024)
         guard let content = String(data: data, encoding: .utf8) else {
+            logger.debug("readFirstUserPrompt: cannot decode data")
             return nil
         }
+
+        logger.debug("readFirstUserPrompt: read \(data.count) bytes")
 
         let lines = content.components(separatedBy: "\n")
         for line in lines {
