@@ -289,14 +289,9 @@ actor SessionStore {
             toolTracker: existing?.toolTracker ?? ToolTracker(),
             completedErrorToolIDs: existing?.completedErrorToolIDs ?? [],
             subagentState: existing?.subagentState ?? SubagentState(),
-            conversationInfo: existing?.conversationInfo ?? ConversationInfo(
-                summary: nil,
-                lastMessage: nil,
-                lastMessageRole: nil,
-                lastToolName: nil,
-                firstUserMessage: nil,
-                lastUserMessageDate: nil
-            ),
+            firstUserPrompt: existing?.firstUserPrompt,
+            latestOutput: existing?.latestOutput,
+            latestOutputRole: existing?.latestOutputRole,
             needsClearReconciliation: existing?.needsClearReconciliation ?? false,
             lastActivity: Date(),
             createdAt: existing?.createdAt ?? handle.createdAt
@@ -503,7 +498,7 @@ actor SessionStore {
             syncLinkedQoderChildSessions(for: session)
             if session.clientInfo.isQwenCodeClient {
                 Self.logger.info(
-                    "Qwen session ended session=\(sessionId, privacy: .public) phase=\(session.phase.description, privacy: .public) notification=\((event.notificationType ?? "").prefix(40), privacy: .public) latestHook=\((session.latestHookMessage ?? "").prefix(120), privacy: .public) conversationLast=\((session.conversationInfo.lastMessage ?? "").prefix(120), privacy: .public)"
+                    "Qwen session ended session=\(sessionId, privacy: .public) phase=\(session.phase.description, privacy: .public) notification=\((event.notificationType ?? "").prefix(40), privacy: .public) latestHook=\((session.latestHookMessage ?? "").prefix(120), privacy: .public) latestOutput=\((session.latestOutput ?? "").prefix(120), privacy: .public)"
                 )
             }
             if session.clientInfo.isHermesClient {
@@ -661,7 +656,7 @@ actor SessionStore {
         syncLinkedQoderChildSessions(for: session)
         if session.clientInfo.isQwenCodeClient {
             Self.logger.info(
-                "Qwen session updated session=\(sessionId, privacy: .public) event=\(event.event, privacy: .public) status=\(event.status, privacy: .public) notification=\((event.notificationType ?? "").prefix(40), privacy: .public) phase=\(session.phase.description, privacy: .public) latestHook=\((session.latestHookMessage ?? "").prefix(120), privacy: .public) conversationLast=\((session.conversationInfo.lastMessage ?? "").prefix(120), privacy: .public)"
+                "Qwen session updated session=\(sessionId, privacy: .public) event=\(event.event, privacy: .public) status=\(event.status, privacy: .public) notification=\((event.notificationType ?? "").prefix(40), privacy: .public) phase=\(session.phase.description, privacy: .public) latestHook=\((session.latestHookMessage ?? "").prefix(120), privacy: .public) latestOutput=\((session.latestOutput ?? "").prefix(120), privacy: .public)"
             )
         }
         if session.clientInfo.isHermesClient {
