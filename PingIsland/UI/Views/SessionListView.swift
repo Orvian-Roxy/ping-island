@@ -867,20 +867,30 @@ struct InstanceRow: View {
     private var statusLineText: String? {
         // Prioritize showing the current/recent tool execution
         if let toolDisplay = session.latestToolDisplay {
-            return toolDisplay
+            return "Provider: \(toolDisplay)"
         }
 
-        // Fall back to last conversation message for idle sessions
+        // Fall back to latest output from socket
+        if let latestOutput = session.latestOutput, !latestOutput.isEmpty {
+            let truncated = String(latestOutput.prefix(60))
+            if session.latestOutputRole == "user" {
+                return "你: \(truncated)"
+            } else {
+                return "Provider: \(truncated)"
+            }
+        }
+
+        // Fall back to last message
         if let lastMessage = session.lastMessage, !lastMessage.isEmpty {
-            return lastMessage
+            return "Provider: \(String(lastMessage.prefix(60)))"
         }
 
         // Fall back to session phase
         switch session.phase {
         case .processing:
-            return "Processing..."
+            return "Provider: Processing..."
         case .compacting:
-            return "Compacting context..."
+            return "Provider: Compacting context..."
         case .waitingForApproval:
             return session.needsQuestionResponse
                 ? "Awaiting your input"
@@ -922,14 +932,22 @@ struct InstanceRow: View {
                 .foregroundColor(.white)
         }
 
+        // 项目名称·session 最开始的截断后的 user prompt
+        let firstPrompt = session.firstUserPrompt.map { String($0.prefix(50)) } ?? ""
+        if firstPrompt.isEmpty {
+            return Text(session.projectName)
+                .font(BilingualFont.font(session.projectName, size: projectTitleFontSize))
+                .foregroundColor(.white.opacity(0.84))
+        }
+
         return Text(session.projectName)
             .font(BilingualFont.font(session.projectName, size: projectTitleFontSize))
             .foregroundColor(.white.opacity(0.84))
         + Text(" · ")
             .font(.system(size: projectTitleFontSize, weight: .medium))
             .foregroundColor(.white.opacity(0.34))
-        + Text(session.displayTitle)
-            .font(BilingualFont.font(session.displayTitle, size: sessionTitleFontSize))
+        + Text(firstPrompt)
+            .font(BilingualFont.font(firstPrompt, size: sessionTitleFontSize))
             .foregroundColor(.white)
     }
 

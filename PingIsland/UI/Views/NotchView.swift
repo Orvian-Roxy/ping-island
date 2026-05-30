@@ -183,11 +183,34 @@ struct NotchView: View {
     /// Latest running or recently completed tool display from active sessions.
     private var latestToolDisplayMessage: String? {
         guard settings.notchDisplayMode == .detailed else { return nil }
-        return sessionMonitor.instances
-            .filter { $0.phase != .ended }
-            .sorted { $0.lastActivity > $1.lastActivity }
-            .compactMap(\.latestToolDisplay)
-            .first
+
+        // Find the most active session
+        guard let session = sessionMonitor.instances
+            .filter({ $0.phase != .ended })
+            .sorted(by: { $0.lastActivity > $1.lastActivity })
+            .first else { return nil }
+
+        // Show tool display if available
+        if let toolDisplay = session.latestToolDisplay {
+            return "Provider: \(toolDisplay)"
+        }
+
+        // Show latest output from socket
+        if let latestOutput = session.latestOutput, !latestOutput.isEmpty {
+            let truncated = String(latestOutput.prefix(60))
+            if session.latestOutputRole == "user" {
+                return "你: \(truncated)"
+            } else {
+                return "Provider: \(truncated)"
+            }
+        }
+
+        // Show last message
+        if let lastMessage = session.lastMessage, !lastMessage.isEmpty {
+            return "Provider: \(String(lastMessage.prefix(60)))"
+        }
+
+        return nil
     }
 
     /// Whether any tracked session completed and is ready for the user to continue.
