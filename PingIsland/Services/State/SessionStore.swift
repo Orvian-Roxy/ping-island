@@ -1744,9 +1744,15 @@ actor SessionStore {
             promoteSessionForTranscriptActivity(&session, allowEndedResume: true)
         }
 
-        // Update conversationInfo from incremental parse result (avoids full-file re-read)
+        // Update display state from incremental parse result
         if let conversationInfo = payload.conversationInfo {
-            session.conversationInfo = conversationInfo
+            if session.firstUserPrompt == nil, let firstUserMessage = conversationInfo.firstUserMessage {
+                session.firstUserPrompt = firstUserMessage
+            }
+            if let lastMessage = conversationInfo.lastMessage {
+                session.latestOutput = lastMessage
+                session.latestOutputRole = conversationInfo.lastMessageRole
+            }
         }
 
         // Handle /clear reconciliation - reset chat items
@@ -2383,8 +2389,14 @@ actor SessionStore {
     ) async {
         guard var session = sessions[sessionId] else { return }
 
-        // Update conversationInfo (summary, lastMessage, etc.)
-        session.conversationInfo = conversationInfo
+        // Update display state from conversation info
+        if session.firstUserPrompt == nil, let firstUserMessage = conversationInfo.firstUserMessage {
+            session.firstUserPrompt = firstUserMessage
+        }
+        if let lastMessage = conversationInfo.lastMessage {
+            session.latestOutput = lastMessage
+            session.latestOutputRole = conversationInfo.lastMessageRole
+        }
 
         // Update tool statuses for completed tools
         for toolUseId in completedTools {
@@ -2925,14 +2937,9 @@ actor SessionStore {
             cwd: cwd,
             phase: phase,
             clientInfo: clientInfo,
-            conversationInfo: ConversationInfo(
-                summary: nil,
-                lastMessage: nil,
-                lastMessageRole: nil,
-                lastToolName: nil,
-                firstUserMessage: nil,
-                lastUserMessageDate: nil
-            ),
+            firstUserPrompt: nil,
+            latestOutput: nil,
+            latestOutputRole: nil,
             activityAt: activityAt ?? Date(),
             ingress: .codexAppServer
         )
@@ -3129,7 +3136,14 @@ actor SessionStore {
             session.previewText = preview
         }
         session.chatItems = snapshot.historyItems
-        session.conversationInfo = snapshot.conversationInfo
+        // Update display state from snapshot
+        if session.firstUserPrompt == nil, let firstUserMessage = snapshot.conversationInfo.firstUserMessage {
+            session.firstUserPrompt = firstUserMessage
+        }
+        if let lastMessage = snapshot.conversationInfo.lastMessage {
+            session.latestOutput = lastMessage
+            session.latestOutputRole = snapshot.conversationInfo.lastMessageRole
+        }
         session.codexParentThreadId = snapshot.parentThreadId
         session.codexSubagentDepth = snapshot.subagentDepth
         session.codexSubagentNickname = snapshot.subagentNickname
@@ -3844,7 +3858,9 @@ actor SessionStore {
         cwd: String?,
         phase: SessionPhase,
         clientInfo: SessionClientInfo?,
-        conversationInfo: ConversationInfo,
+        firstUserPrompt: String?,
+        latestOutput: String?,
+        latestOutputRole: String?,
         activityAt: Date,
         ingress: SessionIngress
     ) -> String {
@@ -3940,7 +3956,9 @@ actor SessionStore {
             toolTracker: previousSession.toolTracker,
             completedErrorToolIDs: previousSession.completedErrorToolIDs,
             subagentState: previousSession.subagentState,
-            conversationInfo: previousSession.conversationInfo,
+            firstUserPrompt: previousSession.firstUserPrompt,
+            latestOutput: previousSession.latestOutput,
+            latestOutputRole: previousSession.latestOutputRole,
             needsClearReconciliation: previousSession.needsClearReconciliation,
             lastActivity: previousSession.lastActivity,
             createdAt: previousSession.createdAt
