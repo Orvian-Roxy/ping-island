@@ -40,6 +40,13 @@ struct SessionState: Equatable, Identifiable, Sendable {
     private nonisolated static let codexContinuationPlaceholderHideWindow: TimeInterval = 10 * 60
     private nonisolated static let openCodeChildSessionHideWindow: TimeInterval = 120
 
+    // MARK: - Constants
+
+    /// Maximum characters for firstUserPrompt display (title line, UI uses lineLimit for natural truncation)
+    static let maxFirstPromptLength = 200
+    /// Maximum characters for latest message display (preview/status lines)
+    static let maxLatestMessageLength = 80
+
     // MARK: - Identity
 
     let sessionId: String

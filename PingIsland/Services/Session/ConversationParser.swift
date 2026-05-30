@@ -129,7 +129,7 @@ actor ConversationParser {
             if type == "user" && !isMeta {
                 if let message = json["message"] as? [String: Any],
                    let msgContent = Self.firstDisplayText(in: message) {
-                    firstUserMessage = Self.truncateMessage(msgContent, maxLength: 50)
+                    firstUserMessage = Self.truncateMessage(msgContent, maxLength: SessionState.maxFirstPromptLength)
                     break
                 }
             }
@@ -203,13 +203,13 @@ actor ConversationParser {
                   let msgContent = Self.firstDisplayText(in: message) else {
                 continue
             }
-            latestUserMessage = Self.truncateMessage(msgContent, maxLength: 80)
+            latestUserMessage = Self.truncateMessage(msgContent, maxLength: SessionState.maxLatestMessageLength)
             break
         }
 
         return ConversationInfo(
             summary: summary,
-            lastMessage: Self.truncateMessage(lastMessage, maxLength: 80),
+            lastMessage: Self.truncateMessage(lastMessage, maxLength: SessionState.maxLatestMessageLength),
             lastMessageRole: lastMessageRole,
             lastToolName: lastToolName,
             firstUserMessage: firstUserMessage,
@@ -505,7 +505,7 @@ actor ConversationParser {
     private func buildConversationInfo(from state: IncrementalParseState) -> ConversationInfo {
         return ConversationInfo(
             summary: state.summaryText,
-            lastMessage: Self.truncateMessage(state.lastUserText, maxLength: 80),
+            lastMessage: Self.truncateMessage(state.lastUserText, maxLength: SessionState.maxLatestMessageLength),
             lastMessageRole: state.lastUserRole,
             lastToolName: state.lastToolName,
             firstUserMessage: state.firstUserText,
@@ -571,9 +571,9 @@ actor ConversationParser {
         // Update state
         if role == "user", displayText != nil {
             if state.firstUserText == nil {
-                state.firstUserText = Self.truncateMessage(displayText, maxLength: 50)
+                state.firstUserText = Self.truncateMessage(displayText, maxLength: SessionState.maxFirstPromptLength)
             }
-            state.latestUserText = Self.truncateMessage(displayText, maxLength: 80)
+            state.latestUserText = Self.truncateMessage(displayText, maxLength: SessionState.maxLatestMessageLength)
             if let timestampStr = json["timestamp"] as? String {
                 state.lastUserDate = formatter.date(from: timestampStr)
             }
@@ -622,9 +622,9 @@ actor ConversationParser {
 
         if roleString == "user" {
             if state.firstUserText == nil {
-                state.firstUserText = Self.truncateMessage(text, maxLength: 50)
+                state.firstUserText = Self.truncateMessage(text, maxLength: SessionState.maxFirstPromptLength)
             }
-            state.latestUserText = Self.truncateMessage(text, maxLength: 80)
+            state.latestUserText = Self.truncateMessage(text, maxLength: SessionState.maxLatestMessageLength)
             if let timestampStr = json["timestamp"] as? String {
                 let formatter = ISO8601DateFormatter()
                 formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -796,7 +796,7 @@ actor ConversationParser {
             }
 
             if firstUserMessage == nil, message.role == .user {
-                firstUserMessage = Self.truncateMessage(message.textContent, maxLength: 50)
+                firstUserMessage = Self.truncateMessage(message.textContent, maxLength: SessionState.maxFirstPromptLength)
             }
 
             let text = message.textContent
@@ -804,14 +804,14 @@ actor ConversationParser {
             lastMessage = text
             lastMessageRole = message.role.rawValue
             if message.role == .user {
-                latestUserMessage = Self.truncateMessage(text, maxLength: 80)
+                latestUserMessage = Self.truncateMessage(text, maxLength: SessionState.maxLatestMessageLength)
                 lastUserMessageDate = message.timestamp
             }
         }
 
         return ConversationInfo(
             summary: nil,
-            lastMessage: Self.truncateMessage(lastMessage, maxLength: 80),
+            lastMessage: Self.truncateMessage(lastMessage, maxLength: SessionState.maxLatestMessageLength),
             lastMessageRole: lastMessageRole,
             lastToolName: nil,
             firstUserMessage: firstUserMessage,
@@ -951,10 +951,10 @@ actor ConversationParser {
             // Update conversation info
             if role == "user" {
                 if let text = textBlocks.first, firstUserMessage == nil {
-                    firstUserMessage = Self.truncateMessage(text, maxLength: 50)
+                    firstUserMessage = Self.truncateMessage(text, maxLength: SessionState.maxFirstPromptLength)
                 }
                 if let text = textBlocks.last, !text.isEmpty {
-                    latestUserMessage = Self.truncateMessage(text, maxLength: 80)
+                    latestUserMessage = Self.truncateMessage(text, maxLength: SessionState.maxLatestMessageLength)
                 }
                 if !textBlocks.isEmpty {
                     lastUserMessageDate = timestamp
@@ -966,7 +966,7 @@ actor ConversationParser {
                 lastMessageRole = "tool"
                 lastToolName = toolUseName
             } else if let text = textBlocks.last, !text.isEmpty {
-                lastMessage = Self.truncateMessage(text, maxLength: 80)
+                lastMessage = Self.truncateMessage(text, maxLength: SessionState.maxLatestMessageLength)
                 lastMessageRole = role
             }
         }

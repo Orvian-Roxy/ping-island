@@ -853,23 +853,38 @@ actor SessionStore {
                 continue
             }
 
-            // Extract text from content blocks, filtering out command tags
+            // Extract text from all content blocks, concatenating displayable text
             if let contentArray = message["content"] as? [[String: Any]] {
+                var combined = ""
                 for block in contentArray {
                     if block["type"] as? String == "text",
                        let text = block["text"] as? String,
                        !text.isEmpty,
                        isDisplayableUserText(text) {
-                        return String(text.prefix(80))
+                        if !combined.isEmpty { combined += " " }
+                        combined += text
                     }
+                }
+                if !combined.isEmpty {
+                    return Self.sanitizeForSingleLine(combined, maxLength: SessionState.maxFirstPromptLength)
                 }
             } else if let text = message["content"] as? String, !text.isEmpty,
                       isDisplayableUserText(text) {
-                return String(text.prefix(80))
+                return Self.sanitizeForSingleLine(text, maxLength: SessionState.maxFirstPromptLength)
             }
         }
 
         return nil
+    }
+
+    /// Replace newlines with spaces and truncate for single-line display
+    private static func sanitizeForSingleLine(_ text: String, maxLength: Int) -> String {
+        let collapsed = text
+            .replacingOccurrences(of: "\n", with: " ")
+            .replacingOccurrences(of: "\r", with: " ")
+            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
+        return String(collapsed.prefix(maxLength))
     }
 
     /// Check if text is displayable (not command tags or caveats)
@@ -946,10 +961,10 @@ actor SessionStore {
             guard let message = Self.normalizedHookMessage(event.message), !message.isEmpty else { return }
             // Update firstUserPrompt if not set
             if session.firstUserPrompt == nil {
-                session.firstUserPrompt = String(message.prefix(80))
+                session.firstUserPrompt = String(message.prefix(SessionState.maxFirstPromptLength))
             }
             // Track latest user message independently
-            session.latestUserMessage = String(message.prefix(80))
+            session.latestUserMessage = String(message.prefix(SessionState.maxLatestMessageLength))
             Self.logger.debug(
                 "Hermes hook processed type=user session=\(event.sessionId.prefix(8), privacy: .public) length=\(message.count)"
             )
@@ -958,7 +973,7 @@ actor SessionStore {
             guard event.notificationType == "assistant_message" else { return }
             guard let message = Self.normalizedHookMessage(event.message), !message.isEmpty else { return }
             // Update latestOutput from socket
-            session.latestOutput = String(message.prefix(80))
+            session.latestOutput = String(message.prefix(SessionState.maxLatestMessageLength))
             session.latestOutputRole = "assistant"
             Self.logger.debug(
                 "Hermes hook processed type=assistant session=\(event.sessionId.prefix(8), privacy: .public) length=\(message.count)"
@@ -977,10 +992,10 @@ actor SessionStore {
             guard let message = Self.normalizedHookMessage(event.message), !message.isEmpty else { return }
             // Update firstUserPrompt if not set
             if session.firstUserPrompt == nil {
-                session.firstUserPrompt = String(message.prefix(80))
+                session.firstUserPrompt = String(message.prefix(SessionState.maxFirstPromptLength))
             }
             // Track latest user message independently
-            session.latestUserMessage = String(message.prefix(80))
+            session.latestUserMessage = String(message.prefix(SessionState.maxLatestMessageLength))
             Self.logger.debug(
                 "Gemini hook processed type=user session=\(event.sessionId.prefix(8), privacy: .public) length=\(message.count)"
             )
@@ -988,7 +1003,7 @@ actor SessionStore {
         case "AfterAgent", "AfterModel":
             guard let message = Self.normalizedHookMessage(event.message), !message.isEmpty else { return }
             // Update latestOutput from socket
-            session.latestOutput = String(message.prefix(80))
+            session.latestOutput = String(message.prefix(SessionState.maxLatestMessageLength))
             session.latestOutputRole = "assistant"
             Self.logger.debug(
                 "Gemini hook processed type=assistant session=\(event.sessionId.prefix(8), privacy: .public) length=\(message.count)"

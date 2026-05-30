@@ -918,8 +918,8 @@ struct InstanceRow: View {
                 .foregroundColor(.white)
         }
 
-        // 项目名称·session 最开始的截断后的 user prompt
-        let firstPrompt = session.firstUserPrompt.map { String($0.prefix(50)) } ?? ""
+        // 项目名称·firstUserPrompt（由 lineLimit 自然截断）
+        let firstPrompt = session.firstUserPrompt ?? ""
         if firstPrompt.isEmpty {
             return Text(session.projectName)
                 .font(BilingualFont.font(session.projectName, size: projectTitleFontSize))
