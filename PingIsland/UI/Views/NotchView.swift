@@ -181,6 +181,7 @@ struct NotchView: View {
     }
 
     /// Latest running or recently completed tool display from active sessions.
+    /// In closed state, show max info without provider prefix (space limited).
     private var latestToolDisplayMessage: String? {
         guard settings.notchDisplayMode == .detailed else { return nil }
 
@@ -190,11 +191,9 @@ struct NotchView: View {
             .sorted(by: { $0.lastActivity > $1.lastActivity })
             .first else { return nil }
 
-        let providerName = session.messageBadgeDisplayName
-
-        // Show tool display if available
+        // Show tool display if available (no provider prefix in closed state)
         if let toolDisplay = session.latestToolDisplay {
-            return "\(providerName): \(toolDisplay)"
+            return toolDisplay
         }
 
         // Show latest output from socket
@@ -203,13 +202,13 @@ struct NotchView: View {
             if session.latestOutputRole == "user" {
                 return "你: \(truncated)"
             } else {
-                return "\(providerName): \(truncated)"
+                return truncated
             }
         }
 
         // Show last message
         if let lastMessage = session.lastMessage, !lastMessage.isEmpty {
-            return "\(providerName): \(String(lastMessage.prefix(60)))"
+            return String(lastMessage.prefix(60))
         }
 
         return nil
@@ -754,7 +753,7 @@ struct NotchView: View {
         HStack {
             if let toolMessage = latestToolDisplayMessage {
                 Text(toolMessage)
-                    .font(BilingualFont.font(toolMessage, size: 13, style: .semibold))
+                    .font(NotchFont.auto(toolMessage))
                     .foregroundStyle(Color.white.opacity(showClosedActivity ? 0.9 : 0.74))
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -765,7 +764,7 @@ struct NotchView: View {
                     .accessibilityLabel("当前工具执行")
             } else if let message = closedCenterMessage {
                 Text(message)
-                    .font(BilingualFont.font(message, size: 13, style: .semibold))
+                    .font(NotchFont.auto(message))
                     .foregroundStyle(Color.white.opacity(showClosedActivity ? 0.9 : 0.74))
                     .shadow(color: .white.opacity(showClosedActivity ? 0.9 : 0.74), radius: 0, x: 0.5, y: 0)
                     .lineLimit(1)
@@ -777,7 +776,7 @@ struct NotchView: View {
                     .accessibilityLabel("最新 hooks 消息")
             } else {
                 Text("Vibe Island")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(NotchFont.english())
                     .foregroundStyle(Color(red: 147/255, green: 147/255, blue: 147/255))
                     .lineLimit(1)
                     .padding(.horizontal, 6)
@@ -1690,7 +1689,7 @@ private struct SessionCountIndicator: View {
         PixelNumberView(
             value: count,
             color: .white.opacity(0.92),
-            fontSize: count >= 10 ? 8.8 : 9.6,
+            fontSize: NotchFont.closedNumberSize,
             weight: .semibold,
             tracking: count >= 10 ? -0.15 : -0.05
         )
@@ -1706,7 +1705,7 @@ private struct ClosedNotchUsageRemainingIndicator: View {
 
     var body: some View {
         Text(remainingText)
-            .font(BilingualFont.sfProText(remainingPercentage >= 100 ? 8.0 : 8.8, weight: .semibold))
+            .font(NotchFont.number())
             .foregroundStyle(color(for: window.severity))
             .lineLimit(1)
             .minimumScaleFactor(0.82)
