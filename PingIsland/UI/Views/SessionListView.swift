@@ -867,7 +867,7 @@ struct InstanceRow: View {
     private var statusLineText: String? {
         // Prioritize showing the current/recent tool execution
         if let toolDisplay = session.latestToolDisplay {
-            return "Provider: \(toolDisplay)"
+            return "\(providerLabel): \(toolDisplay)"
         }
 
         // Fall back to latest output from socket
@@ -876,29 +876,29 @@ struct InstanceRow: View {
             if session.latestOutputRole == "user" {
                 return "你: \(truncated)"
             } else {
-                return "Provider: \(truncated)"
+                return "\(providerLabel): \(truncated)"
             }
         }
 
         // Fall back to last message
         if let lastMessage = session.lastMessage, !lastMessage.isEmpty {
-            return "Provider: \(String(lastMessage.prefix(60)))"
+            return "\(providerLabel): \(String(lastMessage.prefix(60)))"
         }
 
         // Fall back to session phase
         switch session.phase {
         case .processing:
-            return "Provider: Processing..."
+            return "\(providerLabel): Processing..."
         case .compacting:
-            return "Provider: Compacting context..."
+            return "\(providerLabel): Compacting context..."
         case .waitingForApproval:
             return session.needsQuestionResponse
                 ? "Awaiting your input"
                 : "Awaiting approval"
         case .waitingForInput:
-            return "Waiting for input"
+            return "Waiting for your input"
         case .idle:
-            return nil
+            return "Waiting for your input"
         case .ended:
             return "Ended"
         }
@@ -909,14 +909,9 @@ struct InstanceRow: View {
     private var statusLineView: some View {
         if let statusLineText {
             HStack(spacing: 5) {
-                // Colored provider indicator
-                Circle()
-                    .fill(providerColor)
-                    .frame(width: 6, height: 6)
-
                 Text(statusLineText)
                     .font(.system(size: 10, weight: .regular, design: .monospaced))
-                    .foregroundColor(.white.opacity(0.34))
+                    .foregroundColor(providerColor.opacity(0.7))
                     .lineLimit(1)
                     .truncationMode(.tail)
             }

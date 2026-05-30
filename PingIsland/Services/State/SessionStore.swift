@@ -852,21 +852,31 @@ actor SessionStore {
                 continue
             }
 
-            // Extract text from content blocks
+            // Extract text from content blocks, filtering out command tags
             if let contentArray = message["content"] as? [[String: Any]] {
                 for block in contentArray {
                     if block["type"] as? String == "text",
                        let text = block["text"] as? String,
-                       !text.isEmpty {
+                       !text.isEmpty,
+                       isDisplayableUserText(text) {
                         return String(text.prefix(80))
                     }
                 }
-            } else if let text = message["content"] as? String, !text.isEmpty {
+            } else if let text = message["content"] as? String, !text.isEmpty,
+                      isDisplayableUserText(text) {
                 return String(text.prefix(80))
             }
         }
 
         return nil
+    }
+
+    /// Check if text is displayable (not command tags or caveats)
+    private static func isDisplayableUserText(_ text: String) -> Bool {
+        !text.hasPrefix("<command-name>")
+            && !text.hasPrefix("<local-command")
+            && !text.hasPrefix("Caveat:")
+            && !text.hasPrefix("<local-command-caveat>")
     }
 
     private nonisolated func applyHookWorkspace(_ incomingCwd: String, to session: inout SessionState) {

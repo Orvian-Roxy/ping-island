@@ -190,9 +190,11 @@ struct NotchView: View {
             .sorted(by: { $0.lastActivity > $1.lastActivity })
             .first else { return nil }
 
+        let providerName = session.messageBadgeDisplayName
+
         // Show tool display if available
         if let toolDisplay = session.latestToolDisplay {
-            return "Provider: \(toolDisplay)"
+            return "\(providerName): \(toolDisplay)"
         }
 
         // Show latest output from socket
@@ -201,13 +203,13 @@ struct NotchView: View {
             if session.latestOutputRole == "user" {
                 return "你: \(truncated)"
             } else {
-                return "Provider: \(truncated)"
+                return "\(providerName): \(truncated)"
             }
         }
 
         // Show last message
         if let lastMessage = session.lastMessage, !lastMessage.isEmpty {
-            return "Provider: \(String(lastMessage.prefix(60)))"
+            return "\(providerName): \(String(lastMessage.prefix(60)))"
         }
 
         return nil
