@@ -871,7 +871,7 @@ struct InstanceRow: View {
         }
 
         // Fall back to last conversation message for idle sessions
-        if let lastMessage = session.conversationInfo.lastMessage, !lastMessage.isEmpty {
+        if let lastMessage = session.lastMessage, !lastMessage.isEmpty {
             return lastMessage
         }
 

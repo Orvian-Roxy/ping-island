@@ -97,9 +97,16 @@ struct SessionState: Equatable, Identifiable, Sendable {
     /// State for Task tools and their nested subagent tools
     var subagentState: SubagentState
 
-    // MARK: - Conversation Info (from JSONL parsing)
+    // MARK: - Lightweight Display State (from socket events, overwrite style)
 
-    var conversationInfo: ConversationInfo
+    /// First user prompt in the session (read from disk once, cached)
+    var firstUserPrompt: String?
+
+    /// Latest assistant/tool output for display (from socket, overwrite)
+    var latestOutput: String?
+
+    /// Latest output role: "user", "assistant", or "tool"
+    var latestOutputRole: String?
 
     // MARK: - Clear Reconciliation
 
@@ -146,10 +153,9 @@ struct SessionState: Equatable, Identifiable, Sendable {
         toolTracker: ToolTracker = ToolTracker(),
         completedErrorToolIDs: Set<String> = [],
         subagentState: SubagentState = SubagentState(),
-        conversationInfo: ConversationInfo = ConversationInfo(
-            summary: nil, lastMessage: nil, lastMessageRole: nil,
-            lastToolName: nil, firstUserMessage: nil, lastUserMessageDate: nil
-        ),
+        firstUserPrompt: String? = nil,
+        latestOutput: String? = nil,
+        latestOutputRole: String? = nil,
         needsClearReconciliation: Bool = false,
         lastActivity: Date = Date(),
         createdAt: Date = Date()
@@ -181,7 +187,9 @@ struct SessionState: Equatable, Identifiable, Sendable {
         self.toolTracker = toolTracker
         self.completedErrorToolIDs = completedErrorToolIDs
         self.subagentState = subagentState
-        self.conversationInfo = conversationInfo
+        self.firstUserPrompt = firstUserPrompt
+        self.latestOutput = latestOutput
+        self.latestOutputRole = latestOutputRole
         self.needsClearReconciliation = needsClearReconciliation
         self.lastActivity = lastActivity
         self.createdAt = createdAt
@@ -220,8 +228,7 @@ struct SessionState: Equatable, Identifiable, Sendable {
     /// Display title: summary > first user message > project name
     nonisolated var displayTitle: String {
         sessionName
-            ?? SessionTextSanitizer.sanitizedDisplayText(conversationInfo.summary)
-            ?? SessionTextSanitizer.sanitizedDisplayText(conversationInfo.firstUserMessage)
+            ?? SessionTextSanitizer.sanitizedDisplayText(firstUserPrompt)
             ?? projectName
     }
 
@@ -472,9 +479,8 @@ struct SessionState: Equatable, Identifiable, Sendable {
         var texts: [String] = [
             SessionTextSanitizer.sanitizedDisplayText(previewText),
             compactHookMessage,
-            SessionTextSanitizer.sanitizedDisplayText(conversationInfo.summary),
-            SessionTextSanitizer.sanitizedDisplayText(conversationInfo.firstUserMessage),
-            SessionTextSanitizer.sanitizedDisplayText(conversationInfo.lastMessage)
+            SessionTextSanitizer.sanitizedDisplayText(firstUserPrompt),
+            SessionTextSanitizer.sanitizedDisplayText(latestOutput)
         ].compactMap { $0 }
 
         for item in chatItems {
@@ -527,9 +533,8 @@ struct SessionState: Equatable, Identifiable, Sendable {
             || (clientInfo.sessionFilePath?.isEmpty == false)
             || (sessionName?.isEmpty == false)
             || (SessionTextSanitizer.sanitizedDisplayText(previewText) != nil && !hasOnlyTransientCodexProgressContent)
-            || (conversationInfo.summary?.isEmpty == false)
-            || (conversationInfo.firstUserMessage?.isEmpty == false)
-            || (conversationInfo.lastMessage?.isEmpty == false)
+            || (firstUserPrompt?.isEmpty == false)
+            || (latestOutput?.isEmpty == false)
     }
 
     /// Some Codex App continuation updates briefly appear as a new thread ID with only a shallow
@@ -541,9 +546,8 @@ struct SessionState: Equatable, Identifiable, Sendable {
         guard intervention == nil else { return false }
         guard clientInfo.sessionFilePath?.isEmpty != false else { return false }
         guard sessionName?.isEmpty != false else { return false }
-        guard conversationInfo.summary?.isEmpty != false else { return false }
-        guard conversationInfo.firstUserMessage?.isEmpty != false else { return false }
-        guard conversationInfo.lastMessage?.isEmpty != false else { return false }
+        guard firstUserPrompt?.isEmpty != false else { return false }
+        guard latestOutput?.isEmpty != false else { return false }
         if let compactHookMessage, !Self.isLikelyGenericCodexProgressText(compactHookMessage) {
             return false
         }
@@ -556,9 +560,8 @@ struct SessionState: Equatable, Identifiable, Sendable {
             || compactHookMessage != nil
             || (clientInfo.sessionFilePath?.isEmpty == false)
             || (sessionName?.isEmpty == false)
-            || (conversationInfo.summary?.isEmpty == false)
-            || (conversationInfo.firstUserMessage?.isEmpty == false)
-            || (conversationInfo.lastMessage?.isEmpty == false)
+            || (firstUserPrompt?.isEmpty == false)
+            || (latestOutput?.isEmpty == false)
     }
 
     /// OpenCode subagents currently surface as extra shallow sessions on the same
@@ -568,9 +571,8 @@ struct SessionState: Equatable, Identifiable, Sendable {
         guard chatItems.isEmpty else { return false }
         guard intervention == nil else { return false }
         guard sessionName?.isEmpty != false else { return false }
-        guard conversationInfo.summary?.isEmpty != false else { return false }
-        guard conversationInfo.firstUserMessage?.isEmpty != false else { return false }
-        guard conversationInfo.lastMessage?.isEmpty != false else { return false }
+        guard firstUserPrompt?.isEmpty != false else { return false }
+        guard latestOutput?.isEmpty != false else { return false }
 
         let visibleTexts = [
             SessionTextSanitizer.sanitizedDisplayText(previewText),
@@ -587,9 +589,8 @@ struct SessionState: Equatable, Identifiable, Sendable {
         let visibleTexts = [
             SessionTextSanitizer.sanitizedDisplayText(previewText),
             compactHookMessage,
-            SessionTextSanitizer.sanitizedDisplayText(conversationInfo.summary),
-            SessionTextSanitizer.sanitizedDisplayText(conversationInfo.firstUserMessage),
-            SessionTextSanitizer.sanitizedDisplayText(conversationInfo.lastMessage)
+            SessionTextSanitizer.sanitizedDisplayText(firstUserPrompt),
+            SessionTextSanitizer.sanitizedDisplayText(latestOutput)
         ].compactMap { $0 }
 
         return !chatItems.isEmpty
@@ -656,9 +657,8 @@ struct SessionState: Equatable, Identifiable, Sendable {
         guard intervention == nil else { return false }
         guard clientInfo.sessionFilePath?.isEmpty != false else { return false }
         guard sessionName?.isEmpty != false else { return false }
-        guard conversationInfo.summary?.isEmpty != false else { return false }
-        guard conversationInfo.firstUserMessage?.isEmpty != false else { return false }
-        guard conversationInfo.lastMessage?.isEmpty != false else { return false }
+        guard firstUserPrompt?.isEmpty != false else { return false }
+        guard latestOutput?.isEmpty != false else { return false }
 
         let visibleTexts = [
             SessionTextSanitizer.sanitizedDisplayText(previewText),
@@ -844,7 +844,7 @@ struct SessionState: Equatable, Identifiable, Sendable {
 
     /// Best hint for matching window title
     nonisolated var windowHint: String {
-        conversationInfo.summary ?? projectName
+        firstUserPrompt ?? projectName
     }
 
     private nonisolated func deduplicatedSecondaryBadgeLabel(_ label: String?) -> String? {
@@ -883,9 +883,9 @@ struct SessionState: Equatable, Identifiable, Sendable {
         activePermission?.formattedInput
     }
 
-    /// Last message content
+    /// Last message content - now uses latestOutput from socket
     nonisolated var lastMessage: String? {
-        SessionTextSanitizer.sanitizedDisplayText(conversationInfo.lastMessage)
+        SessionTextSanitizer.sanitizedDisplayText(latestOutput)
             ?? (clientInfo.prefersHookMessageAsLastMessageFallback ? compactHookMessage : nil)
             ?? SessionTextSanitizer.sanitizedDisplayText(previewText)
             ?? (!clientInfo.prefersHookMessageAsLastMessageFallback ? compactHookMessage : nil)
@@ -925,29 +925,29 @@ struct SessionState: Equatable, Identifiable, Sendable {
         return normalized.isEmpty ? nil : normalized
     }
 
-    /// Last message role
+    /// Last message role - now uses latestOutputRole
     nonisolated var lastMessageRole: String? {
-        conversationInfo.lastMessageRole
+        latestOutputRole
     }
 
-    /// Last tool name
+    /// Last tool name - not needed in new architecture
     nonisolated var lastToolName: String? {
-        conversationInfo.lastToolName
+        nil
     }
 
-    /// Summary
+    /// Summary - not needed in new architecture
     nonisolated var summary: String? {
-        conversationInfo.summary
+        nil
     }
 
-    /// First user message
+    /// First user message - now uses firstUserPrompt
     nonisolated var firstUserMessage: String? {
-        conversationInfo.firstUserMessage
+        firstUserPrompt
     }
 
-    /// Last user message date
+    /// Last user message date - not needed in new architecture
     nonisolated var lastUserMessageDate: Date? {
-        conversationInfo.lastUserMessageDate
+        nil
     }
 
     /// Whether the session can be interacted with

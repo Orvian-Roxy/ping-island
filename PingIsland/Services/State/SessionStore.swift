@@ -866,14 +866,7 @@ actor SessionStore {
     private func processKimiHookCompletion(event: HookEvent, session: inout SessionState) {
         guard event.event == "Stop" else { return }
         guard session.lastMessageRole != "assistant" else { return }
-        session.conversationInfo = ConversationInfo(
-            summary: session.conversationInfo.summary,
-            lastMessage: session.conversationInfo.lastMessage,
-            lastMessageRole: "assistant",
-            lastToolName: session.conversationInfo.lastToolName,
-            firstUserMessage: session.conversationInfo.firstUserMessage,
-            lastUserMessageDate: session.conversationInfo.lastUserMessageDate
-        )
+        session.latestOutputRole = "assistant"
     }
 
     /// Build chat history items from Hermes hook events so the conversation is
@@ -882,16 +875,9 @@ actor SessionStore {
         switch event.event {
         case "UserPromptSubmit":
             guard let message = Self.normalizedHookMessage(event.message), !message.isEmpty else { return }
-            // Skip appending user text chat item; only update conversationInfo.
-            if session.conversationInfo.firstUserMessage == nil {
-                session.conversationInfo = ConversationInfo(
-                    summary: session.conversationInfo.summary,
-                    lastMessage: session.conversationInfo.lastMessage,
-                    lastMessageRole: session.conversationInfo.lastMessageRole,
-                    lastToolName: session.conversationInfo.lastToolName,
-                    firstUserMessage: message,
-                    lastUserMessageDate: Date()
-                )
+            // Update firstUserPrompt if not set
+            if session.firstUserPrompt == nil {
+                session.firstUserPrompt = String(message.prefix(80))
             }
             Self.logger.debug(
                 "Hermes hook processed type=user session=\(event.sessionId.prefix(8), privacy: .public) length=\(message.count)"
@@ -900,15 +886,9 @@ actor SessionStore {
         case "Notification":
             guard event.notificationType == "assistant_message" else { return }
             guard let message = Self.normalizedHookMessage(event.message), !message.isEmpty else { return }
-            // Skip appending assistant text chat item; only update conversationInfo.
-            session.conversationInfo = ConversationInfo(
-                summary: session.conversationInfo.summary,
-                lastMessage: message,
-                lastMessageRole: "assistant",
-                lastToolName: session.conversationInfo.lastToolName,
-                firstUserMessage: session.conversationInfo.firstUserMessage,
-                lastUserMessageDate: session.conversationInfo.lastUserMessageDate
-            )
+            // Update latestOutput from socket
+            session.latestOutput = String(message.prefix(80))
+            session.latestOutputRole = "assistant"
             Self.logger.debug(
                 "Hermes hook processed type=assistant session=\(event.sessionId.prefix(8), privacy: .public) length=\(message.count)"
             )
@@ -924,16 +904,9 @@ actor SessionStore {
         switch event.event {
         case "BeforeAgent", "BeforeToolSelection":
             guard let message = Self.normalizedHookMessage(event.message), !message.isEmpty else { return }
-            // Skip appending user text chat item; only update conversationInfo.
-            if session.conversationInfo.firstUserMessage == nil {
-                session.conversationInfo = ConversationInfo(
-                    summary: session.conversationInfo.summary,
-                    lastMessage: session.conversationInfo.lastMessage,
-                    lastMessageRole: session.conversationInfo.lastMessageRole,
-                    lastToolName: session.conversationInfo.lastToolName,
-                    firstUserMessage: message,
-                    lastUserMessageDate: Date()
-                )
+            // Update firstUserPrompt if not set
+            if session.firstUserPrompt == nil {
+                session.firstUserPrompt = String(message.prefix(80))
             }
             Self.logger.debug(
                 "Gemini hook processed type=user session=\(event.sessionId.prefix(8), privacy: .public) length=\(message.count)"
@@ -941,15 +914,9 @@ actor SessionStore {
 
         case "AfterAgent", "AfterModel":
             guard let message = Self.normalizedHookMessage(event.message), !message.isEmpty else { return }
-            // Skip appending assistant text chat item; only update conversationInfo.
-            session.conversationInfo = ConversationInfo(
-                summary: session.conversationInfo.summary,
-                lastMessage: message,
-                lastMessageRole: "assistant",
-                lastToolName: session.conversationInfo.lastToolName,
-                firstUserMessage: session.conversationInfo.firstUserMessage,
-                lastUserMessageDate: session.conversationInfo.lastUserMessageDate
-            )
+            // Update latestOutput from socket
+            session.latestOutput = String(message.prefix(80))
+            session.latestOutputRole = "assistant"
             Self.logger.debug(
                 "Gemini hook processed type=assistant session=\(event.sessionId.prefix(8), privacy: .public) length=\(message.count)"
             )
