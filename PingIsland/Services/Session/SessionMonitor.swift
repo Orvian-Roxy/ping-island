@@ -160,12 +160,8 @@ class SessionMonitor: ObservableObject {
             }
         )
 
-        Task {
-            await CodexAppServerMonitor.shared.start()
-        }
-
-        // CodexUsageFileWatcher is started/stopped dynamically based on active Codex sessions.
-        // See updateCodexFileWatcher() called from updateFromSessions().
+        // CodexAppServerMonitor and CodexUsageFileWatcher are started dynamically
+        // when the first Codex session appears. See updateCodexFileWatcher().
 
         Task {
             await ClaudeDesktopWatcher.shared.start()
@@ -792,6 +788,9 @@ class SessionMonitor: ObservableObject {
         let hasActiveCodex = sessions.contains { $0.provider == .codex && $0.phase != .ended }
 
         if hasActiveCodex, codexUsageFileWatcher == nil {
+            // Start Codex app server when first Codex session appears
+            Task { await CodexAppServerMonitor.shared.start() }
+
             codexUsageFileWatcher = CodexUsageFileWatcher { [weak self] in
                 Task { @MainActor [weak self] in
                     guard let self else { return }
