@@ -398,6 +398,10 @@ actor ConversationParser {
         )
     }
 
+    /// Maximum bytes to read on initial (offset=0) incremental parse.
+    /// Avoids reading multi-MB JSONL files entirely into memory.
+    private static let maxInitialReadBytes: UInt64 = 2 * 1024 * 1024  // 2MB
+
     /// Parse only new lines since last read (incremental).
     /// Updates state for tool tracking, conversation info, and /clear detection.
     private func parseNewLines(
@@ -425,8 +429,16 @@ actor ConversationParser {
             return
         }
 
+        // For initial read (offset=0), limit to last N bytes to avoid huge memory spike
+        let readOffset: UInt64
+        if state.lastFileOffset == 0 && fileSize > Self.maxInitialReadBytes {
+            readOffset = fileSize - Self.maxInitialReadBytes
+        } else {
+            readOffset = state.lastFileOffset
+        }
+
         do {
-            try fileHandle.seek(toOffset: state.lastFileOffset)
+            try fileHandle.seek(toOffset: readOffset)
         } catch {
             return
         }
