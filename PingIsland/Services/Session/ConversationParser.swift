@@ -1152,26 +1152,6 @@ actor ConversationParser {
         return dict
     }
 
-    private static func stringDictionary(from rawValue: Any?) -> [String: String] {
-        guard let dictionary = rawValue as? [String: Any] else { return [:] }
-
-        return dictionary.reduce(into: [String: String]()) { partial, entry in
-            if let stringValue = entry.value as? String {
-                partial[entry.key] = stringValue
-            } else if let intValue = entry.value as? Int {
-                partial[entry.key] = String(intValue)
-            } else if let doubleValue = entry.value as? Double {
-                partial[entry.key] = String(doubleValue)
-            } else if let boolValue = entry.value as? Bool {
-                partial[entry.key] = boolValue ? "true" : "false"
-            } else if JSONSerialization.isValidJSONObject(entry.value),
-                      let data = try? JSONSerialization.data(withJSONObject: entry.value, options: [.sortedKeys]),
-                      let json = String(data: data, encoding: .utf8) {
-                partial[entry.key] = json
-            }
-        }
-    }
-
     private func codeBuddyHistoryTimestamp(from rawValue: Any?) -> Date? {
         if let timestamp = rawValue as? TimeInterval {
             return timestamp > 1_000_000_000_000
@@ -1708,89 +1688,6 @@ actor ConversationParser {
 
 
     // MARK: - Subagent Tools Parsing
-
-    /// Parse subagent tools from an agent JSONL file
-    func parseSubagentTools(agentId: String, cwd: String) -> [SubagentToolInfo] {
-        guard !agentId.isEmpty else { return [] }
-
-        let projectDir = cwd.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ".", with: "-")
-        let agentFile = NSHomeDirectory() + "/.claude/projects/" + projectDir + "/agent-" + agentId + ".jsonl"
-
-        guard FileManager.default.fileExists(atPath: agentFile),
-              let content = try? String(contentsOfFile: agentFile, encoding: .utf8) else {
-            return []
-        }
-
-        var tools: [SubagentToolInfo] = []
-        var seenToolIds: Set<String> = []
-        var completedToolIds: Set<String> = []
-
-        for line in content.components(separatedBy: "\n") where !line.isEmpty {
-            if line.contains("\"tool_result\""),
-               let lineData = line.data(using: .utf8),
-               let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
-               let messageDict = json["message"] as? [String: Any],
-               let contentArray = messageDict["content"] as? [[String: Any]] {
-                for block in contentArray {
-                    if block["type"] as? String == "tool_result",
-                       let toolUseId = block["tool_use_id"] as? String {
-                        completedToolIds.insert(toolUseId)
-                    }
-                }
-            }
-        }
-
-        for line in content.components(separatedBy: "\n") where !line.isEmpty {
-            guard line.contains("\"tool_use\""),
-                  let lineData = line.data(using: .utf8),
-                  let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
-                  let messageDict = json["message"] as? [String: Any],
-                  let contentArray = messageDict["content"] as? [[String: Any]] else {
-                continue
-            }
-
-            for block in contentArray {
-                guard block["type"] as? String == "tool_use",
-                      let toolId = block["id"] as? String,
-                      let toolName = block["name"] as? String,
-                      !seenToolIds.contains(toolId) else {
-                    continue
-                }
-
-                seenToolIds.insert(toolId)
-
-                var input: [String: String] = [:]
-        if let inputDict = block["input"] as? [String: Any] {
-            for (key, value) in inputDict {
-                if let strValue = value as? String {
-                    input[key] = strValue
-                } else if let intValue = value as? Int {
-                    input[key] = String(intValue)
-                } else if let boolValue = value as? Bool {
-                    input[key] = boolValue ? "true" : "false"
-                } else if JSONSerialization.isValidJSONObject(value),
-                          let data = try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]),
-                          let json = String(data: data, encoding: .utf8) {
-                    input[key] = json
-                }
-            }
-        }
-
-                let isCompleted = completedToolIds.contains(toolId)
-                let timestamp = json["timestamp"] as? String
-
-                tools.append(SubagentToolInfo(
-                    id: toolId,
-                    name: toolName,
-                    input: input,
-                    isCompleted: isCompleted,
-                    timestamp: timestamp
-                ))
-            }
-        }
-
-        return tools
-    }
 }
 
 /// Info about a subagent tool call parsed from JSONL
@@ -1801,8 +1698,6 @@ struct SubagentToolInfo: Sendable {
     let isCompleted: Bool
     let timestamp: String?
 }
-
-// MARK: - Static Subagent Tools Parsing
 
 extension ConversationParser {
     /// Parse subagent tools from an agent JSONL file (static, synchronous version)

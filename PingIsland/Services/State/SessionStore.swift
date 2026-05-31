@@ -102,8 +102,6 @@ actor SessionStore {
 
     // MARK: - Initialization
 
-    // MARK: - Initialization
-
     private init() {}
 
     // MARK: - Event Processing
@@ -275,7 +273,6 @@ actor SessionStore {
         session.toolTracker.lastSyncTime = Date()
 
         await applyQoderFallbackIntervention(to: &session)
-        applyClaudeTranscriptQuestionFallback(to: &session)
         await refreshQoderFallbackSubagentPresentation(for: payload.sessionId, session: &session)
 
         sessions[payload.sessionId] = session
@@ -396,15 +393,6 @@ actor SessionStore {
         if didChange {
             publishState()
         }
-    }
-
-    /// Populate subagent tools for Task tools using their agent JSONL files.
-    /// Without structured results, this is a no-op; subagent tools are populated from hook events.
-    private func populateSubagentToolsFromAgentFiles(
-        session: inout SessionState,
-        cwd: String
-    ) async {
-        // Subagent tools are now populated exclusively from hook events (processSubagentTracking).
     }
 
     /// Emit toolCompleted events for tools that have results in JSONL but aren't marked complete yet
@@ -874,7 +862,6 @@ actor SessionStore {
         }
 
         await applyQoderFallbackIntervention(to: &session)
-        applyClaudeTranscriptQuestionFallback(to: &session)
         await refreshQoderFallbackSubagentPresentation(for: sessionId, session: &session)
 
         sessions[sessionId] = session
@@ -916,20 +903,6 @@ actor SessionStore {
     func containsSession(_ sessionId: String) -> Bool {
         let resolvedSessionId = resolveCodexSessionAlias(sessionId)
         return sessions.keys.contains(resolvedSessionId)
-    }
-
-    /// Check if there's an active permission for a session
-    func hasActivePermission(sessionId: String) -> Bool {
-        guard let session = sessions[sessionId] else { return false }
-        if case .waitingForApproval = session.phase {
-            return true
-        }
-        return false
-    }
-
-    /// Get all current sessions
-    func allSessions() -> [SessionState] {
-        Array(sessions.values)
     }
 
     func requestFileSync(for sessionId: String) {

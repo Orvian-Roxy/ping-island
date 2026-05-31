@@ -1259,14 +1259,6 @@ extension SessionStore {
         }
     }
 
-    /// Parse ISO8601 timestamp string
-    func parseTimestamp(_ timestampStr: String?) -> Date? {
-        guard let str = timestampStr else { return nil }
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter.date(from: str)
-    }
-
     // MARK: - Permission Processing
 
     func processPermissionAutoApprovalChanged(sessionId: String, isEnabled: Bool) {

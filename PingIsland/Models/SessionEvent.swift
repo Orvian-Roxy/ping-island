@@ -607,11 +607,6 @@ extension HookEvent {
         }
     }
 
-    /// Whether this is a tool-related event
-    nonisolated var isToolEvent: Bool {
-        event == "PreToolUse" || event == "PostToolUse" || event == "PermissionRequest"
-    }
-
     /// Whether this event should trigger a file sync
     nonisolated var shouldSyncFile: Bool {
         guard ingress != .remoteBridge else { return false }
