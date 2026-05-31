@@ -1,15 +1,46 @@
 import SwiftUI
 import ImageIO
 
+/// Global shared timer for all GIF animations — one timer for all instances.
+@MainActor
+private final class GIFTimerPool {
+    static let shared = GIFTimerPool()
+
+    /// Fixed render rate
+    private let interval: TimeInterval = 0.1
+    private var timer: Timer?
+    private var subscribers: [String: () -> Void] = [:]
+
+    private init() {}
+
+    func subscribe(key: String, tick: @escaping () -> Void) {
+        subscribers[key] = tick
+        if timer == nil {
+            timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
+                guard let self else { return }
+                for handler in self.subscribers.values {
+                    handler()
+                }
+            }
+        }
+    }
+
+    func unsubscribe(key: String) {
+        subscribers.removeValue(forKey: key)
+        if subscribers.isEmpty {
+            timer?.invalidate()
+            timer = nil
+        }
+    }
+}
+
 /// A SwiftUI view that renders an animated GIF from the app bundle.
-/// Uses a fixed-rate timer (10fps) with accumulated frame skipping
-/// to keep animation speed while minimizing CPU usage.
+/// Uses a shared global timer to minimize CPU usage across multiple instances.
 struct AnimatedGIFView: View {
     let gifName: String
     let size: CGFloat
 
-    /// Fixed render rate — timer fires at this interval regardless of GIF frame rate
-    private static let renderInterval: TimeInterval = 0.1
+    private static let tickInterval: TimeInterval = 0.1
 
     @State private var currentFrame: CGImage?
     @State private var frameDurations: [Double] = []
@@ -17,7 +48,8 @@ struct AnimatedGIFView: View {
     @State private var gifSource: CGImageSource?
     @State private var currentIndex: Int = 0
     @State private var accumulatedTime: TimeInterval = 0
-    @State private var timer: Timer?
+    @State private var isAnimating = false
+    @State private var subscriberKey = UUID().uuidString
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -33,54 +65,53 @@ struct AnimatedGIFView: View {
         }
         .onAppear {
             loadGIFMetadata()
-            startTimer()
+            startAnimating()
         }
         .onDisappear {
-            stopTimer()
+            stopAnimating()
             gifSource = nil
             currentFrame = nil
             frameDurations = []
             frameCount = 0
         }
         .onChange(of: gifName) { _, _ in
-            stopTimer()
+            stopAnimating()
             loadGIFMetadata()
-            startTimer()
+            startAnimating()
         }
         .onChange(of: scenePhase) { _, newPhase in
             switch newPhase {
             case .active:
-                startTimer()
+                startAnimating()
             case .inactive, .background:
-                stopTimer()
+                stopAnimating()
             @unknown default:
                 break
             }
         }
     }
 
-    private func startTimer() {
-        guard frameCount > 0, !frameDurations.isEmpty else { return }
-        guard timer == nil else { return }
-
+    private func startAnimating() {
+        guard !isAnimating, frameCount > 0 else { return }
+        isAnimating = true
         accumulatedTime = 0
-        timer = Timer.scheduledTimer(withTimeInterval: Self.renderInterval, repeats: true) { _ in
+        let key = subscriberKey
+        GIFTimerPool.shared.subscribe(key: key) { [self] in
             tick()
         }
     }
 
-    private func stopTimer() {
-        timer?.invalidate()
-        timer = nil
+    private func stopAnimating() {
+        guard isAnimating else { return }
+        isAnimating = false
+        GIFTimerPool.shared.unsubscribe(key: subscriberKey)
     }
 
-    /// Fixed-rate tick: advance frames based on accumulated real time
     private func tick() {
         guard frameCount > 0 else { return }
 
-        accumulatedTime += Self.renderInterval
+        accumulatedTime += Self.tickInterval
 
-        // Advance frames until we've consumed the accumulated time
         while accumulatedTime > 0 {
             let duration = frameDurations.indices.contains(currentIndex) ? frameDurations[currentIndex] : 0.03
             guard accumulatedTime >= duration else { break }
@@ -91,7 +122,6 @@ struct AnimatedGIFView: View {
         }
     }
 
-    /// Load only GIF metadata (frame count and durations), not the actual frames
     private func loadGIFMetadata() {
         guard let url = Bundle.main.url(forResource: gifName, withExtension: "gif"),
               let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
@@ -115,11 +145,9 @@ struct AnimatedGIFView: View {
         currentIndex = 0
         accumulatedTime = 0
 
-        // Load first frame
         updateFrame(at: 0)
     }
 
-    /// Load a single frame on demand
     private func updateFrame(at index: Int) {
         guard let source = gifSource, index < frameCount else { return }
         if let cgImage = CGImageSourceCreateImageAtIndex(source, index, nil) {
@@ -130,13 +158,12 @@ struct AnimatedGIFView: View {
 }
 
 private struct GIFProperties {
-    /// Duration in seconds. macOS CGImageSource returns GIF delay times in seconds.
     let duration: Double
 
     init(from source: CGImageSource, at index: Int) {
         guard let props = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [String: Any],
               let gifDict = props[kCGImagePropertyGIFDictionary as String] as? [String: Any] else {
-            duration = 0.03  // 30ms fallback
+            duration = 0.03
             return
         }
         let unclamped = gifDict[kCGImagePropertyGIFUnclampedDelayTime as String] as? Double
