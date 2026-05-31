@@ -173,7 +173,7 @@ extension SessionStore {
                 cwd: snapshot.cwd,
                 phase: snapshot.phase,
                 clientInfo: snapshot.clientInfo,
-                firstUserPrompt: snapshot.conversationInfo.firstUserMessage,
+                firstUserPrompt: nil,
                 latestUserMessage: snapshot.conversationInfo.latestUserMessage,
                 latestOutput: snapshot.conversationInfo.lastMessage,
                 latestOutputRole: snapshot.conversationInfo.lastMessageRole,
@@ -223,9 +223,6 @@ extension SessionStore {
         }
         session.chatItems = snapshot.historyItems
         // Update display state from snapshot
-        if session.firstUserPrompt == nil, let firstUserMessage = snapshot.conversationInfo.firstUserMessage {
-            session.firstUserPrompt = firstUserMessage
-        }
         if let lastMessage = snapshot.conversationInfo.lastMessage {
             session.latestOutput = lastMessage
             session.latestOutputRole = snapshot.conversationInfo.lastMessageRole

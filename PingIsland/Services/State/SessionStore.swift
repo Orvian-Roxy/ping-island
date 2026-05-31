@@ -259,9 +259,6 @@ actor SessionStore {
 
         // Update display state from incremental parse result
         if let conversationInfo = payload.conversationInfo {
-            if session.firstUserPrompt == nil, let firstUserMessage = conversationInfo.firstUserMessage {
-                session.firstUserPrompt = firstUserMessage
-            }
             if let lastMessage = conversationInfo.lastMessage {
                 session.latestOutput = lastMessage
                 session.latestOutputRole = conversationInfo.lastMessageRole
@@ -903,9 +900,6 @@ actor SessionStore {
         guard var session = sessions[sessionId] else { return }
 
         // Update display state from conversation info
-        if session.firstUserPrompt == nil, let firstUserMessage = conversationInfo.firstUserMessage {
-            session.firstUserPrompt = firstUserMessage
-        }
         if let lastMessage = conversationInfo.lastMessage {
             session.latestOutput = lastMessage
             session.latestOutputRole = conversationInfo.lastMessageRole

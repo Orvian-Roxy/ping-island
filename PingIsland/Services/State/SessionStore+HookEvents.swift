@@ -245,6 +245,12 @@ extension SessionStore {
             if shouldCaptureHookMessage(hookMessage, for: event, session: session) {
                 session.latestHookMessage = hookMessage
             }
+            // Capture firstUserPrompt from hook events (no disk read needed)
+            if session.firstUserPrompt == nil,
+               event.event == "UserPromptSubmit",
+               !hookMessage.isEmpty {
+                session.firstUserPrompt = String(hookMessage.prefix(SessionState.maxFirstPromptLength))
+            }
         }
 
         // For hook-only clients without JSONL (e.g. Hermes), build chat history
@@ -571,23 +577,6 @@ extension SessionStore {
             sessionId: event.sessionId
         )
 
-        // Read firstUserPrompt from disk when session is created (one-time read)
-        var firstUserPrompt: String? = nil
-        if event.provider == .claude || event.provider == .codex {
-            let sessionFile = ConversationParser.sessionFilePath(
-                sessionId: event.sessionId,
-                cwd: resolvedCwd,
-                explicitFilePath: resolvedClientInfo.sessionFilePath
-            )
-            Self.logger.debug("Reading firstUserPrompt from: \(sessionFile, privacy: .public)")
-            if FileManager.default.fileExists(atPath: sessionFile) {
-                firstUserPrompt = Self.readFirstUserPrompt(from: sessionFile)
-                Self.logger.debug("firstUserPrompt result: \(firstUserPrompt ?? "nil", privacy: .public)")
-            } else {
-                Self.logger.debug("Session file does not exist")
-            }
-        }
-
         return SessionState(
             sessionId: event.sessionId,
             cwd: resolvedCwd,
@@ -599,79 +588,8 @@ extension SessionStore {
             pid: event.pid,
             tty: event.tty?.replacingOccurrences(of: "/dev/", with: ""),
             isInTmux: false,  // Will be updated
-            phase: .idle,
-            firstUserPrompt: firstUserPrompt
+            phase: .idle
         )
-    }
-
-    /// Read first user prompt from JSONL file (one-time read, cached in session)
-    private static func readFirstUserPrompt(from filePath: String) -> String? {
-        guard let fileHandle = FileHandle(forReadingAtPath: filePath) else {
-            logger.debug("readFirstUserPrompt: cannot open file")
-            return nil
-        }
-        defer { fileHandle.closeFile() }
-
-        // Read first 64KB to find the first user message (messages can be after meta/clear commands)
-        let data = fileHandle.readData(ofLength: 64 * 1024)
-        guard let content = String(data: data, encoding: .utf8) else {
-            logger.debug("readFirstUserPrompt: cannot decode data")
-            return nil
-        }
-
-        logger.debug("readFirstUserPrompt: read \(data.count) bytes")
-
-        let lines = content.components(separatedBy: "\n")
-        for line in lines {
-            guard let lineData = line.data(using: .utf8),
-                  let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
-                  let type = json["type"] as? String,
-                  type == "user",
-                  json["isMeta"] as? Bool != true,
-                  let message = json["message"] as? [String: Any] else {
-                continue
-            }
-
-            // Extract text from all content blocks, concatenating displayable text
-            if let contentArray = message["content"] as? [[String: Any]] {
-                var combined = ""
-                for block in contentArray {
-                    if block["type"] as? String == "text",
-                       let text = block["text"] as? String,
-                       !text.isEmpty,
-                       isDisplayableUserText(text) {
-                        if !combined.isEmpty { combined += " " }
-                        combined += text
-                    }
-                }
-                if !combined.isEmpty {
-                    return Self.sanitizeForSingleLine(combined, maxLength: SessionState.maxFirstPromptLength)
-                }
-            } else if let text = message["content"] as? String, !text.isEmpty,
-                      isDisplayableUserText(text) {
-                return Self.sanitizeForSingleLine(text, maxLength: SessionState.maxFirstPromptLength)
-            }
-        }
-
-        return nil
-    }
-
-    /// Replace newlines with spaces and truncate for single-line display
-    private static func sanitizeForSingleLine(_ text: String, maxLength: Int) -> String {
-        let collapsed = text
-            .replacingOccurrences(of: "\n", with: " ")
-            .replacingOccurrences(of: "\r", with: " ")
-            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
-            .trimmingCharacters(in: .whitespaces)
-        return String(collapsed.prefix(maxLength))
-    }
-
-    /// Check if text is displayable (not command tags or caveats)
-    private static func isDisplayableUserText(_ text: String) -> Bool {
-        !text.hasPrefix("<command-name>")
-            && !text.hasPrefix("<local-command")
-            && !text.hasPrefix("Caveat:")
-            && !text.hasPrefix("<local-command-caveat>")
     }
 
     nonisolated func applyHookWorkspace(_ incomingCwd: String, to session: inout SessionState) {
