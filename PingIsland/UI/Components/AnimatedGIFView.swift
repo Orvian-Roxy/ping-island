@@ -1,21 +1,22 @@
 import SwiftUI
 import ImageIO
 
-/// A SwiftUI view that renders an animated GIF from the app bundle,
-/// preserving the original frame timing of each GIF.
-/// Uses frame-skipping to cap render rate while keeping animation speed.
+/// A SwiftUI view that renders an animated GIF from the app bundle.
+/// Uses a fixed-rate timer (10fps) with accumulated frame skipping
+/// to keep animation speed while minimizing CPU usage.
 struct AnimatedGIFView: View {
     let gifName: String
     let size: CGFloat
 
-    /// Minimum render interval — frames are skipped until this accumulates
-    private static let minRenderInterval: TimeInterval = 0.1
+    /// Fixed render rate — timer fires at this interval regardless of GIF frame rate
+    private static let renderInterval: TimeInterval = 0.1
 
     @State private var currentFrame: CGImage?
     @State private var frameDurations: [Double] = []
     @State private var frameCount: Int = 0
     @State private var gifSource: CGImageSource?
     @State private var currentIndex: Int = 0
+    @State private var accumulatedTime: TimeInterval = 0
     @State private var timer: Timer?
     @Environment(\.scenePhase) private var scenePhase
 
@@ -62,9 +63,9 @@ struct AnimatedGIFView: View {
         guard frameCount > 0, !frameDurations.isEmpty else { return }
         guard timer == nil else { return }
 
-        let interval = frameDurations.indices.contains(currentIndex) ? frameDurations[currentIndex] : 0.03
-        timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { _ in
-            advanceFrame()
+        accumulatedTime = 0
+        timer = Timer.scheduledTimer(withTimeInterval: Self.renderInterval, repeats: true) { _ in
+            tick()
         }
     }
 
@@ -73,35 +74,20 @@ struct AnimatedGIFView: View {
         timer = nil
     }
 
-    /// Advance frames, skipping fast frames until minRenderInterval accumulates.
-    /// This keeps the original animation speed but reduces render calls.
-    private func advanceFrame() {
+    /// Fixed-rate tick: advance frames based on accumulated real time
+    private func tick() {
         guard frameCount > 0 else { return }
 
-        var accumulated: TimeInterval = 0
-        var nextIndex = currentIndex
+        accumulatedTime += Self.renderInterval
 
-        repeat {
-            nextIndex = (nextIndex + 1) % frameCount
-            let duration = frameDurations.indices.contains(nextIndex) ? frameDurations[nextIndex] : 0.03
-            accumulated += duration
+        // Advance frames until we've consumed the accumulated time
+        while accumulatedTime > 0 {
+            let duration = frameDurations.indices.contains(currentIndex) ? frameDurations[currentIndex] : 0.03
+            guard accumulatedTime >= duration else { break }
 
-            // If this frame alone exceeds the threshold, render it
-            if accumulated >= Self.minRenderInterval {
-                updateFrame(at: nextIndex)
-                break
-            }
-
-            // If we've looped all frames, render the last one
-            if nextIndex == currentIndex {
-                updateFrame(at: nextIndex)
-                break
-            }
-        } while true
-
-        // Schedule next tick after the accumulated time
-        timer = Timer.scheduledTimer(withTimeInterval: accumulated, repeats: false) { _ in
-            advanceFrame()
+            accumulatedTime -= duration
+            let nextIndex = (currentIndex + 1) % frameCount
+            updateFrame(at: nextIndex)
         }
     }
 
@@ -127,6 +113,7 @@ struct AnimatedGIFView: View {
 
         frameDurations = loadedDurations
         currentIndex = 0
+        accumulatedTime = 0
 
         // Load first frame
         updateFrame(at: 0)
