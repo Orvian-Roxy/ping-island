@@ -97,6 +97,12 @@ extension SessionStore {
             Self.logger.info(
                 "Desktop turn completed session=\(sessionId.prefix(8), privacy: .public) phase=\(oldPhase.description, privacy: .public)→waitingForInput"
             )
+            Task {
+                await NotificationSoundService.shared.evaluateTaskCompletionSound(
+                    session: session,
+                    previousPhase: oldPhase
+                )
+            }
         }
     }
 
@@ -251,6 +257,7 @@ extension SessionStore {
             && session.clientInfo.prefersAnsweredQuestionFollowupAction
 
         let previousPendingHookResponse = pendingHookResponse(in: session)
+        let previousPhase = session.phase
 
         if event.status == "ended", !shouldPreserveEndedStopForAnsweredQuestion {
             markSessionEnded(&session)
@@ -418,6 +425,13 @@ extension SessionStore {
         )
 
         sessions[sessionId] = session
+        await NotificationSoundService.shared.evaluateAndPlaySound(event: event, session: session)
+        if event.event == "Stop" || event.status == "waiting_for_input" {
+            await NotificationSoundService.shared.evaluateTaskCompletionSound(
+                session: session,
+                previousPhase: previousPhase
+            )
+        }
         syncLinkedQoderChildSessions(for: session)
         if session.clientInfo.isQwenCodeClient {
             Self.logger.info(
@@ -1088,6 +1102,11 @@ extension SessionStore {
             session.completedErrorToolIDs.insert(toolId)
         }
         sessions[sessionId] = session
+        if status == .error {
+            Task {
+                await NotificationSoundService.shared.evaluateToolErrorSound(session: session)
+            }
+        }
     }
 
     /// Handle subagent stopped event
@@ -1331,6 +1350,10 @@ extension SessionStore {
 
         _ = clearResolvedToolCompletionIntervention(in: &session, toolUseId: toolUseId)
         sessions[sessionId] = session
+
+        if result.status == .error {
+            await NotificationSoundService.shared.evaluateToolErrorSound(session: session)
+        }
     }
 
     func clearResolvedApprovalIntervention(in session: inout SessionState, toolUseId: String) {

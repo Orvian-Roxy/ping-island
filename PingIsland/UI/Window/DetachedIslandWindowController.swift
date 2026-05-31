@@ -177,12 +177,6 @@ final class DetachedIslandWindowController: NSWindowController, NSWindowDelegate
     private var petMouseDownScreenPoint: CGPoint?
     private var isPetDragActive = false
     private var isPetSecondaryClickArmed = false
-    private var hasPrimedSoundTransitions = false
-    private var previousProcessingIds = Set<String>()
-    private var previousAttentionSoundIds = Set<String>()
-    private var previousCompletionSoundIds = Set<String>()
-    private var previousTaskErrorIds = Set<String>()
-    private var previousResourceLimitIds = Set<String>()
     private var previousCompletionNotificationPhases: [String: SessionPhase] = [:]
     private var completionNotificationQueue: [SessionCompletionNotification] = []
     var bubbleHoverGraceDelay: TimeInterval = 3
@@ -293,7 +287,6 @@ final class DetachedIslandWindowController: NSWindowController, NSWindowDelegate
         window.delegate = self
         bindWindowSizeUpdates()
         primeCompletionNotificationTracking(sessionMonitor.instances)
-        primeSoundTransitions(sessionMonitor.instances)
     }
 
     required init?(coder: NSCoder) {
@@ -538,7 +531,6 @@ final class DetachedIslandWindowController: NSWindowController, NSWindowDelegate
         sessionMonitor.instances = sessions
         handleManualAttentionChange()
         handleCompletionNotificationChange(sessions)
-        handleSessionSoundTransitions(sessions)
         reconcileHighlightedSessionState()
     }
 
@@ -597,7 +589,6 @@ final class DetachedIslandWindowController: NSWindowController, NSWindowDelegate
             .sink { [weak self] instances in
                 self?.handleManualAttentionChange()
                 self?.handleCompletionNotificationChange(instances)
-                self?.handleSessionSoundTransitions(instances)
                 self?.reconcileHighlightedSessionState()
                 self?.reconcileBubbleStateWithAvailableContent()
                 self?.scheduleWindowSizeUpdate()
@@ -1714,121 +1705,6 @@ final class DetachedIslandWindowController: NSWindowController, NSWindowDelegate
                 self?.maybePresentNextCompletionNotification()
             }
         }
-    }
-
-    private func primeSoundTransitions(_ instances: [SessionState]) {
-        previousProcessingIds = Set(
-            instances
-                .filter(\.phase.contributesToProcessingSoundEdge)
-                .map(\.stableId)
-        )
-        previousAttentionSoundIds = Set(
-            instances
-                .filter(SessionAttentionSoundEvaluator.shouldContributeToAttentionSoundEdge)
-                .map(\.stableId)
-        )
-        previousCompletionSoundIds = Set(
-            instances
-                .filter { $0.phase == .waitingForInput && $0.intervention == nil }
-                .map(\.stableId)
-        )
-        previousTaskErrorIds = Set(
-            instances.flatMap { session in
-                session.completedErrorToolIDs.map { "\(session.sessionId):\($0)" }
-            }
-        )
-        previousResourceLimitIds = Set(
-            instances
-                .filter { $0.phase == .compacting }
-                .map(\.stableId)
-        )
-        hasPrimedSoundTransitions = true
-    }
-
-    private func handleSessionSoundTransitions(_ instances: [SessionState]) {
-        if !hasPrimedSoundTransitions {
-            primeSoundTransitions(instances)
-            return
-        }
-
-        let processingSessions = instances.filter(\.phase.contributesToProcessingSoundEdge)
-        let attentionSessions = instances.filter(
-            SessionAttentionSoundEvaluator.shouldContributeToAttentionSoundEdge
-        )
-        let completedSessions = instances.filter { SessionCompletionStateEvaluator.isCompletedReadySession($0) }
-        let resourceLimitedSessions = instances.filter {
-            $0.phase == .compacting
-        }
-
-        let newProcessingIds = Set(processingSessions.map(\.stableId))
-        let newAttentionIds = Set(attentionSessions.map(\.stableId))
-        let newCompletedIds = Set(completedSessions.map(\.stableId))
-        let newTaskErrorIds = Set(
-            instances.flatMap { session in
-                session.completedErrorToolIDs.map { "\(session.sessionId):\($0)" }
-            }
-        )
-        let newResourceLimitIds = Set(resourceLimitedSessions.map(\.stableId))
-        let errorDeltaIds = newTaskErrorIds.subtracting(previousTaskErrorIds)
-        let errorSessions = instances.filter { session in
-            session.completedErrorToolIDs.contains { errorDeltaIds.contains("\(session.sessionId):\($0)") }
-        }
-        let completionDeltaIds = newCompletedIds.subtracting(previousCompletionSoundIds)
-        let newlyCompletedSessions = completedSessions.filter { session in
-            completionDeltaIds.contains(session.stableId)
-        }
-
-        let isNewAttention = !newAttentionIds.subtracting(previousAttentionSoundIds).isEmpty
-        let isNewCompletion = !completionDeltaIds.isEmpty
-        let isNewTaskError = !errorDeltaIds.isEmpty
-        let isNewResourceLimit = !newResourceLimitIds.subtracting(previousResourceLimitIds).isEmpty
-
-        if isNewTaskError {
-            playEventSoundIfNeeded(.taskError, sessions: errorSessions)
-        } else if isNewResourceLimit {
-            playEventSoundIfNeeded(.resourceLimit, sessions: resourceLimitedSessions)
-        } else if isNewAttention {
-            playEventSoundIfNeeded(.attentionRequired, sessions: attentionSessions)
-        } else if isNewCompletion {
-            playEventSoundIfNeeded(.taskCompleted, sessions: newlyCompletedSessions)
-        } else if !newProcessingIds.subtracting(previousProcessingIds).isEmpty {
-            playEventSoundIfNeeded(.processingStarted, sessions: processingSessions)
-        }
-
-        previousProcessingIds = newProcessingIds
-        previousAttentionSoundIds = newAttentionIds
-        previousCompletionSoundIds = newCompletedIds
-        previousTaskErrorIds = newTaskErrorIds
-        previousResourceLimitIds = newResourceLimitIds
-    }
-
-    private func playEventSoundIfNeeded(_ event: NotificationEvent, sessions: [SessionState]) {
-        guard AppSettings.soundEnabled else { return }
-
-        Task { [weak self] in
-            guard let self else { return }
-            let shouldPlaySound = await self.shouldPlayNotificationSound(for: sessions)
-            if shouldPlaySound {
-                _ = await MainActor.run {
-                    AppSettings.playSound(for: event)
-                }
-            }
-        }
-    }
-
-    private func shouldPlayNotificationSound(for sessions: [SessionState]) async -> Bool {
-        for session in sessions {
-            guard let pid = session.pid else {
-                return true
-            }
-
-            let isFocused = await TerminalVisibilityDetector.isSessionFocused(sessionPid: pid)
-            if !isFocused {
-                return true
-            }
-        }
-
-        return false
     }
 }
 

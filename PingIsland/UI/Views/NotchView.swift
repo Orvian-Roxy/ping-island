@@ -45,17 +45,6 @@ struct NotchView: View {
     @State private var isVisible: Bool = false
     @State private var isHovering: Bool = false
     @State private var isBouncing: Bool = false
-    @State private var hasPrimedSoundTransitions: Bool = false
-    @State private var previousProcessingIds: Set<String> = []
-    @State private var previousAttentionSoundIds: Set<String> = []
-    @State private var previousCompletionSoundIds: Set<String> = []
-    @State private var previousTaskErrorIds: Set<String> = []
-    @State private var previousResourceLimitIds: Set<String> = []
-
-    // Static to persist across screen migrations (not reset on view recreation)
-    private static var previousSoundSessionIds: Set<String> = []
-    private static var previousSoundPhases: [String: SessionPhase] = [:]
-    private static var previousUserMessages: [String: String] = [:]
     @State private var previousCompletionNotificationPhases: [String: SessionPhase] = [:]
     @State private var completionNotificationQueue: [SessionCompletionNotification] = []
     @State private var activeCompletionNotification: SessionCompletionNotification?
@@ -442,7 +431,6 @@ struct NotchView: View {
                     instances.contains { $0.needsApprovalResponse || $0.intervention != nil }
                 )
                 handleProcessingChange()
-                handleSessionSoundTransitions(instances)
                 handleManualAttentionChange(instances)
                 handleWaitingForInputChange(instances)
                 handleCompletionNotificationChange(instances)
@@ -1349,128 +1337,6 @@ struct NotchView: View {
         }
     }
 
-    private func handleSessionSoundTransitions(_ instances: [SessionState]) {
-        // Check if sessions actually changed (not just re-emitted due to screen change)
-        let currentIds = Set(instances.map(\.sessionId))
-        let sessionsUnchanged = currentIds == Self.previousSoundSessionIds
-            && instances.allSatisfy { session in
-                Self.previousSoundPhases[session.sessionId] == session.phase
-            }
-        Self.previousSoundSessionIds = currentIds
-        Self.previousSoundPhases = Dictionary(uniqueKeysWithValues: instances.map { ($0.sessionId, $0.phase) })
-
-        if !hasPrimedSoundTransitions {
-            Self.previousUserMessages = Dictionary(uniqueKeysWithValues: instances.compactMap { session in
-                session.latestUserMessage.map { (session.sessionId, $0) }
-            })
-            previousAttentionSoundIds = Set(
-                instances
-                    .filter(SessionAttentionSoundEvaluator.shouldContributeToAttentionSoundEdge)
-                    .map(\.stableId)
-            )
-            previousCompletionSoundIds = Set(
-                instances
-                    .filter { $0.phase == .waitingForInput && $0.intervention == nil }
-                    .map(\.stableId)
-            )
-            previousTaskErrorIds = Set(
-                instances.flatMap { session in
-                    session.completedErrorToolIDs.map { "\(session.sessionId):\($0)" }
-                }
-            )
-            previousResourceLimitIds = Set(
-                instances
-                    .filter { $0.phase == .compacting }
-                    .map(\.stableId)
-            )
-            hasPrimedSoundTransitions = true
-            return
-        }
-
-        // Skip sound if sessions haven't actually changed (e.g., screen switch)
-        if sessionsUnchanged {
-            return
-        }
-
-        let attentionSessions = instances.filter(
-            SessionAttentionSoundEvaluator.shouldContributeToAttentionSoundEdge
-        )
-        let completedSessions = instances.filter { SessionCompletionStateEvaluator.isCompletedReadySession($0) }
-        let resourceLimitedSessions = instances.filter {
-            $0.phase == .compacting
-        }
-
-        // Detect UserPromptSubmit by tracking latestUserMessage changes
-        var promptSessions: [SessionState] = []
-        var currentMessages: [String: String] = [:]
-        for session in instances {
-            let msg = session.latestUserMessage
-            currentMessages[session.sessionId] = msg
-            if let msg, msg != Self.previousUserMessages[session.sessionId] {
-                promptSessions.append(session)
-            }
-        }
-        Self.previousUserMessages = currentMessages
-
-        let newAttentionIds = Set(attentionSessions.map(\.stableId))
-        let newCompletedIds = Set(completedSessions.map(\.stableId))
-        let newTaskErrorIds = Set(
-            instances.flatMap { session in
-                session.completedErrorToolIDs.map { "\(session.sessionId):\($0)" }
-            }
-        )
-        let newResourceLimitIds = Set(resourceLimitedSessions.map(\.stableId))
-        let errorDeltaIds = newTaskErrorIds.subtracting(previousTaskErrorIds)
-        let errorSessions = instances.filter { session in
-            session.completedErrorToolIDs.contains { errorDeltaIds.contains("\(session.sessionId):\($0)") }
-        }
-        let completionDeltaIds = newCompletedIds.subtracting(previousCompletionSoundIds)
-        let newlyCompletedSessions = completedSessions.filter { session in
-            completionDeltaIds.contains(session.stableId)
-        }
-
-        let isNewPrompt = !promptSessions.isEmpty
-        let isNewAttention = !newAttentionIds.subtracting(previousAttentionSoundIds).isEmpty
-        let isNewCompletion = !completionDeltaIds.isEmpty
-        let isNewTaskError = !errorDeltaIds.isEmpty
-        let isNewResourceLimit = !newResourceLimitIds.subtracting(previousResourceLimitIds).isEmpty
-
-        if isNewTaskError {
-            playEventSoundIfNeeded(.taskError, sessions: errorSessions)
-        } else if isNewResourceLimit {
-            playEventSoundIfNeeded(.resourceLimit, sessions: resourceLimitedSessions)
-        } else if isNewAttention {
-            playEventSoundIfNeeded(.attentionRequired, sessions: attentionSessions)
-        } else if isNewCompletion {
-            playEventSoundIfNeeded(.taskCompleted, sessions: newlyCompletedSessions)
-        } else if isNewPrompt {
-            playEventSoundIfNeeded(.processingStarted, sessions: promptSessions)
-        }
-        previousAttentionSoundIds = newAttentionIds
-        previousCompletionSoundIds = newCompletedIds
-        previousTaskErrorIds = newTaskErrorIds
-        previousResourceLimitIds = newResourceLimitIds
-    }
-
-    private static var lastSoundPlayTime: Date = .distantPast
-    private static let soundDebounceInterval: TimeInterval = 2.0
-
-    private func playEventSoundIfNeeded(_ event: NotificationEvent, sessions: [SessionState]) {
-        guard AppSettings.soundEnabled else { return }
-
-        Task {
-            let shouldPlaySound = await shouldPlayNotificationSound(for: sessions)
-            if shouldPlaySound {
-                let now = Date()
-                guard now.timeIntervalSince(Self.lastSoundPlayTime) >= Self.soundDebounceInterval else { return }
-                Self.lastSoundPlayTime = now
-                _ = await MainActor.run {
-                    AppSettings.playSound(for: event)
-                }
-            }
-        }
-    }
-
     private func openSettingsWindow() {
         updateManager.markUpdateSeen()
         SettingsWindowController.shared.present()
@@ -1494,23 +1360,6 @@ struct NotchView: View {
         }
     }
 
-    /// Determine if notification sound should play for the given sessions
-    /// Returns true if ANY session is not actively focused
-    private func shouldPlayNotificationSound(for sessions: [SessionState]) async -> Bool {
-        for session in sessions {
-            guard let pid = session.pid else {
-                // No PID means we can't check focus, assume not focused
-                return true
-            }
-
-            let isFocused = await TerminalVisibilityDetector.isSessionFocused(sessionPid: pid)
-            if !isFocused {
-                return true
-            }
-        }
-
-        return false
-    }
 }
 
 private struct NotchDetachmentHintView: View {
