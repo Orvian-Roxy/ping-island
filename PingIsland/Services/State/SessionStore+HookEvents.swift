@@ -6,9 +6,7 @@ extension SessionStore {
     // MARK: - Hook Event Processing
 
     func processNativeRuntimeSessionStarted(_ handle: SessionRuntimeHandle) {
-        let restoredAssociation = persistedAssociation(for: handle.provider, sessionId: handle.sessionID)
-        let projectName = restoredAssociation?.projectName
-            ?? Self.projectName(for: handle.cwd, fallback: handle.provider.displayName)
+        let projectName = Self.projectName(for: handle.cwd, fallback: handle.provider.displayName)
 
         let runtimeClientInfo: SessionClientInfo
         switch handle.provider {
@@ -51,7 +49,7 @@ extension SessionStore {
         }
 
         let resolvedClientInfo = normalizedClientInfo(
-            (restoredAssociation?.clientInfo ?? runtimeClientInfo).merged(with: runtimeClientInfo),
+            runtimeClientInfo.merged(with: runtimeClientInfo),
             provider: handle.provider,
             sessionId: handle.sessionID
         )
@@ -64,7 +62,7 @@ extension SessionStore {
             provider: handle.provider,
             clientInfo: resolvedClientInfo,
             ingress: .nativeRuntime,
-            sessionName: restoredAssociation?.sessionName ?? existing?.sessionName,
+            sessionName: existing?.sessionName,
             pid: existing?.pid,
             tty: existing?.tty,
             isInTmux: existing?.isInTmux ?? false,
@@ -564,15 +562,11 @@ extension SessionStore {
     }
 
     func createSession(from event: HookEvent) -> SessionState {
-        let restoredAssociation = persistedAssociation(for: event.provider, sessionId: event.sessionId)
-        let resolvedCwd = event.cwd.isEmpty ? (restoredAssociation?.cwd ?? "") : event.cwd
-        let restoredCwdMatches = Self.normalizedPath(restoredAssociation?.cwd ?? "")
-            == Self.normalizedPath(resolvedCwd)
-        let projectName = (restoredCwdMatches ? restoredAssociation?.projectName : nil)
-            ?? Self.projectName(for: resolvedCwd, fallback: event.provider.displayName)
-        let restoredClientInfo = restoredAssociation?.clientInfo ?? SessionClientInfo.default(for: event.provider)
+        let resolvedCwd = event.cwd
+        let projectName = Self.projectName(for: resolvedCwd, fallback: event.provider.displayName)
+        let defaultClientInfo = SessionClientInfo.default(for: event.provider)
         let resolvedClientInfo = normalizedClientInfo(
-            restoredClientInfo.merged(with: event.clientInfo),
+            defaultClientInfo.merged(with: event.clientInfo),
             provider: event.provider,
             sessionId: event.sessionId
         )
@@ -601,7 +595,7 @@ extension SessionStore {
             provider: event.provider,
             clientInfo: resolvedClientInfo,
             ingress: event.ingress,
-            sessionName: restoredCwdMatches ? restoredAssociation?.sessionName : nil,
+            sessionName: nil,
             pid: event.pid,
             tty: event.tty?.replacingOccurrences(of: "/dev/", with: ""),
             isInTmux: false,  // Will be updated

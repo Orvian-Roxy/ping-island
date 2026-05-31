@@ -30,13 +30,11 @@ extension SessionStore {
             activityAt: activityAt ?? Date(),
             ingress: .codexAppServer
         )
-        let restoredAssociation = persistedAssociation(for: .codex, sessionId: resolvedSessionId)
-        let initialCwd = cwd ?? sessions[resolvedSessionId]?.cwd ?? restoredAssociation?.cwd ?? "/"
-        let initialProject = restoredAssociation?.projectName
-            ?? Self.projectName(for: initialCwd, fallback: name ?? "Codex")
+        let initialCwd = cwd ?? sessions[resolvedSessionId]?.cwd ?? "/"
+        let initialProject = Self.projectName(for: initialCwd, fallback: name ?? "Codex")
         let existingLastActivity = sessions[resolvedSessionId]?.lastActivity
         let resolvedClientInfo = normalizedCodexClientInfo(
-            restored: restoredAssociation?.clientInfo,
+            restored: nil,
             incoming: clientInfo,
             sessionId: sessionId
         )
@@ -48,7 +46,7 @@ extension SessionStore {
             provider: .codex,
             clientInfo: resolvedClientInfo,
             ingress: .codexAppServer,
-            sessionName: name ?? restoredAssociation?.sessionName,
+            sessionName: name,
             previewText: preview,
             intervention: intervention,
             phase: phase
@@ -183,16 +181,14 @@ extension SessionStore {
                 ingress: ingress
             )
             : resolveCodexSessionAlias(snapshot.threadId)
-        let restoredAssociation = persistedAssociation(for: .codex, sessionId: resolvedSessionId)
         let fallbackCwd = snapshot.cwd.isEmpty
-            ? (sessions[resolvedSessionId]?.cwd ?? restoredAssociation?.cwd ?? "/")
+            ? (sessions[resolvedSessionId]?.cwd ?? "/")
             : snapshot.cwd
         let fallbackName = snapshot.name ?? snapshot.preview ?? "Codex"
-        let projectName = restoredAssociation?.projectName
-            ?? Self.projectName(for: fallbackCwd, fallback: fallbackName)
+        let projectName = Self.projectName(for: fallbackCwd, fallback: fallbackName)
         let existingLastActivity = sessions[resolvedSessionId]?.lastActivity
         let resolvedClientInfo = normalizedCodexClientInfo(
-            restored: restoredAssociation?.clientInfo,
+            restored: nil,
             incoming: snapshot.clientInfo,
             sessionId: snapshot.threadId
         )
@@ -204,7 +200,7 @@ extension SessionStore {
             provider: .codex,
             clientInfo: resolvedClientInfo,
             ingress: .codexAppServer,
-            sessionName: snapshot.name ?? restoredAssociation?.sessionName,
+            sessionName: snapshot.name,
             previewText: snapshot.preview,
             phase: snapshot.phase
         )
@@ -463,11 +459,6 @@ extension SessionStore {
 
     nonisolated static func normalizedHookMessage(_ message: String?) -> String? {
         SessionTextSanitizer.sanitizedDisplayText(message)
-    }
-
-    func persistedAssociation(for provider: SessionProvider, sessionId: String) -> PersistedSessionAssociation? {
-        ensurePersistedAssociationsLoaded()
-        return persistedAssociations[SessionAssociationStore.cacheKey(provider: provider, sessionId: sessionId)]
     }
 
     func applyQoderFallbackIntervention(to session: inout SessionState) async {
@@ -829,40 +820,6 @@ extension SessionStore {
         )
     }
 
-    func ensurePersistedAssociationsLoaded() {
-        guard !didLoadPersistedAssociations else { return }
-        persistedAssociations = SessionAssociationStore.load()
-        didLoadPersistedAssociations = true
-    }
-
-    func updatePersistedAssociationIfNeeded(from session: SessionState) -> Bool {
-        ensurePersistedAssociationsLoaded()
-        let key = SessionAssociationStore.cacheKey(provider: session.provider, sessionId: session.sessionId)
-        let updatedAssociation = PersistedSessionAssociation(session: session)
-        guard persistedAssociations[key] != updatedAssociation else {
-            return false
-        }
-
-        persistedAssociations[key] = updatedAssociation
-        return true
-    }
-
-    func scheduleAssociationSave() {
-        let snapshot = persistedAssociations
-        pendingAssociationSave?.cancel()
-        pendingAssociationSave = Task.detached(priority: .utility) {
-            try? await Task.sleep(for: .milliseconds(150))
-            guard !Task.isCancelled else { return }
-            SessionAssociationStore.save(snapshot)
-        }
-    }
-
-    func removePersistedAssociation(provider: SessionProvider, sessionId: String) -> Bool {
-        ensurePersistedAssociationsLoaded()
-        let key = SessionAssociationStore.cacheKey(provider: provider, sessionId: sessionId)
-        return persistedAssociations.removeValue(forKey: key) != nil
-    }
-
     func resolveCodexSessionAlias(_ sessionId: String) -> String {
         var resolved = sessionId
         var visited: Set<String> = []
@@ -1063,7 +1020,6 @@ extension SessionStore {
         )
 
         sessions[currentSessionId] = migratedSession
-        _ = removePersistedAssociation(provider: .codex, sessionId: previousSessionId)
     }
 
     func runtimeClientInfo(for session: SessionState, tree: [Int: ProcessInfo]) async -> SessionClientInfo? {

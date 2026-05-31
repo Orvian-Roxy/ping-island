@@ -27,60 +27,25 @@ struct RuntimeSessionRecord: Codable, Equatable, Sendable {
     }
 }
 
+/// In-memory registry for native runtime sessions (no disk persistence)
 actor RuntimeSessionRegistry {
     static let shared = RuntimeSessionRegistry()
 
-    private let fileURL: URL
-    private var didLoad = false
     private var records: [String: RuntimeSessionRecord] = [:]
 
-    init(fileURL: URL = RuntimeSupportPaths.sessionsFileURL) {
-        self.fileURL = fileURL
-    }
-
     func allRecords() -> [String: RuntimeSessionRecord] {
-        loadIfNeeded()
-        return records
+        records
     }
 
     func record(for sessionID: String) -> RuntimeSessionRecord? {
-        loadIfNeeded()
-        return records[sessionID]
+        records[sessionID]
     }
 
     func upsert(handle: SessionRuntimeHandle, updatedAt: Date = Date()) {
-        loadIfNeeded()
         records[handle.sessionID] = RuntimeSessionRecord(handle: handle, updatedAt: updatedAt)
-        save()
     }
 
     func remove(sessionID: String) {
-        loadIfNeeded()
         records.removeValue(forKey: sessionID)
-        save()
-    }
-
-    private func loadIfNeeded() {
-        guard !didLoad else { return }
-        didLoad = true
-
-        guard let data = try? Data(contentsOf: fileURL),
-              let decoded = try? JSONDecoder().decode([String: RuntimeSessionRecord].self, from: data) else {
-            records = [:]
-            return
-        }
-
-        records = decoded
-    }
-
-    private func save() {
-        let directoryURL = fileURL.deletingLastPathComponent()
-        try? FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
-
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-
-        guard let data = try? encoder.encode(records) else { return }
-        try? data.write(to: fileURL, options: [.atomic])
     }
 }

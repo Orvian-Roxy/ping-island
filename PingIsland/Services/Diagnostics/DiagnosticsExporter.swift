@@ -452,7 +452,6 @@ actor DiagnosticsExporter {
         }
 
         let copiedFiles: [(source: URL, relativePath: String)] = [
-            (SessionAssociationStore.diagnosticsFileURL, "state/session-associations.json"),
             (FocusDiagnosticsStore.diagnosticsFileURL, "logs/focus-debug.log"),
             (fileManager.homeDirectoryForCurrentUser.appendingPathComponent(".claude/settings.json"), "configs/claude-settings.json"),
             (fileManager.homeDirectoryForCurrentUser.appendingPathComponent(".codebuddy/settings.json"), "configs/codebuddy-settings.json"),

@@ -78,10 +78,6 @@ actor SessionStore {
     let codeBuddyCLIQuestionPollTimeoutNs: UInt64 = 5_000_000_000
     let codeBuddyCLIQuestionQuietPollIntervalNs: UInt64 = 1_000_000_000
 
-    /// Persisted session associations used to restore client routing across relaunches.
-    var persistedAssociations: [String: PersistedSessionAssociation] = [:]
-    var didLoadPersistedAssociations = false
-    var pendingAssociationSave: Task<Void, Never>?
     var pendingHookResponseCancellationHandler: @Sendable (String, SessionIngress) -> Void = {
         SessionStore.cancelPendingHookResponse(toolUseId: $0, ingress: $1)
     }
@@ -930,27 +926,10 @@ actor SessionStore {
     // MARK: - State Publishing
 
     func publishState() {
-        let prunedPlaceholderSessionIDs = pruneExpiredCodexHookPlaceholders(referenceDate: Date())
+        let _ = pruneExpiredCodexHookPlaceholders(referenceDate: Date())
         let sortedSessions = Array(sessions.values).sorted { lhs, rhs in
             lhs.shouldSortBeforeInQueue(rhs)
         }
-
-        var shouldPersistAssociations = false
-        for sessionId in prunedPlaceholderSessionIDs {
-            if removePersistedAssociation(provider: .codex, sessionId: sessionId) {
-                shouldPersistAssociations = true
-            }
-        }
-        for session in sortedSessions {
-            if updatePersistedAssociationIfNeeded(from: session) {
-                shouldPersistAssociations = true
-            }
-        }
-
-        if shouldPersistAssociations {
-            scheduleAssociationSave()
-        }
-
         sessionsSubject.send(sortedSessions)
     }
 
