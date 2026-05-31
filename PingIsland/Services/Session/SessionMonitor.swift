@@ -159,10 +159,7 @@ class SessionMonitor: ObservableObject {
 
         // CodexAppServerMonitor and CodexUsageFileWatcher are started dynamically
         // when the first Codex session appears. See updateCodexFileWatcher().
-
-        Task {
-            await ClaudeDesktopWatcher.shared.start()
-        }
+        // ClaudeDesktopWatcher disabled — sessions are discovered via hook events only.
 
         Task {
             await runtimeCoordinator.start()
@@ -286,9 +283,6 @@ class SessionMonitor: ObservableObject {
         RemoteConnectorManager.shared.stop()
         Task {
             await CodexAppServerMonitor.shared.stop()
-        }
-        Task {
-            await ClaudeDesktopWatcher.shared.stop()
         }
         Task {
             await runtimeCoordinator.stop()

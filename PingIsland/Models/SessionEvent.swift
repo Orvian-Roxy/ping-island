@@ -84,10 +84,7 @@ enum SessionEvent: Sendable {
 
     // MARK: - Desktop App Monitor Events
 
-    /// A new Claude Desktop local-agent session was discovered via file monitoring
-    case desktopSessionDiscovered(ClaudeDesktopSessionInfo)
-
-    /// A Claude Desktop AI turn completed (detected via `type:"result"` in audit.jsonl)
+    /// A Claude Desktop AI turn completed (used by walkthrough demo)
     case desktopTurnCompleted(sessionId: String)
 
     // MARK: - Session Lifecycle
@@ -110,15 +107,6 @@ struct FileUpdatePayload: Sendable {
     let clearDetected: Bool
     /// ConversationInfo derived from incremental parse (avoids redundant full-file re-read)
     let conversationInfo: ConversationInfo?
-}
-
-/// Info about a Claude Desktop local-agent session discovered via file monitoring
-struct ClaudeDesktopSessionInfo: Sendable {
-    let sessionId: String
-    let cwd: String
-    let title: String?
-    let createdAt: Date
-    let auditFilePath: String
 }
 
 /// Result of a tool completion detected from JSONL
@@ -683,8 +671,6 @@ extension SessionEvent: CustomStringConvertible {
             return "subagentStopped(session: \(sessionId.prefix(8)), task: \(taskToolId.prefix(12)))"
         case .agentFileUpdated(let sessionId, let taskToolId, let tools):
             return "agentFileUpdated(session: \(sessionId.prefix(8)), task: \(taskToolId.prefix(12)), tools: \(tools.count))"
-        case .desktopSessionDiscovered(let info):
-            return "desktopSessionDiscovered(session: \(info.sessionId.prefix(8)))"
         case .desktopTurnCompleted(let sessionId):
             return "desktopTurnCompleted(session: \(sessionId.prefix(8)))"
         }
@@ -738,8 +724,6 @@ extension SessionEvent {
             return "historyLoaded"
         case .toolCompleted:
             return "toolCompleted"
-        case .desktopSessionDiscovered:
-            return "desktopSessionDiscovered"
         case .desktopTurnCompleted:
             return "desktopTurnCompleted"
         }
@@ -771,8 +755,6 @@ extension SessionEvent {
             return String(sessionId.prefix(8))
         case .fileUpdated(let payload):
             return String(payload.sessionId.prefix(8))
-        case .desktopSessionDiscovered(let info):
-            return String(info.sessionId.prefix(8))
         case .desktopTurnCompleted(let sessionId):
             return String(sessionId.prefix(8))
         case .pruneTimedOutExternalContinuations:

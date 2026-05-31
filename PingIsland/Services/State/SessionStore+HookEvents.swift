@@ -88,40 +88,6 @@ extension SessionStore {
         }
     }
 
-    func processDesktopSessionDiscovered(_ info: ClaudeDesktopSessionInfo) {
-        guard sessions[info.sessionId] == nil else { return }
-
-        let clientInfo = SessionClientInfo(
-            kind: .custom,
-            profileID: "claude-desktop",
-            name: "Claude Desktop",
-            bundleIdentifier: "com.anthropic.claudefordesktop",
-            origin: "desktop",
-            sessionFilePath: info.auditFilePath
-        )
-        let projectName = info.title
-            ?? Self.projectName(for: info.cwd, fallback: "Claude Desktop")
-        let session = SessionState(
-            sessionId: info.sessionId,
-            cwd: info.cwd,
-            projectName: projectName,
-            provider: .claude,
-            clientInfo: clientInfo,
-            ingress: .desktopAppMonitor,
-            sessionName: nil,
-            pid: nil,
-            tty: nil,
-            isInTmux: false,
-            phase: .idle,
-            createdAt: info.createdAt
-        )
-        sessions[info.sessionId] = session
-        Task {
-            await TelemetryService.shared.recordSessionDetected(session)
-            await AgentUsageStore.shared.recordSessionActivity(session)
-        }
-    }
-
     func processDesktopTurnCompleted(sessionId: String) {
         guard var session = sessions[sessionId] else { return }
         let oldPhase = session.phase

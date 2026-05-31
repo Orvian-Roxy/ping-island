@@ -159,9 +159,6 @@ actor SessionStore {
         case .clearDetected(let sessionId):
             await processClearDetected(sessionId: sessionId)
 
-        case .desktopSessionDiscovered(let info):
-            processDesktopSessionDiscovered(info)
-
         case .desktopTurnCompleted(let sessionId):
             processDesktopTurnCompleted(sessionId: sessionId)
 
