@@ -104,19 +104,15 @@ actor ClaudeDesktopWatcher {
     // MARK: - Session Registration
 
     private func registerSession(metadataURL: URL, localSessionId: String) async {
-        guard let metadata = Self.readMetadata(at: metadataURL) else { return }
-        guard !metadata.isArchived else { return }
-
-        // Skip sessions that have been idle longer than the active window.
-        // This prevents loading dozens of historical sessions on startup.
-        let idleSeconds = Date().timeIntervalSince(metadata.lastActivityAt)
-        guard idleSeconds < activeWindowSeconds else {
-            logger.debug(
-                "Skipping stale Claude Desktop session \(metadata.cliSessionId.prefix(8), privacy: .public) idle=\(Int(idleSeconds))s"
-            )
+        // Quick filter: check metadata file modification time before reading content
+        guard let modDate = Self.fileModificationDate(at: metadataURL.path),
+              Date().timeIntervalSince(modDate) < activeWindowSeconds else {
             knownLocalSessionIds.insert(localSessionId)
             return
         }
+
+        guard let metadata = Self.readMetadata(at: metadataURL) else { return }
+        guard !metadata.isArchived else { return }
 
         let sessionDir = metadataURL.deletingPathExtension()
         let auditPath = sessionDir.appendingPathComponent("audit.jsonl").path
@@ -124,7 +120,7 @@ actor ClaudeDesktopWatcher {
 
         knownLocalSessionIds.insert(localSessionId)
         logger.info(
-            "Registering Claude Desktop session \(metadata.cliSessionId.prefix(8), privacy: .public) idle=\(Int(idleSeconds))s"
+            "Registering Claude Desktop session \(metadata.cliSessionId.prefix(8), privacy: .public)"
         )
 
         let info = ClaudeDesktopSessionInfo(
@@ -270,6 +266,11 @@ actor ClaudeDesktopWatcher {
     nonisolated static func fileSize(at path: String) -> UInt64 {
         let attrs = try? FileManager.default.attributesOfItem(atPath: path)
         return (attrs?[.size] as? UInt64) ?? 0
+    }
+
+    nonisolated static func fileModificationDate(at path: String) -> Date? {
+        let attrs = try? FileManager.default.attributesOfItem(atPath: path)
+        return attrs?[.modificationDate] as? Date
     }
 
     nonisolated static func sessionsRootURL() -> URL {
