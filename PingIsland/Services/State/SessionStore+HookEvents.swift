@@ -724,7 +724,7 @@ extension SessionStore {
                         if case .toolCall = item.type { return true }
                         return false
                     }
-                    session.chatItems.append(placeholderItem)
+                    session.appendChatItem(placeholderItem)
                     Self.logger.debug("Created placeholder tool entry for \(toolUseId.prefix(16), privacy: .public)")
                 }
             }

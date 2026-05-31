@@ -87,8 +87,19 @@ struct SessionState: Equatable, Identifiable, Sendable {
 
     // MARK: - Chat History
 
+    /// Maximum chat items to retain per session (FIFO eviction)
+    static let maxChatItems = 10
+
     /// All chat items for this session (replaces ChatHistoryManager.histories)
     var chatItems: [ChatHistoryItem]
+
+    /// Append a chat item, evicting oldest if exceeding maxChatItems
+    mutating func appendChatItem(_ item: ChatHistoryItem) {
+        chatItems.append(item)
+        if chatItems.count > Self.maxChatItems {
+            chatItems.removeFirst(chatItems.count - Self.maxChatItems)
+        }
+    }
 
     // MARK: - Tool Tracking
 
