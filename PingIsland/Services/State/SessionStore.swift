@@ -67,14 +67,14 @@ actor SessionStore {
     let codexHookPlaceholderPruneDelayNs: UInt64 = 10_000_000_000
     let codexAppServerPlaceholderPruneDelayNs: UInt64 = 60_000_000_000
     let codexContinuationMergeWindow: TimeInterval = 10 * 60
-    let qoderConversationPollIntervalNs: UInt64 = 250_000_000
+    let qoderConversationPollIntervalNs: UInt64 = 500_000_000
     let qoderConversationPollTimeoutNs: UInt64 = 120_000_000_000
     let qoderSubagentAssociationWindow: TimeInterval = 2 * 60
     let qoderConversationQuietPollIntervalNs: UInt64 = 2_000_000_000
     let openClawConversationPollIntervalNs: UInt64 = 1_000_000_000
     let openClawConversationPollTimeoutNs: UInt64 = 30_000_000_000
     let openClawConversationQuietPollIntervalNs: UInt64 = 5_000_000_000
-    let codeBuddyCLIQuestionPollIntervalNs: UInt64 = 150_000_000
+    let codeBuddyCLIQuestionPollIntervalNs: UInt64 = 500_000_000
     let codeBuddyCLIQuestionPollTimeoutNs: UInt64 = 5_000_000_000
     let codeBuddyCLIQuestionQuietPollIntervalNs: UInt64 = 1_000_000_000
 
@@ -97,7 +97,7 @@ actor SessionStore {
 
     /// Public publisher for UI subscription
     nonisolated var sessionsPublisher: AnyPublisher<[SessionState], Never> {
-        sessionsSubject.eraseToAnyPublisher()
+        sessionsSubject.removeDuplicates().eraseToAnyPublisher()
     }
 
     // MARK: - Initialization
@@ -663,6 +663,7 @@ actor SessionStore {
     /// is confirmed dead via `kill(pid, 0)`. Also reap idle sessions without
     /// a PID after a grace period. Per-session pending tasks are cancelled.
     func sweepDeadOrEndedSessions() {
+        guard !sessions.isEmpty else { return }
         var removedAny = false
         let now = Date()
         for (sessionId, session) in Array(sessions) {
@@ -712,7 +713,22 @@ actor SessionStore {
 
     // MARK: - State Publishing
 
+    private var publishScheduled = false
+
+    /// Coalesce rapid publishState() calls — schedules a publish 50ms out,
+    /// cancelling any pending one so rapid mutations batch into a single emit.
     func publishState() {
+        guard !publishScheduled else { return }
+        publishScheduled = true
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 50_000_000)
+            guard let self else { return }
+            await self.flushPublishState()
+        }
+    }
+
+    private func flushPublishState() {
+        publishScheduled = false
         let _ = pruneExpiredCodexHookPlaceholders(referenceDate: Date())
         let sortedSessions = Array(sessions.values).sorted { lhs, rhs in
             lhs.shouldSortBeforeInQueue(rhs)
