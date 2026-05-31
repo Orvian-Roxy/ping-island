@@ -2715,11 +2715,6 @@ private struct SettingsPanelContentView: View {
         VStack(alignment: .leading, spacing: 18) {
             SettingsSectionCard(title: "全局快捷键") {
                 ShortcutSettingsLine(
-                    action: .openActiveSession,
-                    shortcut: shortcutBinding(for: .openActiveSession)
-                )
-                SettingsLineDivider()
-                ShortcutSettingsLine(
                     action: .openSessionList,
                     shortcut: shortcutBinding(for: .openSessionList)
                 )

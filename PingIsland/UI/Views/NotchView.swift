@@ -492,9 +492,6 @@ struct NotchView: View {
 
     private var shortcutAwareBody: some View {
         visibilityAwareBody
-            .onReceive(NotificationCenter.default.publisher(for: .pingIslandOpenActiveSessionShortcut)) { _ in
-                handleOpenActiveSessionShortcut()
-            }
             .onReceive(NotificationCenter.default.publisher(for: .pingIslandOpenSessionListShortcut)) { _ in
                 handleOpenSessionListShortcut()
             }
@@ -1063,7 +1060,8 @@ struct NotchView: View {
             return
         }
 
-        viewModel.presentNotificationChat(for: targetSession)
+        // Chat view removed — just show attention if needed
+        viewModel.presentNotificationAttention()
     }
 
     private func handleWaitingForInputChange(_ instances: [SessionState]) {
@@ -1444,12 +1442,6 @@ struct NotchView: View {
     private func openSettingsWindow() {
         updateManager.markUpdateSeen()
         SettingsWindowController.shared.present()
-    }
-
-    private func handleOpenActiveSessionShortcut() {
-        guard let session = preferredShortcutSession else { return }
-        NSApp.activate(ignoringOtherApps: true)
-        viewModel.toggleChat(for: session, reason: .click)
     }
 
     private func handleOpenSessionListShortcut() {

@@ -3,7 +3,6 @@ import Carbon.HIToolbox
 import Combine
 
 extension Notification.Name {
-    static let pingIslandOpenActiveSessionShortcut = Notification.Name("pingIslandOpenActiveSessionShortcut")
     static let pingIslandOpenSessionListShortcut = Notification.Name("pingIslandOpenSessionListShortcut")
     static let pingIslandPresentNotchDetachmentHint = Notification.Name("pingIslandPresentNotchDetachmentHint")
 }
@@ -22,14 +21,11 @@ final class GlobalShortcutManager {
     private init() {
         installEventHandlerIfNeeded()
 
-        Publishers.CombineLatest(
-            AppSettings.shared.$openActiveSessionShortcut,
-            AppSettings.shared.$openSessionListShortcut
-        )
-        .sink { [weak self] _, _ in
-            self?.refreshRegistrations()
-        }
-        .store(in: &cancellables)
+        AppSettings.shared.$openSessionListShortcut
+            .sink { [weak self] _ in
+                self?.refreshRegistrations()
+            }
+            .store(in: &cancellables)
     }
 
     func start() {
@@ -123,8 +119,6 @@ final class GlobalShortcutManager {
         }
 
         switch action {
-        case .openActiveSession:
-            NotificationCenter.default.post(name: .pingIslandOpenActiveSessionShortcut, object: nil)
         case .openSessionList:
             NotificationCenter.default.post(name: .pingIslandOpenSessionListShortcut, object: nil)
         }

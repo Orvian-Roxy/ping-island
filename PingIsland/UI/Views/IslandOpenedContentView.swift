@@ -76,22 +76,13 @@ struct IslandOpenedContentView: View {
                 }
             )
         case .chat(let session):
-            let liveSession = liveSession(for: session)
-
-            if liveSession.provider == .claude || liveSession.provider == .kimi {
-                ChatView(
-                    sessionId: liveSession.sessionId,
-                    initialSession: liveSession,
-                    sessionMonitor: sessionMonitor,
-                    viewModel: viewModel
-                )
-            } else {
-                CodexSessionView(
-                    session: liveSession,
-                    sessionMonitor: sessionMonitor,
-                    viewModel: viewModel
-                )
-            }
+            // Chat view removed — show session list instead
+            SessionListView(
+                sessionMonitor: sessionMonitor,
+                viewModel: viewModel,
+                enableKeyboardNavigation: surface == .docked,
+                highlightedSessionStableID: highlightedSessionStableID
+            )
         }
     }
 

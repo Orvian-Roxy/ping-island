@@ -403,8 +403,6 @@ final class AppSettingsStore: ObservableObject {
         static let labsSettingsUnlocked = "labsSettingsUnlocked"
         static let automaticUpdateChecksEnabled = "automaticUpdateChecksEnabled"
         static let mascotOverrides = "mascotOverrides"
-        static let openActiveSessionShortcut = "openActiveSessionShortcut"
-        static let openActiveSessionShortcutDisabled = "openActiveSessionShortcutDisabled"
         static let openSessionListShortcut = "openSessionListShortcut"
         static let openSessionListShortcutDisabled = "openSessionListShortcutDisabled"
         static let routePromptsToTerminal = "routePromptsToTerminal"
@@ -856,18 +854,6 @@ final class AppSettingsStore: ObservableObject {
         }
     }
 
-    @Published var openActiveSessionShortcut: GlobalShortcut? {
-        didSet {
-            guard !isBootstrapping else { return }
-            Self.persistShortcut(
-                openActiveSessionShortcut,
-                defaults: defaults,
-                key: Keys.openActiveSessionShortcut,
-                disabledKey: Keys.openActiveSessionShortcutDisabled
-            )
-        }
-    }
-
     @Published var openSessionListShortcut: GlobalShortcut? {
         didSet {
             guard !isBootstrapping else { return }
@@ -972,8 +958,6 @@ final class AppSettingsStore: ObservableObject {
 
     func shortcut(for action: GlobalShortcutAction) -> GlobalShortcut? {
         switch action {
-        case .openActiveSession:
-            return openActiveSessionShortcut
         case .openSessionList:
             return openSessionListShortcut
         }
@@ -983,16 +967,8 @@ final class AppSettingsStore: ObservableObject {
         let normalized = Self.sanitizedShortcut(shortcut)
 
         switch action {
-        case .openActiveSession:
-            openActiveSessionShortcut = normalized
-            if normalized != nil, normalized == openSessionListShortcut {
-                openSessionListShortcut = nil
-            }
         case .openSessionList:
             openSessionListShortcut = normalized
-            if normalized != nil, normalized == openActiveSessionShortcut {
-                openActiveSessionShortcut = nil
-            }
         }
     }
 
@@ -1198,12 +1174,6 @@ final class AppSettingsStore: ObservableObject {
         let floatingPetAnchor = Self.decodeValue(FloatingPetAnchor.self, from: defaults, key: Keys.floatingPetAnchor)
         let floatingPetSizeModeRaw = defaults.string(forKey: Keys.floatingPetSizeMode)
         let mascotOverrideRaw = Self.mascotOverrides(from: defaults, key: Keys.mascotOverrides)
-        let openActiveSessionShortcut = Self.resolvedShortcut(
-            from: defaults,
-            key: Keys.openActiveSessionShortcut,
-            disabledKey: Keys.openActiveSessionShortcutDisabled,
-            action: .openActiveSession
-        )
         let openSessionListShortcut = Self.resolvedShortcut(
             from: defaults,
             key: Keys.openSessionListShortcut,
@@ -1422,7 +1392,6 @@ final class AppSettingsStore: ObservableObject {
             default: false
         ))
         _mascotOverrides = Published(initialValue: Self.sanitizedMascotOverrides(mascotOverrideRaw))
-        _openActiveSessionShortcut = Published(initialValue: openActiveSessionShortcut)
         _openSessionListShortcut = Published(initialValue: openSessionListShortcut)
         let routePromptsToTerminal = Self.boolValue(
             from: defaults,

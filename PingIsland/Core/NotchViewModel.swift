@@ -480,15 +480,6 @@ class NotchViewModel: ObservableObject {
             .store(in: &cancellables)
     }
 
-    /// Whether we're in chat mode.
-    private var isInChatMode: Bool {
-        if case .chat = contentType { return true }
-        return false
-    }
-
-    /// The chat session we're currently presenting while the island stays open.
-    private var currentChatSession: SessionState?
-
     private func handleMouseMove(_ location: CGPoint) {
         guard presentationMode == .docked else { return }
 
@@ -589,8 +580,7 @@ class NotchViewModel: ObservableObject {
         } else if tracking.source == .opened,
                   !tracking.isLongPressSatisfied,
                   !tracking.hasExceededTapMovementTolerance,
-                  detachmentTriggerScreenRect.contains(location),
-                  !isInChatMode {
+                  detachmentTriggerScreenRect.contains(location) {
             notchClose()
         }
 
@@ -714,26 +704,10 @@ class NotchViewModel: ObservableObject {
         if case .instances = contentType {
             openedMeasuredHeight = nil
         }
-
-        // Don't restore chat on notification - show instances list instead
-        if reason == .notification {
-            currentChatSession = nil
-            return
-        }
-
-        // Restore chat session if we had one open before
-        if let chatSession = currentChatSession {
-            // Avoid unnecessary updates if already showing this chat
-            if case .chat(let current) = contentType, current.sessionId == chatSession.sessionId {
-                return
-            }
-            contentType = .chat(chatSession)
-        }
     }
 
     func notchClose() {
         status = .closed
-        currentChatSession = nil
         contentType = .instances
         openedMeasuredHeight = nil
         isInlineTextInputActive = false
@@ -747,13 +721,6 @@ class NotchViewModel: ObservableObject {
         isHovering = false
         detachedDisplayMode = .compact
         openedMeasuredHeight = nil
-
-        switch contentType {
-        case .chat(let session):
-            currentChatSession = session
-        case .instances:
-            currentChatSession = nil
-        }
 
         self.contentType = .instances
         openReason = .click
@@ -799,52 +766,16 @@ class NotchViewModel: ObservableObject {
         isInlineTextInputActive = isActive
     }
 
-    func showChat(for session: SessionState) {
-        currentChatSession = session
-        openedMeasuredHeight = nil
-
-        // Avoid unnecessary updates only when the snapshot is already current.
-        if case .chat(let current) = contentType, current == session {
-            return
-        }
-        contentType = .chat(session)
-    }
-
-    func presentChat(for session: SessionState, reason: NotchOpenReason = .click) {
-        notchOpen(reason: reason)
-        showChat(for: session)
-    }
-
-    func toggleChat(for session: SessionState, reason: NotchOpenReason = .click) {
-        if status == .opened,
-           case .chat(let currentSession) = contentType,
-           currentSession.sessionId == session.sessionId {
-            notchClose()
-            return
-        }
-
-        presentChat(for: session, reason: reason)
-    }
-
-    /// Surface a session from an automatic notification without collapsing first.
-    /// This keeps attention-driven panel refreshes stable when the notch is already open.
-    func presentNotificationChat(for session: SessionState) {
-        notchOpen(reason: .notification)
-        showChat(for: session)
-    }
-
-    /// Surface manual-attention content through the route resolver instead of forcing chat.
+    /// Surface manual-attention content through the route resolver.
     /// Approval cards should take priority over the underlying session detail view.
     func presentNotificationAttention() {
-        currentChatSession = nil
         contentType = .instances
         openedMeasuredHeight = nil
         notchOpen(reason: .notification)
     }
 
-    /// Go back to instances list and clear saved chat state
+    /// Go back to instances list
     func exitChat() {
-        currentChatSession = nil
         contentType = .instances
         openedMeasuredHeight = nil
     }

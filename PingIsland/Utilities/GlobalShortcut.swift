@@ -153,15 +153,12 @@ struct GlobalShortcut: Codable, Equatable, Hashable, Sendable {
 }
 
 enum GlobalShortcutAction: String, CaseIterable, Identifiable {
-    case openActiveSession
     case openSessionList
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .openActiveSession:
-            return "展开活跃会话"
         case .openSessionList:
             return "展开会话列表"
         }
@@ -169,8 +166,6 @@ enum GlobalShortcutAction: String, CaseIterable, Identifiable {
 
     var shortTitle: String {
         switch self {
-        case .openActiveSession:
-            return "活跃会话"
         case .openSessionList:
             return "会话列表"
         }
@@ -178,8 +173,6 @@ enum GlobalShortcutAction: String, CaseIterable, Identifiable {
 
     var subtitle: String {
         switch self {
-        case .openActiveSession:
-            return "优先打开最近需要关注或正在运行的会话。"
         case .openSessionList:
             return "直接展开 Island 的会话列表视图。"
         }
@@ -187,11 +180,6 @@ enum GlobalShortcutAction: String, CaseIterable, Identifiable {
 
     var defaultShortcut: GlobalShortcut? {
         switch self {
-        case .openActiveSession:
-            return GlobalShortcut(
-                keyCode: UInt16(kVK_ANSI_J),
-                modifierFlags: [.option]
-            )
         case .openSessionList:
             return GlobalShortcut(
                 keyCode: UInt16(kVK_ANSI_L),
@@ -202,17 +190,6 @@ enum GlobalShortcutAction: String, CaseIterable, Identifiable {
 
     var legacyDefaultShortcuts: [GlobalShortcut] {
         switch self {
-        case .openActiveSession:
-            return [
-                GlobalShortcut(
-                    keyCode: UInt16(kVK_ANSI_J),
-                    modifierFlags: [.option, .command]
-                ),
-                GlobalShortcut(
-                    keyCode: UInt16(kVK_ANSI_J),
-                    modifierFlags: [.control, .option, .command]
-                )
-            ].compactMap { $0 }
         case .openSessionList:
             return [
                 GlobalShortcut(
@@ -229,10 +206,8 @@ enum GlobalShortcutAction: String, CaseIterable, Identifiable {
 
     var carbonID: UInt32 {
         switch self {
-        case .openActiveSession:
-            return 1
         case .openSessionList:
-            return 2
+            return 1
         }
     }
 }

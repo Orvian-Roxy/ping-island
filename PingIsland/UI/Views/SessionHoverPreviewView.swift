@@ -1172,7 +1172,7 @@ struct HoverEmptyPreviewView: View {
     @ObservedObject private var settings = AppSettings.shared
 
     private var visibleShortcutActions: [(GlobalShortcutAction, GlobalShortcut)] {
-        let actions: [GlobalShortcutAction] = [.openActiveSession, .openSessionList]
+        let actions: [GlobalShortcutAction] = [.openSessionList]
         return actions.compactMap { action in
             guard let shortcut = settings.shortcut(for: action) else { return nil }
             return (action, shortcut)
@@ -1334,8 +1334,6 @@ private struct HoverEmptyShortcutHint: View {
 
     private var iconName: String {
         switch action {
-        case .openActiveSession:
-            return "bolt.fill"
         case .openSessionList:
             return "list.bullet"
         }
