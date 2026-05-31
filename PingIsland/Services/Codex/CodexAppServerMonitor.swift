@@ -612,6 +612,7 @@ actor CodexAppServerMonitor {
             guard let threadId = params["threadId"] as? String else { return }
             logger.info("Codex thread archived thread=\(threadId, privacy: .public)")
             removeThreadDiagnostics(threadId: threadId)
+            threadApprovalModes.removeValue(forKey: threadId)
             await SessionStore.shared.process(.sessionEnded(sessionId: threadId))
 
         default:

@@ -627,6 +627,12 @@ actor SessionStore {
         session.chatItems = []
         session.toolTracker = ToolTracker()
         session.subagentState = SubagentState()
+        session.completedErrorToolIDs = []
+        session.latestHookMessage = nil
+        session.latestOutput = nil
+        session.latestOutputRole = nil
+        session.latestUserMessage = nil
+        session.pendingQuestionPayload = nil
     }
 
     // MARK: - Liveness Sweep
@@ -654,18 +660,24 @@ actor SessionStore {
     }
 
     /// Remove sessions in `.ended` phase, plus sessions whose tracked `pid`
-    /// is confirmed dead via `kill(pid, 0)`. Sessions without a `pid` are
-    /// left alone (we cannot assert they are dead). Per-session pending
-    /// tasks are cancelled to avoid orphan work.
+    /// is confirmed dead via `kill(pid, 0)`. Also reap idle sessions without
+    /// a PID after a grace period. Per-session pending tasks are cancelled.
     func sweepDeadOrEndedSessions() {
         var removedAny = false
+        let now = Date()
         for (sessionId, session) in Array(sessions) {
             let endedReap = session.phase == .ended
             let pidIsDead: Bool = {
                 guard let pid = session.pid, pid > 0 else { return false }
                 return Darwin.kill(pid_t(pid), 0) != 0 && errno == ESRCH
             }()
-            guard endedReap || pidIsDead else { continue }
+            // Sessions without PID that have been idle too long
+            let idleTooLong: Bool = {
+                guard session.pid == nil || session.pid == 0 else { return false }
+                guard session.phase == .idle || session.phase == .ended else { return false }
+                return now.timeIntervalSince(session.lastActivity) > 600 // 10 minutes
+            }()
+            guard endedReap || pidIsDead || idleTooLong else { continue }
 
             sessions.removeValue(forKey: sessionId)
             clearCodexSessionAliases(for: sessionId)
@@ -674,6 +686,12 @@ actor SessionStore {
             cancelPendingQoderConversationPoll(sessionId: sessionId)
             cancelPendingCodeBuddyCLIQuestionPoll(sessionId: sessionId)
             removedAny = true
+        }
+        // Prune orphaned entries from global sets
+        let activeSessionIds = Set(sessions.keys)
+        let staleIgnoredIds = ignoredCodexAuxiliaryHookSessionIds.subtracting(activeSessionIds)
+        if !staleIgnoredIds.isEmpty {
+            ignoredCodexAuxiliaryHookSessionIds.subtract(staleIgnoredIds)
         }
         if removedAny {
             publishState()

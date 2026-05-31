@@ -1275,6 +1275,9 @@ struct ToolTracker: Equatable, Sendable {
     /// Last sync timestamp
     var lastSyncTime: Date?
 
+    /// Cap seenIds to prevent unbounded growth in long sessions
+    private static let maxSeenIds = 500
+
     nonisolated init(
         inProgress: [String: ToolInProgress] = [:],
         seenIds: Set<String> = [],
@@ -1289,7 +1292,10 @@ struct ToolTracker: Equatable, Sendable {
 
     /// Mark a tool ID as seen, returns true if it was new
     nonisolated mutating func markSeen(_ id: String) -> Bool {
-        seenIds.insert(id).inserted
+        if seenIds.count >= Self.maxSeenIds {
+            seenIds.removeAll()
+        }
+        return seenIds.insert(id).inserted
     }
 
     /// Check if a tool ID has been seen
