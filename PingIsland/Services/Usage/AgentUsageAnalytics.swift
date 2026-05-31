@@ -219,23 +219,14 @@ struct AgentUsageDocument: Codable, Equatable, Sendable {
 actor AgentUsageStore {
     static let shared = AgentUsageStore()
 
-    nonisolated static let defaultFileURL = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent(".ping-island", isDirectory: true)
-        .appendingPathComponent("usage", isDirectory: true)
-        .appendingPathComponent("agent-usage.json")
-
-    private let fileURL: URL
     private let calendar: Calendar
     private let retentionDays: Int
     private var document: AgentUsageDocument?
-    private var pendingSaveTask: Task<Void, Never>?
 
     init(
-        fileURL: URL = AgentUsageStore.defaultFileURL,
         calendar: Calendar = .current,
         retentionDays: Int = 180
     ) {
-        self.fileURL = fileURL
         self.calendar = calendar
         self.retentionDays = retentionDays
     }
@@ -262,7 +253,6 @@ actor AgentUsageStore {
         document.buckets[day] = bucket
         pruneDocument(&document, now: now)
         self.document = document
-        scheduleSave()
     }
 
     func recordSessionActivity(_ session: SessionState, now: Date = Date()) async {
@@ -276,7 +266,6 @@ actor AgentUsageStore {
         document.buckets[day] = bucket
         pruneDocument(&document, now: now)
         self.document = document
-        scheduleSave()
     }
 
     func recordFileUpdate(session: SessionState, payload: FileUpdatePayload, now: Date = Date()) async {
@@ -291,7 +280,6 @@ actor AgentUsageStore {
         document.buckets[day] = bucket
         pruneDocument(&document, now: now)
         self.document = document
-        scheduleSave()
     }
 
     func recordSubagentTool(sessionID: String, tool: SubagentToolCall, now: Date = Date()) async {
@@ -312,7 +300,6 @@ actor AgentUsageStore {
         document.buckets[day] = bucket
         pruneDocument(&document, now: now)
         self.document = document
-        scheduleSave()
     }
 
     func recordCodexUsageSnapshot(_ snapshot: CodexUsageSnapshot, now: Date = Date()) async {
@@ -328,7 +315,6 @@ actor AgentUsageStore {
 
         guard let previous else {
             self.document = document
-            scheduleSave()
             return
         }
 
@@ -339,7 +325,6 @@ actor AgentUsageStore {
         )
         guard delta.totalTokens > 0 || delta.inputTokens > 0 || delta.outputTokens > 0 else {
             self.document = document
-            scheduleSave()
             return
         }
 
@@ -353,7 +338,6 @@ actor AgentUsageStore {
         document.buckets[day] = bucket
         pruneDocument(&document, now: now)
         self.document = document
-        scheduleSave()
     }
 
     func snapshot(range: AgentUsageRange, now: Date = Date()) async -> AgentUsageDashboardSnapshot {
@@ -364,13 +348,6 @@ actor AgentUsageStore {
             now: now,
             calendar: calendar
         )
-    }
-
-    func flush() async {
-        pendingSaveTask?.cancel()
-        pendingSaveTask = nil
-        guard let document else { return }
-        Self.save(document, to: fileURL)
     }
 
     nonisolated static func makeSnapshot(
@@ -456,43 +433,10 @@ actor AgentUsageStore {
             return document
         }
 
-        let loaded = Self.load(from: fileURL)
-        document = loaded
-        return loaded
-    }
-
-    private nonisolated static func load(from fileURL: URL) -> AgentUsageDocument {
-        guard let data = try? Data(contentsOf: fileURL),
-              let document = try? JSONDecoder().decode(AgentUsageDocument.self, from: data) else {
-            return AgentUsageDocument()
-        }
-        return document
-    }
-
-    private nonisolated static func save(_ document: AgentUsageDocument, to fileURL: URL) {
-        do {
-            try FileManager.default.createDirectory(
-                at: fileURL.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            let data = try encoder.encode(document)
-            try data.write(to: fileURL, options: .atomic)
-        } catch {
-            // Local analytics must never block session tracking.
-        }
-    }
-
-    private func scheduleSave() {
-        pendingSaveTask?.cancel()
-        let fileURL = fileURL
-        let document = document
-        pendingSaveTask = Task.detached(priority: .utility) {
-            try? await Task.sleep(nanoseconds: 500_000_000)
-            guard let document else { return }
-            Self.save(document, to: fileURL)
-        }
+        // Start with empty document — no disk persistence
+        let empty = AgentUsageDocument()
+        document = empty
+        return empty
     }
 
     private func pruneDocument(_ document: inout AgentUsageDocument, now: Date) {

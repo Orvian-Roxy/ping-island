@@ -43,10 +43,7 @@ class SessionMonitor: ObservableObject {
         self.runtimeCoordinator = runtimeCoordinator
         self.shouldRefreshUsage = !Self.isRunningUnderXCTest
         guard observeSharedState else { return }
-        if shouldRefreshUsage {
-            claudeUsageSnapshot = UsageSnapshotCacheStore.loadClaude()
-            // Codex cache loaded only when active sessions exist (see updateCodexFileWatcher)
-        }
+        // Usage snapshots loaded only when active sessions exist (see updateCodexFileWatcher)
 
         SessionStore.shared.sessionsPublisher
             .receive(on: DispatchQueue.main)
@@ -343,11 +340,16 @@ class SessionMonitor: ObservableObject {
         usageRefreshTask = Task { [weak self] in
             guard let self else { return }
 
-            let cachedClaudeSnapshot = UsageSnapshotCacheStore.loadClaude()
-
-            let claudeSnapshot = await Task.detached(priority: .utility) {
-                try? ClaudeUsageLoader.load()
-            }.value
+            // Only fetch Claude usage when there are active Claude sessions
+            let hasActiveClaude = self.allSessions.contains { $0.provider == .claude && $0.phase != .ended }
+            if hasActiveClaude {
+                let claudeSnapshot = await Task.detached(priority: .utility) {
+                    try? ClaudeUsageLoader.load()
+                }.value
+                self.claudeUsageSnapshot = claudeSnapshot
+            } else {
+                self.claudeUsageSnapshot = nil
+            }
 
             // Only fetch Codex usage when there are active Codex sessions
             let hasActiveCodex = self.allSessions.contains { $0.provider == .codex && $0.phase != .ended }
@@ -362,14 +364,6 @@ class SessionMonitor: ObservableObject {
             } else {
                 self.codexUsageSnapshot = nil
             }
-
-            guard !Task.isCancelled else { return }
-
-            if let claudeSnapshot {
-                UsageSnapshotCacheStore.saveClaude(claudeSnapshot)
-            }
-
-            self.claudeUsageSnapshot = claudeSnapshot ?? cachedClaudeSnapshot
         }
     }
 

@@ -110,12 +110,7 @@ struct ClosedNotchUsageAvailability: Equatable {
     var hasCodexSevenDay = false
 
     static func current() -> ClosedNotchUsageAvailability {
-        let cachedClaudeSnapshot = UsageSnapshotCacheStore.loadClaude()
-        let claudeSnapshot = if cachedClaudeSnapshot?.sevenDay == nil {
-            (try? ClaudeUsageLoader.load()) ?? cachedClaudeSnapshot
-        } else {
-            cachedClaudeSnapshot
-        }
+        let claudeSnapshot = try? ClaudeUsageLoader.load()
         let codexSnapshot = try? CodexUsageLoader.load()
 
         return ClosedNotchUsageAvailability(
