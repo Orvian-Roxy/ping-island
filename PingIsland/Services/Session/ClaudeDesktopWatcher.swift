@@ -136,10 +136,9 @@ actor ClaudeDesktopWatcher {
         )
         await SessionStore.shared.process(.desktopSessionDiscovered(info))
 
-        // Advance ConversationParser's internal offset to end-of-file without emitting
-        // events, so we only pick up content written after Ping Island started watching.
+        // Advance offset to EOF — skip historical content, only parse new writes
         await ConversationParser.shared.resetState(for: metadata.cliSessionId)
-        _ = await ConversationParser.shared.parseIncremental(
+        await ConversationParser.shared.advanceToEnd(
             sessionId: metadata.cliSessionId,
             cwd: metadata.cwd,
             explicitFilePath: auditPath

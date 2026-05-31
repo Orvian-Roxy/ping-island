@@ -355,6 +355,21 @@ actor ConversationParser {
         let conversationInfo: ConversationInfo
     }
 
+    /// Advance the internal offset to end-of-file without reading content.
+    /// Used at startup to skip historical data — only new content will be parsed.
+    func advanceToEnd(sessionId: String, cwd: String, explicitFilePath: String? = nil) {
+        let sessionFile = Self.sessionFilePath(sessionId: sessionId, cwd: cwd, explicitFilePath: explicitFilePath)
+        guard FileManager.default.fileExists(atPath: sessionFile),
+              let fileHandle = FileHandle(forReadingAtPath: sessionFile) else {
+            return
+        }
+        defer { try? fileHandle.close() }
+        let fileSize = (try? fileHandle.seekToEnd()) ?? 0
+        var state = incrementalState[sessionId] ?? IncrementalParseState()
+        state.lastFileOffset = fileSize
+        incrementalState[sessionId] = state
+    }
+
     /// Parse only NEW lines since last call (efficient incremental updates)
     func parseIncremental(sessionId: String, cwd: String, explicitFilePath: String? = nil) -> IncrementalParseResult {
         let sessionFile = Self.sessionFilePath(sessionId: sessionId, cwd: cwd, explicitFilePath: explicitFilePath)
