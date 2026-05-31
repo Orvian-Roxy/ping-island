@@ -53,6 +53,7 @@ struct NotchView: View {
     @State private var previousResourceLimitIds: Set<String> = []
     @State private var previousSoundSessionIds: Set<String> = []
     @State private var previousSoundPhases: [String: SessionPhase] = [:]
+    @State private var previousUserMessages: [String: String] = [:]
     @State private var previousCompletionNotificationPhases: [String: SessionPhase] = [:]
     @State private var completionNotificationQueue: [SessionCompletionNotification] = []
     @State private var activeCompletionNotification: SessionCompletionNotification?
@@ -1357,11 +1358,9 @@ struct NotchView: View {
         previousSoundPhases = Dictionary(uniqueKeysWithValues: instances.map { ($0.sessionId, $0.phase) })
 
         if !hasPrimedSoundTransitions {
-            previousProcessingIds = Set(
-                instances
-                    .filter(\.phase.contributesToProcessingSoundEdge)
-                    .map(\.stableId)
-            )
+            previousUserMessages = Dictionary(uniqueKeysWithValues: instances.compactMap { session in
+                session.latestUserMessage.map { (session.sessionId, $0) }
+            })
             previousAttentionSoundIds = Set(
                 instances
                     .filter(SessionAttentionSoundEvaluator.shouldContributeToAttentionSoundEdge)
@@ -1391,7 +1390,6 @@ struct NotchView: View {
             return
         }
 
-        let processingSessions = instances.filter(\.phase.contributesToProcessingSoundEdge)
         let attentionSessions = instances.filter(
             SessionAttentionSoundEvaluator.shouldContributeToAttentionSoundEdge
         )
@@ -1400,7 +1398,18 @@ struct NotchView: View {
             $0.phase == .compacting
         }
 
-        let newProcessingIds = Set(processingSessions.map(\.stableId))
+        // Detect UserPromptSubmit by tracking latestUserMessage changes
+        var promptSessions: [SessionState] = []
+        var currentMessages: [String: String] = [:]
+        for session in instances {
+            let msg = session.latestUserMessage
+            currentMessages[session.sessionId] = msg
+            if let msg, msg != previousUserMessages[session.sessionId] {
+                promptSessions.append(session)
+            }
+        }
+        previousUserMessages = currentMessages
+
         let newAttentionIds = Set(attentionSessions.map(\.stableId))
         let newCompletedIds = Set(completedSessions.map(\.stableId))
         let newTaskErrorIds = Set(
@@ -1418,6 +1427,7 @@ struct NotchView: View {
             completionDeltaIds.contains(session.stableId)
         }
 
+        let isNewPrompt = !promptSessions.isEmpty
         let isNewAttention = !newAttentionIds.subtracting(previousAttentionSoundIds).isEmpty
         let isNewCompletion = !completionDeltaIds.isEmpty
         let isNewTaskError = !errorDeltaIds.isEmpty
@@ -1431,11 +1441,9 @@ struct NotchView: View {
             playEventSoundIfNeeded(.attentionRequired, sessions: attentionSessions)
         } else if isNewCompletion {
             playEventSoundIfNeeded(.taskCompleted, sessions: newlyCompletedSessions)
-        } else if !newProcessingIds.subtracting(previousProcessingIds).isEmpty {
-            playEventSoundIfNeeded(.processingStarted, sessions: processingSessions)
+        } else if isNewPrompt {
+            playEventSoundIfNeeded(.processingStarted, sessions: promptSessions)
         }
-
-        previousProcessingIds = newProcessingIds
         previousAttentionSoundIds = newAttentionIds
         previousCompletionSoundIds = newCompletedIds
         previousTaskErrorIds = newTaskErrorIds
