@@ -51,6 +51,8 @@ struct NotchView: View {
     @State private var previousCompletionSoundIds: Set<String> = []
     @State private var previousTaskErrorIds: Set<String> = []
     @State private var previousResourceLimitIds: Set<String> = []
+    @State private var previousSoundSessionIds: Set<String> = []
+    @State private var previousSoundPhases: [String: SessionPhase] = [:]
     @State private var previousCompletionNotificationPhases: [String: SessionPhase] = [:]
     @State private var completionNotificationQueue: [SessionCompletionNotification] = []
     @State private var activeCompletionNotification: SessionCompletionNotification?
@@ -1345,6 +1347,15 @@ struct NotchView: View {
     }
 
     private func handleSessionSoundTransitions(_ instances: [SessionState]) {
+        // Check if sessions actually changed (not just re-emitted due to screen change)
+        let currentIds = Set(instances.map(\.sessionId))
+        let sessionsUnchanged = currentIds == previousSoundSessionIds
+            && instances.allSatisfy { session in
+                previousSoundPhases[session.sessionId] == session.phase
+            }
+        previousSoundSessionIds = currentIds
+        previousSoundPhases = Dictionary(uniqueKeysWithValues: instances.map { ($0.sessionId, $0.phase) })
+
         if !hasPrimedSoundTransitions {
             previousProcessingIds = Set(
                 instances
@@ -1372,6 +1383,11 @@ struct NotchView: View {
                     .map(\.stableId)
             )
             hasPrimedSoundTransitions = true
+            return
+        }
+
+        // Skip sound if sessions haven't actually changed (e.g., screen switch)
+        if sessionsUnchanged {
             return
         }
 
