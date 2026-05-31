@@ -1426,12 +1426,18 @@ struct NotchView: View {
         previousResourceLimitIds = newResourceLimitIds
     }
 
+    private static var lastSoundPlayTime: Date = .distantPast
+    private static let soundDebounceInterval: TimeInterval = 2.0
+
     private func playEventSoundIfNeeded(_ event: NotificationEvent, sessions: [SessionState]) {
         guard AppSettings.soundEnabled else { return }
 
         Task {
             let shouldPlaySound = await shouldPlayNotificationSound(for: sessions)
             if shouldPlaySound {
+                let now = Date()
+                guard now.timeIntervalSince(Self.lastSoundPlayTime) >= Self.soundDebounceInterval else { return }
+                Self.lastSoundPlayTime = now
                 _ = await MainActor.run {
                     AppSettings.playSound(for: event)
                 }
