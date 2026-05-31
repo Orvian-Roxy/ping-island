@@ -1,54 +1,12 @@
 import SwiftUI
 import ImageIO
 
-/// Shared cache for pre-decoded GIF frames — avoids redundant decoding
-/// across multiple AnimatedGIFView instances showing the same GIF.
-@MainActor
-private final class GIFFrameCache {
-    static let shared = GIFFrameCache()
-
-    private var cache: [String: CachedGIF] = [:]
-
-    struct CachedGIF {
-        let frames: [CGImage]
-        let durations: [Double]
-        let totalDuration: Double
-    }
-
-    func load(gifName: String) -> CachedGIF? {
-        if let cached = cache[gifName] { return cached }
-
-        guard let url = Bundle.main.url(forResource: gifName, withExtension: "gif"),
-              let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
-            return nil
-        }
-
-        let count = CGImageSourceGetCount(source)
-        var frames: [CGImage] = []
-        var durations: [Double] = []
-        var total: Double = 0
-
-        for i in 0..<count {
-            if let img = CGImageSourceCreateImageAtIndex(source, i, nil) {
-                frames.append(img)
-            }
-            let props = GIFProperties(from: source, at: i)
-            let d = props.duration > 0 ? props.duration : 0.03
-            durations.append(d)
-            total += d
-        }
-
-        let cached = CachedGIF(frames: frames, durations: durations, totalDuration: total)
-        cache[gifName] = cached
-        return cached
-    }
-}
-
 /// Global shared timer for all GIF animations — one timer for all instances.
 @MainActor
 private final class GIFTimerPool {
     static let shared = GIFTimerPool()
 
+    /// Fixed render rate
     private let interval: TimeInterval = 0.1
     private var timer: Timer?
     private var subscribers: [String: () -> Void] = [:]
@@ -77,16 +35,17 @@ private final class GIFTimerPool {
 }
 
 /// A SwiftUI view that renders an animated GIF from the app bundle.
-/// Pre-decodes all frames once, shares cache across instances.
+/// Uses a shared global timer to minimize CPU usage across multiple instances.
 struct AnimatedGIFView: View {
     let gifName: String
     let size: CGFloat
 
     private static let tickInterval: TimeInterval = 0.1
 
-    @State private var frames: [CGImage] = []
-    @State private var durations: [Double] = []
-    @State private var totalDuration: Double = 0
+    @State private var currentFrame: CGImage?
+    @State private var frameDurations: [Double] = []
+    @State private var frameCount: Int = 0
+    @State private var gifSource: CGImageSource?
     @State private var currentIndex: Int = 0
     @State private var accumulatedTime: TimeInterval = 0
     @State private var isAnimating = false
@@ -95,8 +54,8 @@ struct AnimatedGIFView: View {
 
     var body: some View {
         Group {
-            if !frames.isEmpty, frames.indices.contains(currentIndex) {
-                Image(decorative: frames[currentIndex], scale: 1, orientation: .up)
+            if let cgImage = currentFrame {
+                Image(decorative: cgImage, scale: 1, orientation: .up)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
                     .frame(width: size, height: size)
@@ -105,15 +64,19 @@ struct AnimatedGIFView: View {
             }
         }
         .onAppear {
-            loadGIF()
+            loadGIFMetadata()
             startAnimating()
         }
         .onDisappear {
             stopAnimating()
+            gifSource = nil
+            currentFrame = nil
+            frameDurations = []
+            frameCount = 0
         }
         .onChange(of: gifName) { _, _ in
             stopAnimating()
-            loadGIF()
+            loadGIFMetadata()
             startAnimating()
         }
         .onChange(of: scenePhase) { _, newPhase in
@@ -129,7 +92,7 @@ struct AnimatedGIFView: View {
     }
 
     private func startAnimating() {
-        guard !isAnimating, !frames.isEmpty else { return }
+        guard !isAnimating, frameCount > 0 else { return }
         isAnimating = true
         accumulatedTime = 0
         let key = subscriberKey
@@ -144,31 +107,53 @@ struct AnimatedGIFView: View {
         GIFTimerPool.shared.unsubscribe(key: subscriberKey)
     }
 
-    /// Tick: advance frame index using pre-loaded data — no decoding
     private func tick() {
-        guard !frames.isEmpty else { return }
+        guard frameCount > 0 else { return }
 
         accumulatedTime += Self.tickInterval
 
         while accumulatedTime > 0 {
-            let duration = durations.indices.contains(currentIndex) ? durations[currentIndex] : 0.03
+            let duration = frameDurations.indices.contains(currentIndex) ? frameDurations[currentIndex] : 0.03
             guard accumulatedTime >= duration else { break }
+
             accumulatedTime -= duration
-            currentIndex = (currentIndex + 1) % frames.count
+            let nextIndex = (currentIndex + 1) % frameCount
+            updateFrame(at: nextIndex)
         }
     }
 
-    /// Load from shared cache — frames decoded once per gifName
-    private func loadGIF() {
-        guard let cached = GIFFrameCache.shared.load(gifName: gifName) else {
-            frames = []
+    private func loadGIFMetadata() {
+        guard let url = Bundle.main.url(forResource: gifName, withExtension: "gif"),
+              let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
+            frameCount = 0
+            frameDurations = []
             return
         }
-        frames = cached.frames
-        durations = cached.durations
-        totalDuration = cached.totalDuration
+
+        gifSource = source
+        let count = CGImageSourceGetCount(source)
+        frameCount = count
+
+        var loadedDurations: [Double] = []
+        for i in 0..<count {
+            let props = GIFProperties(from: source, at: i)
+            let duration = props.duration > 0 ? props.duration : 0.03
+            loadedDurations.append(duration)
+        }
+
+        frameDurations = loadedDurations
         currentIndex = 0
         accumulatedTime = 0
+
+        updateFrame(at: 0)
+    }
+
+    private func updateFrame(at index: Int) {
+        guard let source = gifSource, index < frameCount else { return }
+        if let cgImage = CGImageSourceCreateImageAtIndex(source, index, nil) {
+            currentFrame = cgImage
+            currentIndex = index
+        }
     }
 }
 
