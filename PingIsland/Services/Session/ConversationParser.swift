@@ -17,6 +17,11 @@ struct ConversationInfo: Equatable, Sendable {
     let firstUserMessage: String?  // Fallback title when no summary
     let latestUserMessage: String?  // Most recent user message (may not be lastMessage)
     let lastUserMessageDate: Date?  // Timestamp of last user message (for stable sorting)
+
+    static let empty = ConversationInfo(
+        summary: nil, lastMessage: nil, lastMessageRole: nil, lastToolName: nil,
+        firstUserMessage: nil, latestUserMessage: nil, lastUserMessageDate: nil
+    )
 }
 
 actor ConversationParser {
@@ -318,13 +323,15 @@ actor ConversationParser {
 
     // MARK: - Full Conversation Parsing
 
-    /// Parse full conversation history for tool tracking and conversation info (no message accumulation)
-    func parseFullConversation(sessionId: String, cwd: String, explicitFilePath: String? = nil) {
+    /// Parse full conversation history for tool tracking and conversation info.
+    /// Returns ConversationInfo built from the incremental state, avoiding a second full-file read.
+    @discardableResult
+    func parseFullConversation(sessionId: String, cwd: String, explicitFilePath: String? = nil) -> ConversationInfo {
         let sessionFile = Self.sessionFilePath(sessionId: sessionId, cwd: cwd, explicitFilePath: explicitFilePath)
         let transcriptFormat = Self.transcriptFormat(for: sessionFile)
 
         guard FileManager.default.fileExists(atPath: sessionFile) else {
-            return
+            return ConversationInfo.empty
         }
 
         if transcriptFormat == .codeBuddyHistory {
@@ -332,12 +339,13 @@ actor ConversationParser {
             var state = incrementalState[sessionId] ?? IncrementalParseState()
             state.completedToolIds = snapshot.completedToolIds
             incrementalState[sessionId] = state
-            return
+            return snapshot.conversationInfo
         }
 
         var state = incrementalState[sessionId] ?? IncrementalParseState()
         parseNewLines(filePath: sessionFile, state: &state, transcriptFormat: transcriptFormat)
         incrementalState[sessionId] = state
+        return buildConversationInfo(from: state)
     }
 
     /// Result of incremental parsing

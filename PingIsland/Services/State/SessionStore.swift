@@ -878,20 +878,14 @@ actor SessionStore {
     // MARK: - History Loading
 
     private func loadHistoryFromFile(sessionId: String, cwd: String) async {
-        // Parse file asynchronously for tool tracking and conversation info
-        await ConversationParser.shared.parseFullConversation(
+        // parseFullConversation now returns ConversationInfo directly,
+        // avoiding a second full-file read via parse()
+        let conversationInfo = await ConversationParser.shared.parseFullConversation(
             sessionId: sessionId,
             cwd: cwd,
             explicitFilePath: sessions[sessionId]?.clientInfo.sessionFilePath
         )
         let completedTools = await ConversationParser.shared.completedToolIds(for: sessionId)
-
-        // Also parse conversationInfo (summary, lastMessage, etc.)
-        let conversationInfo = await ConversationParser.shared.parse(
-            sessionId: sessionId,
-            cwd: cwd,
-            explicitFilePath: sessions[sessionId]?.clientInfo.sessionFilePath
-        )
 
         // Process loaded history
         await process(.historyLoaded(
