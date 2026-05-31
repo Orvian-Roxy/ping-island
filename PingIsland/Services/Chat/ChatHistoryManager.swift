@@ -2,52 +2,11 @@
 //  ChatHistoryManager.swift
 //  PingIsland
 //
-//  Thin facade over SessionStore for ChatView backward compatibility.
-//  No longer stores duplicate chat items — all data lives in SessionStore.
+//  Model definitions for chat history items.
+//  ChatView was removed; this file only contains shared model types.
 //
 
-import Combine
 import Foundation
-
-@MainActor
-class ChatHistoryManager: ObservableObject {
-    static let shared = ChatHistoryManager()
-
-    /// Sessions whose history has been loaded from disk (delegates to SessionStore)
-    private var loadedSessions: Set<String> = []
-
-    private init() {}
-
-    // MARK: - Public API
-
-    /// Get chat items for a session directly from SessionStore.
-    /// Returns empty array if session not found (synchronous, nonisolated access).
-    func history(for sessionId: String) -> [ChatHistoryItem] {
-        // This is called from ChatView init — return empty since ChatView
-        // now subscribes to SessionStore.sessionChatItemsPublisher directly.
-        // The actual data flows through the Combine pipeline.
-        []
-    }
-
-    func isLoaded(sessionId: String) -> Bool {
-        loadedSessions.contains(sessionId)
-    }
-
-    /// Load history from disk — delegates to SessionStore
-    func loadFromFile(sessionId: String, cwd: String) async {
-        guard !loadedSessions.contains(sessionId) else { return }
-        loadedSessions.insert(sessionId)
-        await SessionStore.shared.loadHistoryFromDisk(sessionId: sessionId, cwd: cwd)
-    }
-
-    /// Mark a session as needing reload
-    func clearHistory(for sessionId: String) {
-        loadedSessions.remove(sessionId)
-        Task {
-            await SessionStore.shared.process(.sessionArchived(sessionId: sessionId))
-        }
-    }
-}
 
 // MARK: - Models
 

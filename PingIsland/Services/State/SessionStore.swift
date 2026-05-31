@@ -100,33 +100,7 @@ actor SessionStore {
         sessionsSubject.eraseToAnyPublisher()
     }
 
-    /// Returns a publisher that emits chat items for a specific session whenever they change.
-    /// Filters the full sessionsPublisher to avoid ChatHistoryManager maintaining a duplicate copy.
-    nonisolated func sessionChatItemsPublisher(for sessionId: String) -> AnyPublisher<[ChatHistoryItem], Never> {
-        sessionsPublisher
-            .map { sessions in
-                sessions.first(where: { $0.sessionId == sessionId })?.chatItems ?? []
-            }
-            .removeDuplicates()
-            .eraseToAnyPublisher()
-    }
-
-    // MARK: - History Loading
-
-    /// Sessions whose full history has been loaded from disk
-    private var loadedHistorySessions: Set<String> = []
-
-    /// Check if a session's history has been loaded from disk
-    func isHistoryLoaded(for sessionId: String) -> Bool {
-        loadedHistorySessions.contains(sessionId)
-    }
-
-    /// Load full chat history from the JSONL file for a session
-    func loadHistoryFromDisk(sessionId: String, cwd: String) async {
-        guard !loadedHistorySessions.contains(sessionId) else { return }
-        loadedHistorySessions.insert(sessionId)
-        await loadHistoryFromFile(sessionId: sessionId, cwd: cwd)
-    }
+    // MARK: - Initialization
 
     // MARK: - Initialization
 
@@ -198,9 +172,6 @@ actor SessionStore {
 
         case .sessionArchived(let sessionId):
             await archiveSession(sessionId: sessionId)
-
-        case .loadHistory(let sessionId, let cwd):
-            await loadHistoryFromFile(sessionId: sessionId, cwd: cwd)
 
         case .historyLoaded(let sessionId, let completedTools, let conversationInfo):
             await processHistoryLoaded(
@@ -684,10 +655,8 @@ actor SessionStore {
             .filter { $0.linkedParentSessionId == resolvedSessionId }
             .map(\.sessionId)
         sessions.removeValue(forKey: resolvedSessionId)
-        loadedHistorySessions.remove(resolvedSessionId)
         for childSessionId in linkedChildSessionIDs {
             sessions.removeValue(forKey: childSessionId)
-            loadedHistorySessions.remove(childSessionId)
         }
         clearCodexSessionAliases(for: resolvedSessionId)
         cancelPendingSync(sessionId: resolvedSessionId)
@@ -834,7 +803,6 @@ actor SessionStore {
             guard endedReap || pidIsDead else { continue }
 
             sessions.removeValue(forKey: sessionId)
-            loadedHistorySessions.remove(sessionId)
             clearCodexSessionAliases(for: sessionId)
             cancelPendingSync(sessionId: sessionId)
             cancelPendingCodexPlaceholderPrune(sessionId: sessionId)
@@ -870,26 +838,6 @@ actor SessionStore {
         if session.provider == .claude, !session.cwd.isEmpty, !session.clientInfo.isHermesClient {
             scheduleFileSync(sessionId: session.sessionId, cwd: session.cwd)
         }
-    }
-
-    // MARK: - History Loading
-
-    private func loadHistoryFromFile(sessionId: String, cwd: String) async {
-        // parseFullConversation now returns ConversationInfo directly,
-        // avoiding a second full-file read via parse()
-        let conversationInfo = await ConversationParser.shared.parseFullConversation(
-            sessionId: sessionId,
-            cwd: cwd,
-            explicitFilePath: sessions[sessionId]?.clientInfo.sessionFilePath
-        )
-        let completedTools = await ConversationParser.shared.completedToolIds(for: sessionId)
-
-        // Process loaded history
-        await process(.historyLoaded(
-            sessionId: sessionId,
-            completedTools: completedTools,
-            conversationInfo: conversationInfo
-        ))
     }
 
     private func processHistoryLoaded(

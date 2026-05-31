@@ -98,9 +98,6 @@ enum SessionEvent: Sendable {
     /// User explicitly archived a session from the UI
     case sessionArchived(sessionId: String)
 
-    /// Request to load initial history from file
-    case loadHistory(sessionId: String, cwd: String)
-
     /// History load completed
     case historyLoaded(sessionId: String, completedTools: Set<String>, conversationInfo: ConversationInfo)
 }
@@ -677,8 +674,6 @@ extension SessionEvent: CustomStringConvertible {
             return "sessionEnded(session: \(sessionId.prefix(8)))"
         case .sessionArchived(let sessionId):
             return "sessionArchived(session: \(sessionId.prefix(8)))"
-        case .loadHistory(let sessionId, _):
-            return "loadHistory(session: \(sessionId.prefix(8)))"
         case .historyLoaded(let sessionId, _, _):
             return "historyLoaded(session: \(sessionId.prefix(8)))"
         case .toolCompleted(let sessionId, let toolUseId, let result):
@@ -744,8 +739,6 @@ extension SessionEvent {
             return "sessionEnded"
         case .sessionArchived:
             return "sessionArchived"
-        case .loadHistory:
-            return "loadHistory"
         case .historyLoaded:
             return "historyLoaded"
         case .toolCompleted:
@@ -773,7 +766,6 @@ extension SessionEvent {
              .clearDetected(let sessionId),
              .sessionEnded(let sessionId),
              .sessionArchived(let sessionId),
-             .loadHistory(let sessionId, _),
              .historyLoaded(let sessionId, _, _),
              .toolCompleted(let sessionId, _, _),
              .subagentStarted(let sessionId, _),
