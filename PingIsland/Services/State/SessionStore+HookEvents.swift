@@ -217,6 +217,15 @@ extension SessionStore {
                !hookMessage.isEmpty {
                 session.firstUserPrompt = String(hookMessage.prefix(SessionState.maxFirstPromptLength))
             }
+            // Update latestUserMessage and latestOutput from hook events
+            if !hookMessage.isEmpty {
+                if event.event == "UserPromptSubmit" {
+                    session.latestUserMessage = String(hookMessage.prefix(SessionState.maxLatestMessageLength))
+                } else if event.event == "Notification" || event.event == "PostToolUse" {
+                    session.latestOutput = String(hookMessage.prefix(SessionState.maxLatestMessageLength))
+                    session.latestOutputRole = event.event == "PostToolUse" ? "tool" : "assistant"
+                }
+            }
         }
 
         // For hook-only clients without JSONL (e.g. Hermes), build chat history
