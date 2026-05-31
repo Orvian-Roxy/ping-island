@@ -81,7 +81,6 @@ actor ClaudeRuntime: SessionRuntime {
             runtimeIdentifier: "native-claude",
             sessionFilePath: transcriptPath
         )
-        await ConversationParser.shared.resetState(for: sessionID)
         activeSessions[sessionID] = ActiveSession(
             handle: handle,
             process: process,

@@ -529,13 +529,11 @@ actor SessionStore {
         cancelPendingSync(sessionId: resolvedSessionId)
         cancelPendingCodexPlaceholderPrune(sessionId: resolvedSessionId)
         cancelPendingQoderConversationPoll(sessionId: resolvedSessionId)
-        Task { await ConversationParser.shared.resetState(for: resolvedSessionId) }
         for childSessionId in linkedChildSessionIDs {
             clearCodexSessionAliases(for: childSessionId)
             cancelPendingSync(sessionId: childSessionId)
             cancelPendingCodexPlaceholderPrune(sessionId: childSessionId)
             cancelPendingQoderConversationPoll(sessionId: childSessionId)
-            Task { await ConversationParser.shared.resetState(for: childSessionId) }
         }
     }
 
@@ -675,7 +673,6 @@ actor SessionStore {
             cancelPendingCodexPlaceholderPrune(sessionId: sessionId)
             cancelPendingQoderConversationPoll(sessionId: sessionId)
             cancelPendingCodeBuddyCLIQuestionPoll(sessionId: sessionId)
-            Task { await ConversationParser.shared.resetState(for: sessionId) }
             removedAny = true
         }
         if removedAny {
