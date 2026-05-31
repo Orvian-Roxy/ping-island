@@ -2,27 +2,32 @@ import SwiftUI
 import ImageIO
 
 /// A SwiftUI view that renders an animated GIF from the app bundle.
-/// Uses SwiftUI TimelineView to drive animation — only visible views render,
-/// and frame rate is tied to the display refresh rate.
+/// Uses TimelineView — only visible views render, frame decoding is cached.
 struct AnimatedGIFView: View {
     let gifName: String
     let size: CGFloat
 
     @State private var frameDurations: [Double] = []
+    @State private var prefixSums: [Double] = []   // cumulative durations
+    @State private var totalDuration: Double = 0
     @State private var frameCount: Int = 0
     @State private var gifSource: CGImageSource?
-    @State private var currentFrame: CGImage?
+
+    // Cached frame to avoid re-decoding on every display refresh
+    @State private var cachedIndex: Int = -1
+    @State private var cachedFrame: CGImage?
 
     var body: some View {
         TimelineView(.animation) { timeline in
-            let date = timeline.date
-            canvas(for: date)
+            frame(for: timeline.date)
         }
         .onAppear { loadGIFMetadata() }
         .onDisappear {
             gifSource = nil
-            currentFrame = nil
+            cachedFrame = nil
+            cachedIndex = -1
             frameDurations = []
+            prefixSums = []
             frameCount = 0
         }
         .onChange(of: gifName) { _, _ in
@@ -31,40 +36,52 @@ struct AnimatedGIFView: View {
     }
 
     @ViewBuilder
-    private func canvas(for date: Date) -> some View {
-        if frameCount > 0, let image = frame(for: date) {
-            Image(decorative: image, scale: 1, orientation: .up)
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(width: size, height: size)
+    private func frame(for date: Date) -> some View {
+        if frameCount > 0 {
+            let index = frameIndex(for: date)
+            let image = cachedImage(at: index)
+            if let image {
+                Image(decorative: image, scale: 1, orientation: .up)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: size, height: size)
+            } else {
+                Color.clear.frame(width: size, height: size)
+            }
         } else {
             Color.clear.frame(width: size, height: size)
         }
     }
 
-    /// Compute which frame to show at the given date by walking durations
-    private func frame(for date: Date) -> CGImage? {
-        guard frameCount > 0, let source = gifSource else { return nil }
+    /// Binary search for the frame index at the given date
+    private func frameIndex(for date: Date) -> Int {
+        guard frameCount > 0, totalDuration > 0 else { return 0 }
 
-        // Total animation duration
-        let totalDuration = frameDurations.reduce(0, +)
-        guard totalDuration > 0 else { return nil }
-
-        // Where are we in the loop?
         let elapsed = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: totalDuration)
 
-        // Walk frames to find the right one
-        var accumulated: Double = 0
-        for i in 0..<frameCount {
-            let duration = frameDurations.indices.contains(i) ? frameDurations[i] : 0.03
-            accumulated += duration
-            if elapsed < accumulated {
-                return CGImageSourceCreateImageAtIndex(source, i, nil)
+        // Binary search through prefix sums
+        var lo = 0, hi = frameCount - 1
+        while lo < hi {
+            let mid = (lo + hi) / 2
+            if elapsed < prefixSums[mid] {
+                hi = mid
+            } else {
+                lo = mid + 1
             }
         }
+        return lo
+    }
 
-        // Fallback: first frame
-        return CGImageSourceCreateImageAtIndex(source, 0, nil)
+    /// Return cached frame or decode and cache
+    private func cachedImage(at index: Int) -> CGImage? {
+        if index == cachedIndex, let cachedFrame {
+            return cachedFrame
+        }
+        guard let source = gifSource, index < frameCount else { return nil }
+        let image = CGImageSourceCreateImageAtIndex(source, index, nil)
+        cachedFrame = image
+        cachedIndex = index
+        return image
     }
 
     private func loadGIFMetadata() {
@@ -72,6 +89,7 @@ struct AnimatedGIFView: View {
               let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
             frameCount = 0
             frameDurations = []
+            prefixSums = []
             return
         }
 
@@ -79,17 +97,26 @@ struct AnimatedGIFView: View {
         let count = CGImageSourceGetCount(source)
         frameCount = count
 
-        var loadedDurations: [Double] = []
+        var durations: [Double] = []
+        var sums: [Double] = []
+        var cumulative: Double = 0
         for i in 0..<count {
             let props = GIFProperties(from: source, at: i)
             let duration = props.duration > 0 ? props.duration : 0.03
-            loadedDurations.append(duration)
+            durations.append(duration)
+            cumulative += duration
+            sums.append(cumulative)
         }
-        frameDurations = loadedDurations
 
-        // Load first frame
+        frameDurations = durations
+        prefixSums = sums
+        totalDuration = cumulative
+        cachedIndex = -1
+        cachedFrame = nil
+
         if count > 0 {
-            currentFrame = CGImageSourceCreateImageAtIndex(source, 0, nil)
+            cachedFrame = CGImageSourceCreateImageAtIndex(source, 0, nil)
+            cachedIndex = 0
         }
     }
 }
