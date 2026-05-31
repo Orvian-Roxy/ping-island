@@ -52,9 +52,28 @@ struct SessionState: Equatable, Identifiable, Sendable {
     let sessionId: String
     var cwd: String
     var projectName: String
-    var provider: SessionProvider
-    var clientInfo: SessionClientInfo
+    var provider: SessionProvider {
+        didSet { refreshDisplayNames() }
+    }
+    var clientInfo: SessionClientInfo {
+        didSet { refreshDisplayNames() }
+    }
     var ingress: SessionIngress
+
+    // MARK: - Cached Display Names (avoid recomputation on every SwiftUI diff)
+
+    private var _cachedProviderDisplayName: String = ""
+    private var _cachedClientDisplayName: String = ""
+    private var _cachedMessageBadgeDisplayName: String = ""
+    private var _cachedInteractionDisplayName: String = ""
+
+    private mutating func refreshDisplayNames() {
+        _cachedProviderDisplayName = clientInfo.assistantLabel(for: provider)
+        _cachedClientDisplayName = clientInfo.badgeLabel(for: provider)
+        _cachedMessageBadgeDisplayName = (provider == .codex && clientInfo.kind == .codexApp)
+            ? _cachedProviderDisplayName : _cachedClientDisplayName
+        _cachedInteractionDisplayName = clientInfo.interactionLabel(for: provider)
+    }
     var sessionName: String?
     var previewText: String?
     var latestHookMessage: String?
@@ -216,6 +235,15 @@ struct SessionState: Equatable, Identifiable, Sendable {
         self.needsClearReconciliation = needsClearReconciliation
         self.lastActivity = lastActivity
         self.createdAt = createdAt
+
+        // Compute cached display names (didSet doesn't fire in init)
+        let resolvedClient = self.clientInfo
+        let resolvedProvider = self.provider
+        self._cachedProviderDisplayName = resolvedClient.assistantLabel(for: resolvedProvider)
+        self._cachedClientDisplayName = resolvedClient.badgeLabel(for: resolvedProvider)
+        self._cachedMessageBadgeDisplayName = (resolvedProvider == .codex && resolvedClient.kind == .codexApp)
+            ? self._cachedProviderDisplayName : self._cachedClientDisplayName
+        self._cachedInteractionDisplayName = resolvedClient.interactionLabel(for: resolvedProvider)
     }
 
     // MARK: - Derived Properties
@@ -821,28 +849,17 @@ struct SessionState: Equatable, Identifiable, Sendable {
     }
 
     /// Provider label for message prefixes and generic copy.
-    nonisolated var providerDisplayName: String {
-        clientInfo.assistantLabel(for: provider)
-    }
+    nonisolated var providerDisplayName: String { _cachedProviderDisplayName }
 
     /// Client label for badges and source-aware copy.
-    nonisolated var clientDisplayName: String {
-        clientInfo.badgeLabel(for: provider)
-    }
+    nonisolated var clientDisplayName: String { _cachedClientDisplayName }
 
     /// Message surfaces keep Codex App branding compact to avoid showing both
     /// "Codex App" and "Codex" inside the same preview block.
-    nonisolated var messageBadgeDisplayName: String {
-        if provider == .codex, clientInfo.kind == .codexApp {
-            return providerDisplayName
-        }
-        return clientDisplayName
-    }
+    nonisolated var messageBadgeDisplayName: String { _cachedMessageBadgeDisplayName }
 
     /// Human-facing actor for questions/approvals. Prefer the IDE host when present.
-    nonisolated var interactionDisplayName: String {
-        clientInfo.interactionLabel(for: provider)
-    }
+    nonisolated var interactionDisplayName: String { _cachedInteractionDisplayName }
 
     /// Optional IDE-host badge when the terminal is hosted inside an editor.
     nonisolated var ideHostBadgeLabel: String? {
