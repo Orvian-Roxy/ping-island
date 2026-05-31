@@ -3,13 +3,13 @@ import ImageIO
 
 /// A SwiftUI view that renders an animated GIF from the app bundle,
 /// preserving the original frame timing of each GIF.
-/// Uses lazy frame loading - only keeps current frame in memory.
+/// Uses frame-skipping to cap render rate while keeping animation speed.
 struct AnimatedGIFView: View {
     let gifName: String
     let size: CGFloat
 
-    /// Minimum frame interval to cap CPU usage (100ms = 10fps max)
-    private static let minFrameInterval: TimeInterval = 0.1
+    /// Minimum render interval — frames are skipped until this accumulates
+    private static let minRenderInterval: TimeInterval = 0.1
 
     @State private var currentFrame: CGImage?
     @State private var frameDurations: [Double] = []
@@ -62,7 +62,7 @@ struct AnimatedGIFView: View {
         guard frameCount > 0, !frameDurations.isEmpty else { return }
         guard timer == nil else { return }
 
-        let interval = clampedInterval(for: currentIndex)
+        let interval = frameDurations.indices.contains(currentIndex) ? frameDurations[currentIndex] : 0.03
         timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { _ in
             advanceFrame()
         }
@@ -73,21 +73,36 @@ struct AnimatedGIFView: View {
         timer = nil
     }
 
+    /// Advance frames, skipping fast frames until minRenderInterval accumulates.
+    /// This keeps the original animation speed but reduces render calls.
     private func advanceFrame() {
         guard frameCount > 0 else { return }
 
-        let nextIndex = (currentIndex + 1) % frameCount
-        updateFrame(at: nextIndex)
+        var accumulated: TimeInterval = 0
+        var nextIndex = currentIndex
 
-        let interval = clampedInterval(for: nextIndex)
-        timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { _ in
+        repeat {
+            nextIndex = (nextIndex + 1) % frameCount
+            let duration = frameDurations.indices.contains(nextIndex) ? frameDurations[nextIndex] : 0.03
+            accumulated += duration
+
+            // If this frame alone exceeds the threshold, render it
+            if accumulated >= Self.minRenderInterval {
+                updateFrame(at: nextIndex)
+                break
+            }
+
+            // If we've looped all frames, render the last one
+            if nextIndex == currentIndex {
+                updateFrame(at: nextIndex)
+                break
+            }
+        } while true
+
+        // Schedule next tick after the accumulated time
+        timer = Timer.scheduledTimer(withTimeInterval: accumulated, repeats: false) { _ in
             advanceFrame()
         }
-    }
-
-    private func clampedInterval(for index: Int) -> TimeInterval {
-        let raw = frameDurations.indices.contains(index) ? frameDurations[index] : 0.03
-        return max(raw, Self.minFrameInterval)
     }
 
     /// Load only GIF metadata (frame count and durations), not the actual frames
