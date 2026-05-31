@@ -51,9 +51,11 @@ struct NotchView: View {
     @State private var previousCompletionSoundIds: Set<String> = []
     @State private var previousTaskErrorIds: Set<String> = []
     @State private var previousResourceLimitIds: Set<String> = []
-    @State private var previousSoundSessionIds: Set<String> = []
-    @State private var previousSoundPhases: [String: SessionPhase] = [:]
-    @State private var previousUserMessages: [String: String] = [:]
+
+    // Static to persist across screen migrations (not reset on view recreation)
+    private static var previousSoundSessionIds: Set<String> = []
+    private static var previousSoundPhases: [String: SessionPhase] = [:]
+    private static var previousUserMessages: [String: String] = [:]
     @State private var previousCompletionNotificationPhases: [String: SessionPhase] = [:]
     @State private var completionNotificationQueue: [SessionCompletionNotification] = []
     @State private var activeCompletionNotification: SessionCompletionNotification?
@@ -1350,15 +1352,15 @@ struct NotchView: View {
     private func handleSessionSoundTransitions(_ instances: [SessionState]) {
         // Check if sessions actually changed (not just re-emitted due to screen change)
         let currentIds = Set(instances.map(\.sessionId))
-        let sessionsUnchanged = currentIds == previousSoundSessionIds
+        let sessionsUnchanged = currentIds == Self.previousSoundSessionIds
             && instances.allSatisfy { session in
-                previousSoundPhases[session.sessionId] == session.phase
+                Self.previousSoundPhases[session.sessionId] == session.phase
             }
-        previousSoundSessionIds = currentIds
-        previousSoundPhases = Dictionary(uniqueKeysWithValues: instances.map { ($0.sessionId, $0.phase) })
+        Self.previousSoundSessionIds = currentIds
+        Self.previousSoundPhases = Dictionary(uniqueKeysWithValues: instances.map { ($0.sessionId, $0.phase) })
 
         if !hasPrimedSoundTransitions {
-            previousUserMessages = Dictionary(uniqueKeysWithValues: instances.compactMap { session in
+            Self.previousUserMessages = Dictionary(uniqueKeysWithValues: instances.compactMap { session in
                 session.latestUserMessage.map { (session.sessionId, $0) }
             })
             previousAttentionSoundIds = Set(
@@ -1404,11 +1406,11 @@ struct NotchView: View {
         for session in instances {
             let msg = session.latestUserMessage
             currentMessages[session.sessionId] = msg
-            if let msg, msg != previousUserMessages[session.sessionId] {
+            if let msg, msg != Self.previousUserMessages[session.sessionId] {
                 promptSessions.append(session)
             }
         }
-        previousUserMessages = currentMessages
+        Self.previousUserMessages = currentMessages
 
         let newAttentionIds = Set(attentionSessions.map(\.stableId))
         let newCompletedIds = Set(completedSessions.map(\.stableId))
