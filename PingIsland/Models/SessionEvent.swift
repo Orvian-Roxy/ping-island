@@ -44,12 +44,7 @@ enum SessionEvent: Sendable {
     /// Periodic cleanup for stale external-continuation interventions
     case pruneTimedOutExternalContinuations(now: Date)
 
-    // MARK: - File Events (from ConversationParser)
-
-    /// JSONL file was updated with new content
-    case fileUpdated(FileUpdatePayload)
-
-    // MARK: - Tool Completion Events (from JSONL parsing)
+    // MARK: - Tool Completion Events
 
     /// A tool was detected as completed via JSONL result
     /// This is the authoritative signal that a tool has finished
@@ -94,19 +89,6 @@ enum SessionEvent: Sendable {
 
     /// User explicitly archived a session from the UI
     case sessionArchived(sessionId: String)
-
-    /// History load completed
-    case historyLoaded(sessionId: String, completedTools: Set<String>, conversationInfo: ConversationInfo)
-}
-
-/// Payload for file update events
-struct FileUpdatePayload: Sendable {
-    let sessionId: String
-    let cwd: String
-    let completedToolIds: Set<String>
-    let clearDetected: Bool
-    /// ConversationInfo derived from incremental parse (avoids redundant full-file re-read)
-    let conversationInfo: ConversationInfo?
 }
 
 /// Result of a tool completion detected from JSONL
@@ -594,33 +576,6 @@ extension HookEvent {
             return .idle
         }
     }
-
-    /// Whether this event should trigger a file sync
-    nonisolated var shouldSyncFile: Bool {
-        guard ingress != .remoteBridge else { return false }
-        if clientInfo.isOpenClawGatewayClient {
-            switch event {
-            case let name where name.hasPrefix("message:"),
-                 let name where name.hasPrefix("session:"),
-                 let name where name.hasPrefix("command:"):
-                return true
-            default:
-                return false
-            }
-        }
-        // Hermes sessions use Claude provider but don't produce Claude JSONL files.
-        // Syncing would pick up unrelated Claude session data and overwrite the
-        // correct hook message in the UI.
-        guard !clientInfo.isHermesClient else { return false }
-        guard provider == .claude else { return false }
-
-        switch event {
-        case "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop":
-            return true
-        default:
-            return false
-        }
-    }
 }
 
 // MARK: - Debug Description
@@ -647,8 +602,6 @@ extension SessionEvent: CustomStringConvertible {
             return "interventionResolved(session: \(sessionId.prefix(8)), next: \(String(describing: nextPhase)), answers: \(answerCount))"
         case .pruneTimedOutExternalContinuations(let now):
             return "pruneTimedOutExternalContinuations(now: \(now))"
-        case .fileUpdated(let payload):
-            return "fileUpdated(session: \(payload.sessionId.prefix(8)), clearDetected: \(payload.clearDetected))"
         case .interruptDetected(let sessionId):
             return "interruptDetected(session: \(sessionId.prefix(8)))"
         case .clearDetected(let sessionId):
@@ -657,8 +610,6 @@ extension SessionEvent: CustomStringConvertible {
             return "sessionEnded(session: \(sessionId.prefix(8)))"
         case .sessionArchived(let sessionId):
             return "sessionArchived(session: \(sessionId.prefix(8)))"
-        case .historyLoaded(let sessionId, _, _):
-            return "historyLoaded(session: \(sessionId.prefix(8)))"
         case .toolCompleted(let sessionId, let toolUseId, let result):
             return "toolCompleted(session: \(sessionId.prefix(8)), tool: \(toolUseId.prefix(12)), status: \(result.status))"
         case .subagentStarted(let sessionId, let taskToolId):
@@ -700,8 +651,6 @@ extension SessionEvent {
             return "interventionResolved"
         case .pruneTimedOutExternalContinuations:
             return "pruneTimedOutExternalContinuations"
-        case .fileUpdated:
-            return "fileUpdated"
         case .interruptDetected:
             return "interruptDetected"
         case .subagentStarted:
@@ -720,8 +669,6 @@ extension SessionEvent {
             return "sessionEnded"
         case .sessionArchived:
             return "sessionArchived"
-        case .historyLoaded:
-            return "historyLoaded"
         case .toolCompleted:
             return "toolCompleted"
         case .desktopTurnCompleted:
@@ -745,7 +692,6 @@ extension SessionEvent {
              .clearDetected(let sessionId),
              .sessionEnded(let sessionId),
              .sessionArchived(let sessionId),
-             .historyLoaded(let sessionId, _, _),
              .toolCompleted(let sessionId, _, _),
              .subagentStarted(let sessionId, _),
              .subagentToolExecuted(let sessionId, _),
@@ -753,8 +699,6 @@ extension SessionEvent {
              .subagentStopped(let sessionId, _),
              .agentFileUpdated(let sessionId, _, _):
             return String(sessionId.prefix(8))
-        case .fileUpdated(let payload):
-            return String(payload.sessionId.prefix(8))
         case .desktopTurnCompleted(let sessionId):
             return String(sessionId.prefix(8))
         case .pruneTimedOutExternalContinuations:

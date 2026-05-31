@@ -268,20 +268,6 @@ actor AgentUsageStore {
         self.document = document
     }
 
-    func recordFileUpdate(session: SessionState, payload: FileUpdatePayload, now: Date = Date()) async {
-        var document = await loadDocument()
-        let day = Self.dayKey(for: now, calendar: calendar)
-        var bucket = document.buckets[day] ?? AgentUsageDailyBucket(day: day)
-        bucket.recordSession(
-            agent: agentLabel(provider: session.provider, clientInfo: session.clientInfo),
-            sessionID: session.sessionId
-        )
-
-        document.buckets[day] = bucket
-        pruneDocument(&document, now: now)
-        self.document = document
-    }
-
     func recordSubagentTool(sessionID: String, tool: SubagentToolCall, now: Date = Date()) async {
         var document = await loadDocument()
         let day = Self.dayKey(for: now, calendar: calendar)

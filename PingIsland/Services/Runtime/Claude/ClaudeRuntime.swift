@@ -17,7 +17,6 @@ actor ClaudeRuntime: SessionRuntime {
         let handle: SessionRuntimeHandle
         let process: Process
         let inputPipe: Pipe
-        let pollingTask: Task<Void, Never>
         let settingsURL: URL?
     }
 
@@ -39,7 +38,6 @@ actor ClaudeRuntime: SessionRuntime {
         let sessions = activeSessions.values
         activeSessions.removeAll()
         for session in sessions {
-            session.pollingTask.cancel()
             session.process.terminate()
             HookInstaller.removeTemporarySettingsFile(at: session.settingsURL)
         }
@@ -84,12 +82,10 @@ actor ClaudeRuntime: SessionRuntime {
             sessionFilePath: transcriptPath
         )
         await ConversationParser.shared.resetState(for: sessionID)
-        let pollingTask = makePollingTask(sessionID: sessionID, cwd: request.cwd, transcriptPath: transcriptPath)
         activeSessions[sessionID] = ActiveSession(
             handle: handle,
             process: process,
             inputPipe: inputPipe,
-            pollingTask: pollingTask,
             settingsURL: settingsURL
         )
         process.terminationHandler = { [weak self] process in
@@ -122,7 +118,6 @@ actor ClaudeRuntime: SessionRuntime {
         guard let session = activeSessions.removeValue(forKey: id) else {
             throw SessionRuntimeError.sessionNotFound(id)
         }
-        session.pollingTask.cancel()
         if session.process.isRunning {
             session.process.terminate()
         }
@@ -148,43 +143,9 @@ actor ClaudeRuntime: SessionRuntime {
         }
 
         activeSessions.removeValue(forKey: sessionID)
-        active.pollingTask.cancel()
         HookInstaller.removeTemporarySettingsFile(at: active.settingsURL)
         let reason: SessionRuntimeStopReason = process.terminationStatus == 0 ? .finished : .crashed
         continuation?.yield(.stopped(sessionID: sessionID, reason: reason))
-    }
-
-    private func makePollingTask(sessionID: String, cwd: String, transcriptPath: String) -> Task<Void, Never> {
-        Task {
-            while !Task.isCancelled {
-                let result = await ConversationParser.shared.parseIncremental(
-                    sessionId: sessionID,
-                    cwd: cwd,
-                    explicitFilePath: transcriptPath
-                )
-
-                if result.clearDetected {
-                    await SessionStore.shared.process(.clearDetected(sessionId: sessionID))
-                }
-
-                if result.clearDetected || !result.completedToolIds.isEmpty {
-                    let payload = FileUpdatePayload(
-                        sessionId: sessionID,
-                        cwd: cwd,
-                        completedToolIds: result.completedToolIds,
-                        clearDetected: result.clearDetected,
-                        conversationInfo: result.conversationInfo
-                    )
-                    await SessionStore.shared.process(.fileUpdated(payload))
-                }
-
-                do {
-                    try await Task.sleep(for: .milliseconds(750))
-                } catch {
-                    break
-                }
-            }
-        }
     }
 
     nonisolated private static func makeClaudeProcess(

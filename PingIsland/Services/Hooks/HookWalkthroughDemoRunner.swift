@@ -63,20 +63,6 @@ final class HookWalkthroughDemoRunner {
                 )
             ))
 
-            await SessionStore.shared.process(.historyLoaded(
-                sessionId: sessionId,
-                completedTools: [toolUseId],
-                conversationInfo: ConversationInfo(
-                    summary: AppLocalization.string("Hooks 审批演示案例"),
-                    lastMessage: AppLocalization.string("Hooks 审批演示完成：你刚刚体验了通知、审批提交、处理完成、以及完成提醒。顶部 Island 和独立悬浮宠物会共用这一套流程。"),
-                    lastMessageRole: "assistant",
-                    lastToolName: nil,
-                    firstUserMessage: AppLocalization.string("体验一轮 Ping Island Hooks 审批通知流程"),
-                    latestUserMessage: AppLocalization.string("体验一轮 Ping Island Hooks 审批通知流程"),
-                    lastUserMessageDate: now
-                )
-            ))
-
             await SessionStore.shared.process(.desktopTurnCompleted(sessionId: sessionId))
             HookWalkthroughDemoBackdropWindowController.shared.dismiss(after: Self.completionDismissDelay)
 

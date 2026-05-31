@@ -422,21 +422,14 @@ extension SessionStore {
         }
         updateCodexPlaceholderPrune(for: session)
         updateQoderConversationPoll(for: session, event: event)
-        updateOpenClawConversationPoll(for: session, event: event)
         updateCodeBuddyCLIQuestionPoll(for: session, event: event)
 
         await AgentUsageStore.shared.recordHookEvent(event, resolvedSessionID: sessionId)
 
-        if event.shouldSyncFile {
-            scheduleFileSync(
-                sessionId: sessionId,
-                cwd: event.cwd,
-                explicitFilePath: session.clientInfo.sessionFilePath
-            )
-        } else if event.provider == .codex,
-                  event.event != "SessionEnd",
-                  let sessionFilePath = session.clientInfo.sessionFilePath,
-                  !sessionFilePath.isEmpty {
+        if event.provider == .codex,
+           event.event != "SessionEnd",
+           let sessionFilePath = session.clientInfo.sessionFilePath,
+           !sessionFilePath.isEmpty {
             scheduleCodexRolloutSync(
                 sessionId: sessionId,
                 clientInfo: session.clientInfo,

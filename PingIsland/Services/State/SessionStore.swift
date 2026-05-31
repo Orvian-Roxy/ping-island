@@ -150,9 +150,6 @@ actor SessionStore {
         case .pruneTimedOutExternalContinuations(let now):
             await processTimedOutExternalContinuations(now: now)
 
-        case .fileUpdated(let payload):
-            await processFileUpdate(payload)
-
         case .interruptDetected(let sessionId):
             await processInterrupt(sessionId: sessionId)
 
@@ -167,13 +164,6 @@ actor SessionStore {
 
         case .sessionArchived(let sessionId):
             await archiveSession(sessionId: sessionId)
-
-        case .historyLoaded(let sessionId, let completedTools, let conversationInfo):
-            await processHistoryLoaded(
-                sessionId: sessionId,
-                completedTools: completedTools,
-                conversationInfo: conversationInfo
-            )
 
         case .toolCompleted(let sessionId, let toolUseId, let result):
             await processToolCompleted(sessionId: sessionId, toolUseId: toolUseId, result: result)
@@ -206,80 +196,6 @@ actor SessionStore {
         pendingHookResponseCancellationHandler = handler ?? {
             SessionStore.cancelPendingHookResponse(toolUseId: $0, ingress: $1)
         }
-    }
-
-    // MARK: - File Update Processing
-
-    private func processFileUpdate(_ payload: FileUpdatePayload) async {
-        guard var session = sessions[payload.sessionId] else { return }
-
-        // Determine if this should resume an ended session.
-        // On clear detected, don't resume.
-        if !payload.clearDetected {
-            if session.phase == .ended {
-                session.phase = .processing
-            }
-            session.lastActivity = Date()
-            promoteSessionForTranscriptActivity(&session, allowEndedResume: true)
-        }
-
-        // Update display state from incremental parse result
-        if let conversationInfo = payload.conversationInfo {
-            if let lastMessage = conversationInfo.lastMessage {
-                session.latestOutput = lastMessage
-                session.latestOutputRole = conversationInfo.lastMessageRole
-            }
-            if let latestUser = conversationInfo.latestUserMessage {
-                session.latestUserMessage = latestUser
-            }
-        }
-
-        // Handle /clear reconciliation - reset chat items
-        if payload.clearDetected {
-            session.chatItems = []
-            session.toolTracker = ToolTracker()
-            session.subagentState = SubagentState()
-            session.needsClearReconciliation = false
-            Self.logger.debug("Clear detected: reset chatItems")
-        } else if session.needsClearReconciliation {
-            // Previous /clear was detected but no messages to rebuild from - just clear
-            session.chatItems = []
-            session.toolTracker = ToolTracker()
-            session.subagentState = SubagentState()
-            session.needsClearReconciliation = false
-            Self.logger.debug("Clear reconciliation: cleared all items (no messages available)")
-        }
-
-        // Update tool statuses for completed tools
-        for toolUseId in payload.completedToolIds {
-            for i in 0..<session.chatItems.count {
-                if session.chatItems[i].id == toolUseId,
-                   case .toolCall(var tool) = session.chatItems[i].type,
-                   tool.status == .running || tool.status == .waitingForApproval {
-                    tool.status = .success
-                    session.chatItems[i] = ChatHistoryItem(
-                        id: toolUseId,
-                        type: .toolCall(tool),
-                        timestamp: session.chatItems[i].timestamp
-                    )
-                    break
-                }
-            }
-        }
-
-        session.toolTracker.lastSyncTime = Date()
-
-        await applyQoderFallbackIntervention(to: &session)
-        await refreshQoderFallbackSubagentPresentation(for: payload.sessionId, session: &session)
-
-        sessions[payload.sessionId] = session
-        publishState()
-
-        await emitToolCompletionEvents(
-            sessionId: payload.sessionId,
-            session: session,
-            completedToolIds: payload.completedToolIds
-        )
     }
 
     /// Transcript updates are the strongest signal that a previously dormant session
@@ -391,40 +307,6 @@ actor SessionStore {
             publishState()
         }
     }
-
-    /// Emit toolCompleted events for tools that have results in JSONL but aren't marked complete yet
-    private func emitToolCompletionEvents(
-        sessionId: String,
-        session: SessionState,
-        completedToolIds: Set<String>
-    ) async {
-        var emittedToolIds: Set<String> = []
-
-        for item in session.chatItems {
-            guard case .toolCall(let tool) = item.type else { continue }
-
-            // Emit for pending tools, plus stale interventions whose tool item
-            // already looks complete but still needs UI cleanup.
-            let isPendingTool = tool.status == .running || tool.status == .waitingForApproval
-            let matchesCurrentIntervention = session.intervention?.matchesResolvedToolUseId(item.id) == true
-            guard isPendingTool || matchesCurrentIntervention else { continue }
-            guard completedToolIds.contains(item.id) else { continue }
-
-            let result = ToolCompletionResult.completed()
-
-            // Process the completion event (this will update state and phase consistently)
-            emittedToolIds.insert(item.id)
-            await process(.toolCompleted(sessionId: sessionId, toolUseId: item.id, result: result))
-        }
-
-        guard let intervention = session.intervention else { return }
-        for toolUseId in completedToolIds where !emittedToolIds.contains(toolUseId) {
-            guard intervention.matchesResolvedToolUseId(toolUseId) else { continue }
-            let result = ToolCompletionResult.completed()
-            await process(.toolCompleted(sessionId: sessionId, toolUseId: toolUseId, result: result))
-        }
-    }
-
 
     func updateToolStatus(in session: inout SessionState, toolId: String, status: ToolStatus) {
         var found = false
@@ -792,7 +674,6 @@ actor SessionStore {
             cancelPendingSync(sessionId: sessionId)
             cancelPendingCodexPlaceholderPrune(sessionId: sessionId)
             cancelPendingQoderConversationPoll(sessionId: sessionId)
-            cancelPendingOpenClawConversationPoll(sessionId: sessionId)
             cancelPendingCodeBuddyCLIQuestionPoll(sessionId: sessionId)
             Task { await ConversationParser.shared.resetState(for: sessionId) }
             removedAny = true
@@ -810,68 +691,8 @@ actor SessionStore {
                     clientInfo: session.clientInfo,
                     cwd: session.cwd
                 )
-            } else {
-                scheduleFileSync(
-                    sessionId: session.sessionId,
-                    cwd: session.cwd,
-                    explicitFilePath: sessionFilePath
-                )
-            }
-            return
-        }
-
-        if session.provider == .claude, !session.cwd.isEmpty, !session.clientInfo.isHermesClient {
-            scheduleFileSync(sessionId: session.sessionId, cwd: session.cwd)
-        }
-    }
-
-    private func processHistoryLoaded(
-        sessionId: String,
-        completedTools: Set<String>,
-        conversationInfo: ConversationInfo
-    ) async {
-        guard var session = sessions[sessionId] else { return }
-
-        // Update display state from conversation info
-        if let lastMessage = conversationInfo.lastMessage {
-            session.latestOutput = lastMessage
-            session.latestOutputRole = conversationInfo.lastMessageRole
-        }
-        if let latestUser = conversationInfo.latestUserMessage {
-            session.latestUserMessage = latestUser
-        }
-
-        // Update tool statuses for completed tools
-        for toolUseId in completedTools {
-            for i in 0..<session.chatItems.count {
-                if session.chatItems[i].id == toolUseId,
-                   case .toolCall(var tool) = session.chatItems[i].type,
-                   tool.status == .running || tool.status == .waitingForApproval {
-                    tool.status = .success
-                    session.chatItems[i] = ChatHistoryItem(
-                        id: toolUseId,
-                        type: .toolCall(tool),
-                        timestamp: session.chatItems[i].timestamp
-                    )
-                    break
-                }
             }
         }
-
-        await applyQoderFallbackIntervention(to: &session)
-        await refreshQoderFallbackSubagentPresentation(for: sessionId, session: &session)
-
-        sessions[sessionId] = session
-        await AgentUsageStore.shared.recordFileUpdate(
-            session: session,
-            payload: FileUpdatePayload(
-                sessionId: sessionId,
-                cwd: session.cwd,
-                completedToolIds: completedTools,
-                clearDetected: false,
-                conversationInfo: conversationInfo
-            )
-        )
     }
 
     // MARK: - State Publishing
@@ -913,14 +734,7 @@ actor SessionStore {
                 clientInfo: session.clientInfo,
                 cwd: session.cwd
             )
-            return
         }
-
-        scheduleFileSync(
-            sessionId: resolvedSessionId,
-            cwd: session.cwd,
-            explicitFilePath: session.clientInfo.sessionFilePath
-        )
     }
 
     func diagnosticsSnapshot() -> [SessionDiagnosticsSnapshot] {
