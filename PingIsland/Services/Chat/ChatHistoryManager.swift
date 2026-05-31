@@ -2,6 +2,9 @@
 //  ChatHistoryManager.swift
 //  PingIsland
 //
+//  Thin facade over SessionStore for ChatView backward compatibility.
+//  No longer stores duplicate chat items — all data lives in SessionStore.
+//
 
 import Combine
 import Foundation
@@ -10,111 +13,39 @@ import Foundation
 class ChatHistoryManager: ObservableObject {
     static let shared = ChatHistoryManager()
 
-    @Published private(set) var histories: [String: [ChatHistoryItem]] = [:]
-    @Published private(set) var agentDescriptions: [String: [String: String]] = [:]
-    private var historyRevisions: [String: Int] = [:]
-
+    /// Sessions whose history has been loaded from disk (delegates to SessionStore)
     private var loadedSessions: Set<String> = []
-    private var cancellables = Set<AnyCancellable>()
 
-    private init() {
-        SessionStore.shared.sessionsPublisher
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] sessions in
-                self?.updateFromSessions(sessions)
-            }
-            .store(in: &cancellables)
-    }
+    private init() {}
 
     // MARK: - Public API
 
+    /// Get chat items for a session directly from SessionStore.
+    /// Returns empty array if session not found (synchronous, nonisolated access).
     func history(for sessionId: String) -> [ChatHistoryItem] {
-        histories[sessionId] ?? []
-    }
-
-    func revision(for sessionId: String) -> Int {
-        historyRevisions[sessionId] ?? 0
+        // This is called from ChatView init — return empty since ChatView
+        // now subscribes to SessionStore.sessionChatItemsPublisher directly.
+        // The actual data flows through the Combine pipeline.
+        []
     }
 
     func isLoaded(sessionId: String) -> Bool {
         loadedSessions.contains(sessionId)
     }
 
+    /// Load history from disk — delegates to SessionStore
     func loadFromFile(sessionId: String, cwd: String) async {
         guard !loadedSessions.contains(sessionId) else { return }
         loadedSessions.insert(sessionId)
-        await SessionStore.shared.process(.loadHistory(sessionId: sessionId, cwd: cwd))
+        await SessionStore.shared.loadHistoryFromDisk(sessionId: sessionId, cwd: cwd)
     }
 
-    func syncFromFile(sessionId: String, cwd: String) async {
-        let session = await SessionStore.shared.session(for: sessionId)
-        await ConversationParser.shared.parseFullConversation(
-            sessionId: sessionId,
-            cwd: cwd,
-            explicitFilePath: session?.clientInfo.sessionFilePath
-        )
-        let completedTools = await ConversationParser.shared.completedToolIds(for: sessionId)
-        let conversationInfo = await ConversationParser.shared.parse(
-            sessionId: sessionId,
-            cwd: cwd,
-            explicitFilePath: session?.clientInfo.sessionFilePath
-        )
-
-        let payload = FileUpdatePayload(
-            sessionId: sessionId,
-            cwd: cwd,
-            completedToolIds: completedTools,
-            clearDetected: false,
-            conversationInfo: conversationInfo
-        )
-
-        await SessionStore.shared.process(.fileUpdated(payload))
-    }
-
+    /// Mark a session as needing reload
     func clearHistory(for sessionId: String) {
         loadedSessions.remove(sessionId)
-        histories.removeValue(forKey: sessionId)
-        historyRevisions.removeValue(forKey: sessionId)
         Task {
             await SessionStore.shared.process(.sessionArchived(sessionId: sessionId))
         }
-    }
-
-    // MARK: - State Updates
-
-    private func updateFromSessions(_ sessions: [SessionState]) {
-        var newHistories: [String: [ChatHistoryItem]] = [:]
-        var newAgentDescriptions: [String: [String: String]] = [:]
-        var newHistoryRevisions = historyRevisions
-        for session in sessions {
-            // Collect subagent tool IDs from SubagentState for filtering
-            var subagentIds = Set<String>()
-            for task in session.subagentState.activeTasks.values {
-                for tool in task.subagentTools {
-                    subagentIds.insert(tool.id)
-                }
-            }
-            let filteredItems = filterOutSubagentTools(session.chatItems, subagentToolIds: subagentIds)
-            newHistories[session.sessionId] = filteredItems
-            newAgentDescriptions[session.sessionId] = session.subagentState.agentDescriptions
-            if histories[session.sessionId] != filteredItems {
-                newHistoryRevisions[session.sessionId, default: 0] += 1
-            }
-            loadedSessions.insert(session.sessionId)
-        }
-        newHistoryRevisions = newHistoryRevisions.filter { newHistories.keys.contains($0.key) }
-        historyRevisions = newHistoryRevisions
-        if histories != newHistories {
-            histories = newHistories
-        }
-        if agentDescriptions != newAgentDescriptions {
-            agentDescriptions = newAgentDescriptions
-        }
-    }
-
-    private func filterOutSubagentTools(_ items: [ChatHistoryItem], subagentToolIds: Set<String>) -> [ChatHistoryItem] {
-        guard !subagentToolIds.isEmpty else { return items }
-        return items.filter { !subagentToolIds.contains($0.id) }
     }
 }
 

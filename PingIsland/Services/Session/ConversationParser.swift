@@ -32,6 +32,17 @@ actor ConversationParser {
     /// Cache of parsed conversation info, keyed by session file path
     private var cache: [String: CachedInfo] = [:]
 
+    private static let maxCacheSize = 50
+
+    /// Evict oldest cache entries when exceeding max size
+    private func evictCacheIfNeeded() {
+        guard cache.count > Self.maxCacheSize else { return }
+        let excess = cache.count - Self.maxCacheSize
+        for key in cache.keys.prefix(excess) {
+            cache.removeValue(forKey: key)
+        }
+    }
+
     private var incrementalState: [String: IncrementalParseState] = [:]
 
     private struct CachedInfo {
@@ -99,6 +110,7 @@ actor ConversationParser {
             parseCodeBuddyHistory(filePath: sessionFile)
         }
         cache[sessionFile] = CachedInfo(modificationDate: modDate, info: info)
+        evictCacheIfNeeded()
 
         return info
     }

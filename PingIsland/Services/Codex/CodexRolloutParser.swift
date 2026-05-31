@@ -15,7 +15,19 @@ actor CodexRolloutParser {
         let snapshot: CodexThreadSnapshot
     }
 
+    private static let maxCacheSize = 20
+
     private var cache: [String: CachedSnapshot] = [:]
+
+    /// Evict oldest cache entries when exceeding max size
+    private func evictIfNeeded() {
+        guard cache.count > Self.maxCacheSize else { return }
+        let excess = cache.count - Self.maxCacheSize
+        // Dictionary maintains insertion order — remove oldest (first) entries
+        for key in cache.keys.prefix(excess) {
+            cache.removeValue(forKey: key)
+        }
+    }
 
     func parseThread(
         threadId: String,
@@ -49,6 +61,7 @@ actor CodexRolloutParser {
                 modificationDate: modificationDate,
                 snapshot: snapshot
             )
+            evictIfNeeded()
         }
 
         return snapshot

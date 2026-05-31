@@ -37,14 +37,14 @@ struct ChatView: View {
         self._viewModel = ObservedObject(wrappedValue: viewModel)
         self._session = State(initialValue: initialSession)
 
-        // Initialize from cache if available (prevents loading flicker on view recreation)
-        let cachedHistory = ChatHistoryManager.shared.history(for: sessionId)
-        let alreadyLoaded = !cachedHistory.isEmpty
-        self._history = State(initialValue: cachedHistory)
-        self._displayedHistory = State(initialValue: cachedHistory.reversedForChatDisplay())
-        self._latestUserMessageId = State(initialValue: cachedHistory.latestUserMessageId)
-        self._historyRevision = State(initialValue: ChatHistoryManager.shared.revision(for: sessionId))
-        self._isLoading = State(initialValue: !alreadyLoaded)
+        // Initialize from initialSession (no duplicate copy needed — SessionStore is the source of truth)
+        let initialItems = initialSession.chatItems
+        let alreadyLoaded = ChatHistoryManager.shared.isLoaded(sessionId: sessionId)
+        self._history = State(initialValue: initialItems)
+        self._displayedHistory = State(initialValue: initialItems.reversedForChatDisplay())
+        self._latestUserMessageId = State(initialValue: initialItems.latestUserMessageId)
+        self._historyRevision = State(initialValue: 0)
+        self._isLoading = State(initialValue: !alreadyLoaded && initialItems.isEmpty)
         self._hasLoadedOnce = State(initialValue: alreadyLoaded)
     }
 
@@ -142,59 +142,46 @@ struct ChatView: View {
             hasLoadedOnce = true
 
             // Check if already loaded (from previous visit)
-            if ChatHistoryManager.shared.isLoaded(sessionId: sessionId) {
-                replaceHistoryWithoutListAnimation(
-                    ChatHistoryManager.shared.history(for: sessionId),
-                    revision: ChatHistoryManager.shared.revision(for: sessionId)
-                )
+            if await SessionStore.shared.isHistoryLoaded(for: sessionId) {
                 isLoading = false
                 return
             }
 
-            // Load in background, show loading state
-            await ChatHistoryManager.shared.loadFromFile(sessionId: sessionId, cwd: session.cwd)
-            replaceHistoryWithoutListAnimation(
-                ChatHistoryManager.shared.history(for: sessionId),
-                revision: ChatHistoryManager.shared.revision(for: sessionId)
-            )
+            // Load in background — data flows via sessionChatItemsPublisher
+            await SessionStore.shared.loadHistoryFromDisk(sessionId: sessionId, cwd: session.cwd)
 
             withAnimation(.easeOut(duration: 0.2)) {
                 isLoading = false
             }
         }
-        .onReceive(ChatHistoryManager.shared.$histories) { histories in
-            // Update when count changes, last item differs, or content changes (e.g., tool status)
-            if let newHistory = histories[sessionId] {
-                let newRevision = ChatHistoryManager.shared.revision(for: sessionId)
-                guard newRevision != historyRevision else { return }
-                let countChanged = newHistory.count != history.count
-                let lastItemChanged = newHistory.last?.id != history.last?.id
-                // Always update - the @Published ensures we only get notified on real changes
-                // This allows tool status updates (waitingForApproval -> running) to reflect
-                if countChanged || lastItemChanged || newHistory != history {
-                    // Track new messages when autoscroll is paused
-                    if isAutoscrollPaused && newHistory.count > previousHistoryCount {
-                        let addedCount = newHistory.count - previousHistoryCount
-                        newMessageCount += addedCount
-                        previousHistoryCount = newHistory.count
-                    }
-
-                    replaceHistoryWithoutListAnimation(newHistory, revision: newRevision)
-
-                    // Auto-scroll to bottom only if autoscroll is NOT paused
-                    if !isAutoscrollPaused && countChanged {
-                        shouldScrollToBottom = true
-                    }
-
-                    // If we have data, skip loading state (handles view recreation)
-                    if isLoading && !newHistory.isEmpty {
-                        isLoading = false
-                    }
-                } else {
-                    historyRevision = newRevision
+        .onReceive(SessionStore.shared.sessionChatItemsPublisher(for: sessionId)) { newHistory in
+            let countChanged = newHistory.count != history.count
+            let lastItemChanged = newHistory.last?.id != history.last?.id
+            // Always update — the publisher only emits on real changes (removeDuplicates)
+            // This allows tool status updates (waitingForApproval -> running) to reflect
+            if countChanged || lastItemChanged || newHistory != history {
+                // Track new messages when autoscroll is paused
+                if isAutoscrollPaused && newHistory.count > previousHistoryCount {
+                    let addedCount = newHistory.count - previousHistoryCount
+                    newMessageCount += addedCount
+                    previousHistoryCount = newHistory.count
                 }
-            } else if hasLoadedOnce {
-                // Session was loaded but is now gone (removed via /clear) - navigate back
+
+                replaceHistoryWithoutListAnimation(newHistory, revision: historyRevision + 1)
+
+                // Auto-scroll to bottom only if autoscroll is NOT paused
+                if !isAutoscrollPaused && countChanged {
+                    shouldScrollToBottom = true
+                }
+
+                // If we have data, skip loading state (handles view recreation)
+                if isLoading && !newHistory.isEmpty {
+                    isLoading = false
+                }
+            }
+
+            // If session was loaded but is now empty (removed via /clear) - navigate back
+            if hasLoadedOnce && newHistory.isEmpty && !isLoading {
                 viewModel.exitChat()
             }
         }
