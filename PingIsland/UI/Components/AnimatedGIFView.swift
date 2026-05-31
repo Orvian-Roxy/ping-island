@@ -8,12 +8,16 @@ struct AnimatedGIFView: View {
     let gifName: String
     let size: CGFloat
 
+    /// Minimum frame interval to cap CPU usage (100ms = 10fps max)
+    private static let minFrameInterval: TimeInterval = 0.1
+
     @State private var currentFrame: CGImage?
     @State private var frameDurations: [Double] = []
     @State private var frameCount: Int = 0
     @State private var gifSource: CGImageSource?
     @State private var currentIndex: Int = 0
     @State private var timer: Timer?
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
@@ -42,14 +46,23 @@ struct AnimatedGIFView: View {
             loadGIFMetadata()
             startTimer()
         }
+        .onChange(of: scenePhase) { _, newPhase in
+            switch newPhase {
+            case .active:
+                startTimer()
+            case .inactive, .background:
+                stopTimer()
+            @unknown default:
+                break
+            }
+        }
     }
 
     private func startTimer() {
         guard frameCount > 0, !frameDurations.isEmpty else { return }
+        guard timer == nil else { return }
 
-        // Use the duration of the first frame for the timer
-        let interval = frameDurations[currentIndex] ?? 0.03
-
+        let interval = clampedInterval(for: currentIndex)
         timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { _ in
             advanceFrame()
         }
@@ -66,11 +79,15 @@ struct AnimatedGIFView: View {
         let nextIndex = (currentIndex + 1) % frameCount
         updateFrame(at: nextIndex)
 
-        // Schedule next frame
-        let interval = frameDurations[nextIndex] ?? 0.03
+        let interval = clampedInterval(for: nextIndex)
         timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { _ in
             advanceFrame()
         }
+    }
+
+    private func clampedInterval(for index: Int) -> TimeInterval {
+        let raw = frameDurations.indices.contains(index) ? frameDurations[index] : 0.03
+        return max(raw, Self.minFrameInterval)
     }
 
     /// Load only GIF metadata (frame count and durations), not the actual frames
