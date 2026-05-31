@@ -257,7 +257,7 @@ final class UpdateManager: NSObject, ObservableObject {
         guard sessionActivityObserver == nil else { return }
 
         sessionActivityObserver = SessionStore.shared.sessionsPublisher
-            .receive(on: DispatchQueue.main)
+            .throttle(for: .milliseconds(1000), scheduler: DispatchQueue.main, latest: true)
             .sink { [weak self] sessions in
                 guard let self else { return }
                 self.refreshSilentUpdateSchedule(hasActiveSessions: Self.hasActiveSessions(in: sessions))

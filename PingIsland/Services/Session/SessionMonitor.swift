@@ -46,7 +46,7 @@ class SessionMonitor: ObservableObject {
         // Usage snapshots loaded only when active sessions exist (see updateCodexFileWatcher)
 
         SessionStore.shared.sessionsPublisher
-            .receive(on: DispatchQueue.main)
+            .throttle(for: .milliseconds(200), scheduler: DispatchQueue.main, latest: true)
             .sink { [weak self] sessions in
                 self?.updateFromSessions(sessions)
             }
