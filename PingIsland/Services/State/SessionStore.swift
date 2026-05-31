@@ -88,7 +88,7 @@ actor SessionStore {
     /// `farouqaldori/vibe-notch`'s liveness check; runs every 5 s while the
     /// monitor is started.
     private var livenessSweepTask: Task<Void, Never>?
-    private let livenessSweepIntervalNs: UInt64 = 5_000_000_000
+    private let livenessSweepIntervalNs: UInt64 = 15_000_000_000
 
     // MARK: - Published State (for UI)
 
@@ -721,7 +721,7 @@ actor SessionStore {
         guard !publishScheduled else { return }
         publishScheduled = true
         Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 50_000_000)
+            try? await Task.sleep(nanoseconds: 200_000_000)
             guard let self else { return }
             await self.flushPublishState()
         }

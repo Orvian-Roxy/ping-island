@@ -133,7 +133,7 @@ final class EnergyGovernor: ObservableObject {
 
         if observeSessions {
             SessionStore.shared.sessionsPublisher
-                .throttle(for: .milliseconds(500), scheduler: DispatchQueue.main, latest: true)
+                .throttle(for: .milliseconds(3000), scheduler: DispatchQueue.main, latest: true)
                 .sink { [weak self] sessions in
                     self?.updateSessions(sessions)
                 }
