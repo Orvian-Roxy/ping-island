@@ -2,32 +2,38 @@ import SwiftUI
 import ImageIO
 
 /// A SwiftUI view that renders an animated GIF from the app bundle.
-/// Pre-loads all frames into memory — zero runtime decoding overhead.
+/// Uses SwiftUI TimelineView to drive animation — only visible views render,
+/// and frame rate is tied to the display refresh rate.
 struct AnimatedGIFView: View {
     let gifName: String
     let size: CGFloat
 
-    @State private var frames: [CGImage] = []
-    @State private var prefixSums: [Double] = []
-    @State private var totalDuration: Double = 0
+    @State private var frameDurations: [Double] = []
+    @State private var frameCount: Int = 0
+    @State private var gifSource: CGImageSource?
+    @State private var currentFrame: CGImage?
 
     var body: some View {
         TimelineView(.animation) { timeline in
-            frame(for: timeline.date)
+            let date = timeline.date
+            canvas(for: date)
         }
-        .onAppear { loadGIF() }
+        .onAppear { loadGIFMetadata() }
         .onDisappear {
-            frames = []
-            prefixSums = []
+            gifSource = nil
+            currentFrame = nil
+            frameDurations = []
+            frameCount = 0
         }
-        .onChange(of: gifName) { _, _ in loadGIF() }
+        .onChange(of: gifName) { _, _ in
+            loadGIFMetadata()
+        }
     }
 
     @ViewBuilder
-    private func frame(for date: Date) -> some View {
-        if !frames.isEmpty {
-            let index = frameIndex(for: date)
-            Image(decorative: frames[index], scale: 1, orientation: .up)
+    private func canvas(for date: Date) -> some View {
+        if frameCount > 0, let image = frame(for: date) {
+            Image(decorative: image, scale: 1, orientation: .up)
                 .resizable()
                 .aspectRatio(contentMode: .fit)
                 .frame(width: size, height: size)
@@ -36,41 +42,55 @@ struct AnimatedGIFView: View {
         }
     }
 
-    private func frameIndex(for date: Date) -> Int {
-        guard totalDuration > 0 else { return 0 }
+    /// Compute which frame to show at the given date by walking durations
+    private func frame(for date: Date) -> CGImage? {
+        guard frameCount > 0, let source = gifSource else { return nil }
+
+        // Total animation duration
+        let totalDuration = frameDurations.reduce(0, +)
+        guard totalDuration > 0 else { return nil }
+
+        // Where are we in the loop?
         let elapsed = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: totalDuration)
-        var lo = 0, hi = frames.count - 1
-        while lo < hi {
-            let mid = (lo + hi) / 2
-            if elapsed < prefixSums[mid] { hi = mid } else { lo = mid + 1 }
+
+        // Walk frames to find the right one
+        var accumulated: Double = 0
+        for i in 0..<frameCount {
+            let duration = frameDurations.indices.contains(i) ? frameDurations[i] : 0.03
+            accumulated += duration
+            if elapsed < accumulated {
+                return CGImageSourceCreateImageAtIndex(source, i, nil)
+            }
         }
-        return lo
+
+        // Fallback: first frame
+        return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }
 
-    private func loadGIF() {
+    private func loadGIFMetadata() {
         guard let url = Bundle.main.url(forResource: gifName, withExtension: "gif"),
               let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
-            frames = []
+            frameCount = 0
+            frameDurations = []
             return
         }
 
+        gifSource = source
         let count = CGImageSourceGetCount(source)
-        var loaded: [CGImage] = []
-        var sums: [Double] = []
-        var cumulative: Double = 0
+        frameCount = count
 
+        var loadedDurations: [Double] = []
         for i in 0..<count {
-            if let img = CGImageSourceCreateImageAtIndex(source, i, nil) {
-                loaded.append(img)
-            }
             let props = GIFProperties(from: source, at: i)
-            cumulative += props.duration > 0 ? props.duration : 0.03
-            sums.append(cumulative)
+            let duration = props.duration > 0 ? props.duration : 0.03
+            loadedDurations.append(duration)
         }
+        frameDurations = loadedDurations
 
-        frames = loaded
-        prefixSums = sums
-        totalDuration = cumulative
+        // Load first frame
+        if count > 0 {
+            currentFrame = CGImageSourceCreateImageAtIndex(source, 0, nil)
+        }
     }
 }
 
