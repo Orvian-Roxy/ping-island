@@ -690,8 +690,8 @@ extension SessionStore {
             return
         }
 
-        cancelPendingCodexPlaceholderPrune(sessionId: previousSessionId)
-        cancelPendingQoderConversationPoll(sessionId: previousSessionId)
+        cancelSessionTask(key: sessionTaskKey(Self.codexPruneKind, previousSessionId))
+        cancelSessionTask(key: sessionTaskKey("qoder-poll", previousSessionId))
 
         let migratedSession = SessionState(
             sessionId: currentSessionId,
@@ -924,7 +924,7 @@ extension SessionStore {
         }
 
         sessions.removeValue(forKey: sessionId)
-        cancelPendingCodexPlaceholderPrune(sessionId: sessionId)
+        cancelSessionTask(key: sessionTaskKey(Self.codexPruneKind, sessionId))
     }
 
     func shouldIgnoreCodexHookEvent(_ event: HookEvent, existingSession: SessionState?) -> Bool {
@@ -997,33 +997,27 @@ extension SessionStore {
         return normalizedTool == "askuserquestion"
     }
 
+    private static let codexPruneKind = "codex-prune"
+
     func updateCodexPlaceholderPrune(for session: SessionState) {
         if shouldPruneCodexHookPlaceholder(session) {
             scheduleCodexPlaceholderPrune(sessionId: session.sessionId)
         } else {
-            cancelPendingCodexPlaceholderPrune(sessionId: session.sessionId)
+            cancelSessionTask(key: sessionTaskKey(Self.codexPruneKind, session.sessionId))
         }
     }
 
     func scheduleCodexPlaceholderPrune(sessionId: String) {
-        cancelPendingCodexPlaceholderPrune(sessionId: sessionId)
-        guard let delayNs = codexPlaceholderPruneDelayNs(for: sessions[sessionId]) else {
-            return
-        }
-        pendingCodexPlaceholderPrunes[sessionId] = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: delayNs)
-            guard !Task.isCancelled else { return }
+        guard let delayNs = codexPlaceholderPruneDelayNs(for: sessions[sessionId]) else { return }
+        scheduleDelayedTask(
+            key: sessionTaskKey(Self.codexPruneKind, sessionId),
+            delayNs: delayNs
+        ) { [weak self] in
             await self?.pruneCodexHookPlaceholderIfNeeded(sessionId: sessionId)
         }
     }
 
-    func cancelPendingCodexPlaceholderPrune(sessionId: String) {
-        pendingCodexPlaceholderPrunes[sessionId]?.cancel()
-        pendingCodexPlaceholderPrunes.removeValue(forKey: sessionId)
-    }
-
     func pruneCodexHookPlaceholderIfNeeded(sessionId: String) async {
-        pendingCodexPlaceholderPrunes.removeValue(forKey: sessionId)
         guard let session = sessions[sessionId], shouldPruneCodexHookPlaceholder(session) else {
             return
         }
@@ -1050,7 +1044,7 @@ extension SessionStore {
             )
             sessions.removeValue(forKey: sessionId)
             clearCodexSessionAliases(for: sessionId)
-            cancelPendingCodexPlaceholderPrune(sessionId: sessionId)
+            cancelSessionTask(key: sessionTaskKey(Self.codexPruneKind, sessionId))
         }
         return expiredSessionIDs
     }

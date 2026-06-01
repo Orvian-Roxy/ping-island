@@ -19,12 +19,12 @@ final class SessionStoreLivenessSweepTests: XCTestCase {
         await store.debugInstallPendingSessionResources(for: sessionId)
 
         let beforeArchive = await store.debugPendingResourceCounts(for: sessionId)
-        XCTAssertGreaterThan(beforeArchive.total, 0)
+        XCTAssertGreaterThan(beforeArchive.count, 0)
 
         await store.process(.sessionArchived(sessionId: sessionId))
 
         let afterArchive = await store.debugPendingResourceCounts(for: sessionId)
-        XCTAssertEqual(afterArchive.total, 0)
+        XCTAssertEqual(afterArchive.count, 0)
     }
 
     func testSweepRemovesSessionWithDeadPid() async throws {

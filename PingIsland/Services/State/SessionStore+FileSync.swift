@@ -3,16 +3,18 @@ import os.log
 
 extension SessionStore {
 
-    // MARK: - Sync Scheduling
+    // MARK: - Qoder Conversation Poll
+
+    private static let qoderPollKind = "qoder-poll"
 
     func updateQoderConversationPoll(for session: SessionState, event: HookEvent) {
         guard session.clientInfo.brand == .qoder else {
-            cancelPendingQoderConversationPoll(sessionId: session.sessionId)
+            cancelSessionTask(key: sessionTaskKey(Self.qoderPollKind, session.sessionId))
             return
         }
 
         if session.phase == .ended || event.event == "Stop" || event.status == "ended" {
-            cancelPendingQoderConversationPoll(sessionId: session.sessionId)
+            cancelSessionTask(key: sessionTaskKey(Self.qoderPollKind, session.sessionId))
             return
         }
 
@@ -21,50 +23,20 @@ extension SessionStore {
     }
 
     func scheduleQoderConversationPoll(sessionId: String) {
-        cancelPendingQoderConversationPoll(sessionId: sessionId)
-
-        let pollID = UUID()
-        let task = Task { [weak self] in
-            guard let self else { return }
-
-            let startedAt = Date()
-            while !Task.isCancelled {
-                guard let session = await self.session(for: sessionId),
-                      session.clientInfo.brand == .qoder,
-                      session.phase != .ended else {
-                    break
-                }
-
-                await self.refreshQoderFallbackState(sessionId: sessionId)
-
-                if Date().timeIntervalSince(startedAt) * 1_000_000_000 >= Double(self.qoderConversationPollTimeoutNs) {
-                    break
-                }
-
-                guard let pollIntervalNs = await self.supplementalPollInterval(
-                    activeIntervalNs: self.qoderConversationPollIntervalNs,
-                    quietIntervalNs: self.qoderConversationQuietPollIntervalNs
-                ) else {
-                    break
-                }
-
-                try? await Task.sleep(nanoseconds: pollIntervalNs)
+        schedulePollingTask(
+            key: sessionTaskKey(Self.qoderPollKind, sessionId),
+            activeIntervalNs: qoderConversationPollIntervalNs,
+            quietIntervalNs: qoderConversationQuietPollIntervalNs,
+            timeoutNs: qoderConversationPollTimeoutNs,
+            shouldContinue: { [weak self] in
+                guard let session = await self?.session(for: sessionId) else { return false }
+                return session.clientInfo.brand == .qoder && session.phase != .ended
+            },
+            refresh: { [weak self] in
+                await self?.refreshQoderFallbackState(sessionId: sessionId)
+                return false
             }
-
-            await self.finishQoderConversationPoll(sessionId: sessionId, pollID: pollID)
-        }
-
-        pendingQoderConversationPolls[sessionId] = (id: pollID, task: task)
-    }
-
-    func cancelPendingQoderConversationPoll(sessionId: String) {
-        pendingQoderConversationPolls[sessionId]?.task.cancel()
-        pendingQoderConversationPolls.removeValue(forKey: sessionId)
-    }
-
-    func finishQoderConversationPoll(sessionId: String, pollID: UUID) {
-        guard pendingQoderConversationPolls[sessionId]?.id == pollID else { return }
-        pendingQoderConversationPolls.removeValue(forKey: sessionId)
+        )
     }
 
     func refreshQoderFallbackState(sessionId: String) async {
@@ -82,16 +54,20 @@ extension SessionStore {
         publishState()
     }
 
+    // MARK: - CodeBuddy CLI Question Poll
+
+    private static let codeBuddyPollKind = "codebuddy-poll"
+
     func updateCodeBuddyCLIQuestionPoll(for session: SessionState, event: HookEvent) {
         guard isCodeBuddyCLIAskUserQuestionNotification(event, session: session) else {
             if session.clientInfo.isCodeBuddyCLIClient, session.phase == .ended {
-                cancelPendingCodeBuddyCLIQuestionPoll(sessionId: session.sessionId)
+                cancelSessionTask(key: sessionTaskKey(Self.codeBuddyPollKind, session.sessionId))
             }
             return
         }
 
         if session.intervention?.metadata["source"] == "codebuddy_cli_transcript" {
-            cancelPendingCodeBuddyCLIQuestionPoll(sessionId: session.sessionId)
+            cancelSessionTask(key: sessionTaskKey(Self.codeBuddyPollKind, session.sessionId))
             return
         }
 
@@ -103,42 +79,20 @@ extension SessionStore {
     }
 
     func scheduleCodeBuddyCLIQuestionPoll(sessionId: String) {
-        cancelPendingCodeBuddyCLIQuestionPoll(sessionId: sessionId)
-
-        let pollID = UUID()
-        let task = Task { [weak self] in
-            guard let self else { return }
-
-            let startedAt = Date()
-            while !Task.isCancelled {
-                guard let session = await self.session(for: sessionId),
-                      session.clientInfo.isCodeBuddyCLIClient,
-                      session.phase != .ended else {
-                    break
-                }
-
-                if await self.refreshCodeBuddyCLIQuestionIntervention(sessionId: sessionId) {
-                    break
-                }
-
-                if Date().timeIntervalSince(startedAt) * 1_000_000_000 >= Double(self.codeBuddyCLIQuestionPollTimeoutNs) {
-                    break
-                }
-
-                guard let pollIntervalNs = await self.supplementalPollInterval(
-                    activeIntervalNs: self.codeBuddyCLIQuestionPollIntervalNs,
-                    quietIntervalNs: self.codeBuddyCLIQuestionQuietPollIntervalNs
-                ) else {
-                    break
-                }
-
-                try? await Task.sleep(nanoseconds: pollIntervalNs)
+        schedulePollingTask(
+            key: sessionTaskKey(Self.codeBuddyPollKind, sessionId),
+            activeIntervalNs: codeBuddyCLIQuestionPollIntervalNs,
+            quietIntervalNs: codeBuddyCLIQuestionQuietPollIntervalNs,
+            timeoutNs: codeBuddyCLIQuestionPollTimeoutNs,
+            shouldContinue: { [weak self] in
+                guard let session = await self?.session(for: sessionId) else { return false }
+                return session.clientInfo.isCodeBuddyCLIClient && session.phase != .ended
+            },
+            refresh: { [weak self] in
+                guard let self else { return true }
+                return await self.refreshCodeBuddyCLIQuestionIntervention(sessionId: sessionId)
             }
-
-            await self.finishCodeBuddyCLIQuestionPoll(sessionId: sessionId, pollID: pollID)
-        }
-
-        pendingCodeBuddyCLIQuestionPolls[sessionId] = (id: pollID, task: task)
+        )
     }
 
     func refreshCodeBuddyCLIQuestionIntervention(sessionId: String) async -> Bool {
@@ -166,15 +120,7 @@ extension SessionStore {
         return true
     }
 
-    func cancelPendingCodeBuddyCLIQuestionPoll(sessionId: String) {
-        pendingCodeBuddyCLIQuestionPolls[sessionId]?.task.cancel()
-        pendingCodeBuddyCLIQuestionPolls.removeValue(forKey: sessionId)
-    }
-
-    func finishCodeBuddyCLIQuestionPoll(sessionId: String, pollID: UUID) {
-        guard pendingCodeBuddyCLIQuestionPolls[sessionId]?.id == pollID else { return }
-        pendingCodeBuddyCLIQuestionPolls.removeValue(forKey: sessionId)
-    }
+    // MARK: - Energy-Aware Poll Interval
 
     func supplementalPollInterval(activeIntervalNs: UInt64, quietIntervalNs: UInt64) async -> UInt64? {
         let energyState = await MainActor.run {

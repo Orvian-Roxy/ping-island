@@ -53,11 +53,8 @@ actor SessionStore {
     /// All sessions keyed by sessionId (internal for CodexSessionHandler access)
     var sessions: [String: SessionState] = [:]
 
-    /// Pending file syncs (debounced)
-    var pendingCodexPlaceholderPrunes: [String: Task<Void, Never>] = [:]
-    var pendingQoderConversationPolls: [String: (id: UUID, task: Task<Void, Never>)] = [:]
-    var pendingOpenClawConversationPolls: [String: (id: UUID, task: Task<Void, Never>)] = [:]
-    var pendingCodeBuddyCLIQuestionPolls: [String: (id: UUID, task: Task<Void, Never>)] = [:]
+    /// Unified pending tasks keyed by composite key ("<kind>:<sessionId>")
+    var pendingSessionTasks: [String: (id: UUID, task: Task<Void, Never>)] = [:]
     var codexSessionAliases: [String: String] = [:]
     var ignoredCodexAuxiliaryHookSessionIds: Set<String> = []
 
@@ -76,6 +73,62 @@ actor SessionStore {
     let codeBuddyCLIQuestionPollIntervalNs: UInt64 = 500_000_000
     let codeBuddyCLIQuestionPollTimeoutNs: UInt64 = 5_000_000_000
     let codeBuddyCLIQuestionQuietPollIntervalNs: UInt64 = 1_000_000_000
+
+    // MARK: - Generic Session Task Management
+
+    func sessionTaskKey(_ kind: String, _ sessionId: String) -> String {
+        "\(kind):\(sessionId)"
+    }
+
+    func cancelSessionTask(key: String) {
+        pendingSessionTasks[key]?.task.cancel()
+        pendingSessionTasks.removeValue(forKey: key)
+    }
+
+    func finishSessionTask(key: String, taskID: UUID) {
+        guard pendingSessionTasks[key]?.id == taskID else { return }
+        pendingSessionTasks.removeValue(forKey: key)
+    }
+
+    func schedulePollingTask(
+        key: String,
+        activeIntervalNs: UInt64,
+        quietIntervalNs: UInt64,
+        timeoutNs: UInt64,
+        shouldContinue: @escaping @Sendable () async -> Bool,
+        refresh: @escaping @Sendable () async -> Bool
+    ) {
+        cancelSessionTask(key: key)
+        let taskID = UUID()
+        let task = Task { [weak self] in
+            guard let self else { return }
+            let startedAt = Date()
+            while !Task.isCancelled {
+                guard await shouldContinue() else { break }
+                if await refresh() { break }
+                if Date().timeIntervalSince(startedAt) * 1_000_000_000 >= Double(timeoutNs) { break }
+                guard let intervalNs = await self.supplementalPollInterval(
+                    activeIntervalNs: activeIntervalNs,
+                    quietIntervalNs: quietIntervalNs
+                ) else { break }
+                try? await Task.sleep(nanoseconds: intervalNs)
+            }
+            await self.finishSessionTask(key: key, taskID: taskID)
+        }
+        pendingSessionTasks[key] = (id: taskID, task: task)
+    }
+
+    func scheduleDelayedTask(key: String, delayNs: UInt64, action: @escaping @Sendable () async -> Void) {
+        cancelSessionTask(key: key)
+        let taskID = UUID()
+        let task = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: delayNs)
+            guard !Task.isCancelled else { return }
+            await action()
+            await self?.finishSessionTask(key: key, taskID: taskID)
+        }
+        pendingSessionTasks[key] = (id: taskID, task: task)
+    }
 
     var pendingHookResponseCancellationHandler: @Sendable (String, SessionIngress) -> Void = {
         SessionStore.cancelPendingHookResponse(toolUseId: $0, ingress: $1)
@@ -499,16 +552,16 @@ actor SessionStore {
     private func processSessionEnd(sessionId: String) async {
         let resolvedSessionId = resolveCodexSessionAlias(sessionId)
         guard var session = sessions[resolvedSessionId] else {
-            cancelPendingCodexPlaceholderPrune(sessionId: resolvedSessionId)
-            cancelPendingQoderConversationPoll(sessionId: resolvedSessionId)
+            cancelSessionTask(key: sessionTaskKey("codex-prune", resolvedSessionId))
+            cancelSessionTask(key: sessionTaskKey("qoder-poll", resolvedSessionId))
             return
         }
 
         markSessionEnded(&session)
         sessions[resolvedSessionId] = session
         syncLinkedQoderChildSessions(for: session)
-        cancelPendingCodexPlaceholderPrune(sessionId: resolvedSessionId)
-        cancelPendingQoderConversationPoll(sessionId: resolvedSessionId)
+        cancelSessionTask(key: sessionTaskKey("codex-prune", resolvedSessionId))
+        cancelSessionTask(key: sessionTaskKey("qoder-poll", resolvedSessionId))
         scheduleFinalSessionSync(for: session)
         Task {
             await TelemetryService.shared.recordSessionCompleted(session)
@@ -532,20 +585,16 @@ actor SessionStore {
 
     func cleanupSessionResources(sessionId: String) {
         clearCodexSessionAliases(for: sessionId)
-        cancelPendingCodexPlaceholderPrune(sessionId: sessionId)
-        cancelPendingQoderConversationPoll(sessionId: sessionId)
-        cancelPendingOpenClawConversationPoll(sessionId: sessionId)
-        cancelPendingCodeBuddyCLIQuestionPoll(sessionId: sessionId)
+        let suffix = ":\(sessionId)"
+        for (key, entry) in pendingSessionTasks where key.hasSuffix(suffix) {
+            entry.task.cancel()
+            pendingSessionTasks.removeValue(forKey: key)
+        }
 
         Task { @MainActor in
             InterruptWatcherManager.shared.stopWatching(sessionId: sessionId)
             AgentFileWatcherManager.shared.stopWatchingSession(sessionId: sessionId)
         }
-    }
-
-    func cancelPendingOpenClawConversationPoll(sessionId: String) {
-        pendingOpenClawConversationPolls[sessionId]?.task.cancel()
-        pendingOpenClawConversationPolls.removeValue(forKey: sessionId)
     }
 
     /// When a new session starts for a provider, archive any active sessions from the
@@ -790,34 +839,20 @@ actor SessionStore {
 
 #if DEBUG
     struct PendingResourceCounts: Equatable, Sendable {
-        let pendingCodexPlaceholderPrunes: Int
-        let pendingQoderConversationPolls: Int
-        let pendingOpenClawConversationPolls: Int
-        let pendingCodeBuddyCLIQuestionPolls: Int
-
-        var total: Int {
-            pendingCodexPlaceholderPrunes
-                + pendingQoderConversationPolls
-                + pendingOpenClawConversationPolls
-                + pendingCodeBuddyCLIQuestionPolls
-        }
+        let count: Int
     }
 
     func debugInstallPendingSessionResources(for sessionId: String) {
         let sleeper = { Task<Void, Never> { try? await Task.sleep(for: .seconds(60)) } }
-        pendingCodexPlaceholderPrunes[sessionId] = sleeper()
-        pendingQoderConversationPolls[sessionId] = (UUID(), sleeper())
-        pendingOpenClawConversationPolls[sessionId] = (UUID(), sleeper())
-        pendingCodeBuddyCLIQuestionPolls[sessionId] = (UUID(), sleeper())
+        for kind in ["codex-prune", "qoder-poll", "openclaw-poll", "codebuddy-poll"] {
+            pendingSessionTasks[sessionTaskKey(kind, sessionId)] = (UUID(), sleeper())
+        }
     }
 
     func debugPendingResourceCounts(for sessionId: String) -> PendingResourceCounts {
-        PendingResourceCounts(
-            pendingCodexPlaceholderPrunes: pendingCodexPlaceholderPrunes[sessionId] == nil ? 0 : 1,
-            pendingQoderConversationPolls: pendingQoderConversationPolls[sessionId] == nil ? 0 : 1,
-            pendingOpenClawConversationPolls: pendingOpenClawConversationPolls[sessionId] == nil ? 0 : 1,
-            pendingCodeBuddyCLIQuestionPolls: pendingCodeBuddyCLIQuestionPolls[sessionId] == nil ? 0 : 1
-        )
+        let suffix = ":\(sessionId)"
+        let count = pendingSessionTasks.keys.filter { $0.hasSuffix(suffix) }.count
+        return PendingResourceCounts(count: count)
     }
 #endif
 

@@ -283,9 +283,9 @@ extension SessionStore {
                     "Gemini session ended session=\(sessionId, privacy: .public) phase=\(session.phase.description, privacy: .public) message=\((session.latestHookMessage ?? "").prefix(120), privacy: .public)"
                 )
             }
-            cancelPendingCodexPlaceholderPrune(sessionId: sessionId)
-            cancelPendingQoderConversationPoll(sessionId: sessionId)
-            cancelPendingCodeBuddyCLIQuestionPoll(sessionId: sessionId)
+            cancelSessionTask(key: sessionTaskKey("codex-prune", sessionId))
+            cancelSessionTask(key: sessionTaskKey("qoder-poll", sessionId))
+            cancelSessionTask(key: sessionTaskKey("codebuddy-poll", sessionId))
             scheduleFinalSessionSync(for: session)
             Task {
                 await TelemetryService.shared.recordSessionCompleted(session)
