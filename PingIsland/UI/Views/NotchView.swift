@@ -221,18 +221,20 @@ struct NotchView: View {
     }
 
     private var representativeClosedSession: SessionState? {
-        if let attention = sessionMonitor.instances
-            .filter({ $0.needsManualAttention })
-            .sorted(by: { ($0.attentionRequestedAt ?? $0.lastActivity) > ($1.attentionRequestedAt ?? $1.lastActivity) })
-            .first {
-            return attention
-        }
-
+        // Active sessions (processing/compacting) take priority
         if let active = sessionMonitor.instances
             .filter({ $0.phase.isActive })
             .sorted(by: { $0.lastActivity > $1.lastActivity })
             .first {
             return active
+        }
+
+        // Then attention-needing sessions (waitingForInput/Approval with intervention)
+        if let attention = sessionMonitor.instances
+            .filter({ $0.needsManualAttention })
+            .sorted(by: { ($0.attentionRequestedAt ?? $0.lastActivity) > ($1.attentionRequestedAt ?? $1.lastActivity) })
+            .first {
+            return attention
         }
 
         return sessionMonitor.instances
@@ -664,7 +666,8 @@ struct NotchView: View {
                         MascotView(
                             kind: closedMascotKind,
                             status: closedMascotStatus,
-                            size: petIconSize
+                            size: petIconSize,
+                            showOverlays: false
                         )
                             .matchedGeometryEffect(id: "pet", in: activityNamespace, isSource: showsClosedLeadingIcon)
                         .frame(width: viewModel.status == .opened ? nil : sideWidth)

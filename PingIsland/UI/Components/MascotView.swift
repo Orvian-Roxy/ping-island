@@ -399,18 +399,23 @@ struct MascotView: View {
     var size: CGFloat = 40
     var animationTime: TimeInterval?
     var isDragging: Bool = false
+    /// Whether to show overlays (FloatingZOverlay, AlertHalo, etc.)
+    var showOverlays: Bool = true
 
     init(
         kind: MascotKind,
         status: MascotStatus,
         size: CGFloat = 40,
         animationTime: TimeInterval? = nil,
-        isDragging: Bool = false
+        isDragging: Bool = false,
+        showOverlays: Bool = true
     ) {
         self.kind = kind
         self.status = status
         self.size = size
         self.animationTime = animationTime
+        self.isDragging = isDragging
+        self.showOverlays = showOverlays
         self.isDragging = isDragging
     }
 
@@ -470,11 +475,11 @@ struct MascotView: View {
         }
 
         return ZStack {
-            if status == .warning {
+            if showOverlays && status == .warning {
                 AlertHalo(tint: kind.alertColor, size: size, time: nil)
             }
             AnimatedGIFView(gifName: gifName, size: size, staticTime: effectiveAnimationTime)
-            if status == .idle {
+            if showOverlays && status == .idle {
                 FloatingZOverlay(size: size, time: nil)
             }
         }
@@ -498,7 +503,9 @@ struct MascotView: View {
     private func idleScene(time: TimeInterval?) -> some View {
         ZStack(alignment: .topTrailing) {
             canvasScene(interval: adaptiveInterval(for: .idle), mode: .idle, time: time)
-            FloatingZOverlay(size: size, time: time)
+            if showOverlays {
+                FloatingZOverlay(size: size, time: time)
+            }
         }
     }
 
