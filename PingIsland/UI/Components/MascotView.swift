@@ -462,12 +462,11 @@ struct MascotView: View {
     }
 
     private var gifMascotScene: some View {
-        let prefix = kind == .codex ? "codex-" : ""
         let gifName: String = switch status {
-        case .idle: "\(prefix)idle"
-        case .working: "\(prefix)working"
-        case .warning: "\(prefix)warning"
-        case .dragging: "\(prefix)dragging"
+        case .idle: "\(kind.rawValue)-idle"
+        case .working: "\(kind.rawValue)-working"
+        case .warning: "\(kind.rawValue)-warning"
+        case .dragging: "\(kind.rawValue)-dragging"
         }
 
         return ZStack {
