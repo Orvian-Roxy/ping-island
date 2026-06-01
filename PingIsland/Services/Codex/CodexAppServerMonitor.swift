@@ -45,7 +45,6 @@ actor CodexAppServerMonitor {
     private var process: Process?
     private var websocket: URLSessionWebSocketTask?
     private var receiveTask: Task<Void, Never>?
-    private var threadListRefreshTask: Task<Void, Never>?
     private var requestSequence = 0
     private var pendingResponses: [String: CheckedContinuation<[String: Any], Error>] = [:]
     private var pendingRequestsByThread: [String: PendingRequest] = [:]
@@ -58,12 +57,14 @@ actor CodexAppServerMonitor {
 
     func start() async {
         if websocket != nil {
-            ensureThreadListRefreshLoop()
+
+
             return
         }
 
         if await connectToServer() {
-            ensureThreadListRefreshLoop()
+
+
             return
         }
 
@@ -91,7 +92,8 @@ actor CodexAppServerMonitor {
         for _ in 0..<12 {
             try? await Task.sleep(for: .milliseconds(250))
             if await connectToServer() {
-                ensureThreadListRefreshLoop()
+    
+
                 return
             }
         }
@@ -100,8 +102,6 @@ actor CodexAppServerMonitor {
     }
 
     func stop() {
-        threadListRefreshTask?.cancel()
-        threadListRefreshTask = nil
         receiveTask?.cancel()
         receiveTask = nil
         websocket?.cancel(with: .goingAway, reason: nil)
@@ -237,7 +237,6 @@ actor CodexAppServerMonitor {
             ])
         }
 
-        await SessionStore.shared.syncCodexThreadSnapshot(snapshot)
         return snapshot
     }
 
@@ -355,23 +354,6 @@ actor CodexAppServerMonitor {
         lastThreadDiagnostics
     }
 
-    func refreshThreadDiscovery(threadId: String) async {
-        guard !threadId.isEmpty else { return }
-
-        if websocket == nil {
-            await start()
-        }
-
-        do {
-            _ = try await readThread(threadId: threadId, includeTurns: false)
-        } catch {
-            logger.debug(
-                "Codex thread/read refresh failed for \(threadId, privacy: .public): \(error.localizedDescription, privacy: .public)"
-            )
-            await refreshThreadList(reason: "usage-fallback")
-        }
-    }
-
     private func connectToServer() async -> Bool {
         guard websocket == nil else { return true }
         guard let url = URL(string: "ws://127.0.0.1:\(port)") else { return false }
@@ -436,40 +418,6 @@ actor CodexAppServerMonitor {
 
         websocket?.cancel(with: .goingAway, reason: nil)
         websocket = nil
-        threadListRefreshTask?.cancel()
-        threadListRefreshTask = nil
-    }
-
-    private func ensureThreadListRefreshLoop() {
-        guard threadListRefreshTask == nil else { return }
-
-        threadListRefreshTask = Task { [weak self] in
-            await self?.runThreadListRefreshLoop()
-        }
-    }
-
-    private func runThreadListRefreshLoop() async {
-        defer {
-            threadListRefreshTask = nil
-        }
-
-        while !Task.isCancelled {
-            guard let interval = await currentThreadListRefreshInterval() else {
-                try? await Task.sleep(for: .seconds(30))
-                continue
-            }
-
-            try? await Task.sleep(for: interval)
-            guard !Task.isCancelled else { break }
-            guard websocket != nil else { break }
-            await refreshThreadList(reason: "poll")
-        }
-    }
-
-    private func currentThreadListRefreshInterval() async -> Duration? {
-        await MainActor.run {
-            EnergyGovernor.shared.policy.codexThreadListRefreshInterval
-        }
     }
 
     private func refreshThreadList(reason: String) async {
@@ -587,7 +535,6 @@ actor CodexAppServerMonitor {
         case "item/autoApprovalReview/completed":
             guard let threadId = params["threadId"] as? String else { return }
             await SessionStore.shared.resolveCodexIntervention(sessionId: threadId, nextPhase: .processing)
-            _ = try? await readThread(threadId: threadId, includeTurns: true)
 
         case "thread/started":
             if let thread = params["thread"] as? [String: Any] {
