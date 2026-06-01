@@ -432,7 +432,7 @@ struct MascotView: View {
         let isIdleProtectionActive = settings.idleAutoRoutePromptsToTerminalActive
 
         ZStack {
-            if kind == .claude {
+            if kind == .claude || kind == .codex {
                 gifMascotScene
             } else if isDragging || status == .dragging {
                 draggingScene(time: renderTime)
@@ -459,11 +459,12 @@ struct MascotView: View {
     }
 
     private var gifMascotScene: some View {
+        let prefix = kind == .codex ? "codex-" : ""
         let gifName: String = switch status {
-        case .idle: "idle"
-        case .working: "working"
-        case .warning: "warning"
-        case .dragging: "dragging"
+        case .idle: "\(prefix)idle"
+        case .working: "\(prefix)working"
+        case .warning: "\(prefix)warning"
+        case .dragging: "\(prefix)dragging"
         }
 
         return ZStack {
