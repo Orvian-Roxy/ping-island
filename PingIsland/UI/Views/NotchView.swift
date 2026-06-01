@@ -664,8 +664,7 @@ struct NotchView: View {
                         MascotView(
                             kind: closedMascotKind,
                             status: closedMascotStatus,
-                            size: petIconSize,
-                            forceAnimate: true
+                            size: petIconSize
                         )
                             .matchedGeometryEffect(id: "pet", in: activityNamespace, isSource: showsClosedLeadingIcon)
                         .frame(width: viewModel.status == .opened ? nil : sideWidth)
