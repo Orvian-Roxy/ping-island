@@ -1086,6 +1086,9 @@ extension SessionStore {
         guard var session = sessions[sessionId] else { return }
         session.subagentState.updateSubagentToolStatus(toolId: toolId, status: status)
         if status == .error {
+            if session.completedErrorToolIDs.count >= SessionState.maxCompletedErrorToolIDs {
+                session.completedErrorToolIDs.removeAll(keepingCapacity: true)
+            }
             session.completedErrorToolIDs.insert(toolId)
         }
         sessions[sessionId] = session
@@ -1332,6 +1335,9 @@ extension SessionStore {
         }
 
         if result.status == .error {
+            if session.completedErrorToolIDs.count >= SessionState.maxCompletedErrorToolIDs {
+                session.completedErrorToolIDs.removeAll(keepingCapacity: true)
+            }
             session.completedErrorToolIDs.insert(toolUseId)
         }
 

@@ -132,6 +132,7 @@ struct SessionState: Equatable, Identifiable, Sendable {
     /// Tool IDs that completed with an actual execution error.
     /// Used for event-specific notifications such as CESP `task.error`.
     var completedErrorToolIDs: Set<String>
+    static let maxCompletedErrorToolIDs = 5
 
     // MARK: - Subagent State
 
@@ -1292,10 +1293,10 @@ struct ToolTracker: Equatable, Sendable {
     var latestToolTimestamp: Date?
 
     /// Cap toolsById to prevent unbounded growth in long sessions
-    private static let maxToolsById = 50
+    private static let maxToolsById = 10
 
     /// Cap seenIds to prevent unbounded growth in long sessions
-    private static let maxSeenIds = 500
+    private static let maxSeenIds = 50
 
     nonisolated init(
         inProgress: [String: ToolInProgress] = [:],
@@ -1431,6 +1432,7 @@ enum ToolInProgressPhase: Equatable, Sendable {
 struct SubagentState: Equatable, Sendable {
     /// Active Task tools, keyed by task tool_use_id
     var activeTasks: [String: TaskContext]
+    private static let maxActiveTasks = 10
 
     /// Ordered stack of active task IDs (most recent last) - used for proper tool assignment
     /// When multiple Tasks run in parallel, we use insertion order rather than timestamps
@@ -1452,6 +1454,11 @@ struct SubagentState: Equatable, Sendable {
 
     /// Start tracking a Task tool
     nonisolated mutating func startTask(taskToolId: String, description: String? = nil) {
+        if activeTasks.count >= Self.maxActiveTasks {
+            if let oldest = activeTasks.min(by: { $0.value.startTime < $1.value.startTime }) {
+                activeTasks.removeValue(forKey: oldest.key)
+            }
+        }
         activeTasks[taskToolId] = TaskContext(
             taskToolId: taskToolId,
             startTime: Date(),
