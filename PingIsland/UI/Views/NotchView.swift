@@ -576,7 +576,7 @@ struct NotchView: View {
                 maxHeight: isOpened ? notchSize.height : nil,
                 alignment: .top
             )
-            .scaleEffect(x: hasMaskExpanded ? 1 : 0.05, y: 1, anchor: .center)
+            .scaleEffect(x: hasMaskExpanded ? 1 : 0.333, y: 1, anchor: .center)
             .animation(isOpened ? openAnimation : closeAnimation, value: viewModel.status)
             .animation(viewModel.closedNotchResizeAnimation, value: notchSize)
             .animation(.smooth, value: activityCoordinator.expandingActivity)
