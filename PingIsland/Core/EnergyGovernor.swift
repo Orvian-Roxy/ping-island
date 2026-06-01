@@ -102,6 +102,8 @@ struct EnergyGovernorInputs: Equatable {
     var isSystemSuspended: Bool
     var isWakeGraceActive: Bool
     var isLowPowerModeEnabled: Bool
+    /// Whether the app's UI is visible on screen (menu bar notch is showing).
+    var isAppVisible: Bool
 
     static let empty = EnergyGovernorInputs(
         hasActiveSession: false,
@@ -109,7 +111,8 @@ struct EnergyGovernorInputs: Equatable {
         hasVisibleSession: false,
         isSystemSuspended: false,
         isWakeGraceActive: false,
-        isLowPowerModeEnabled: false
+        isLowPowerModeEnabled: false,
+        isAppVisible: true
     )
 }
 
@@ -161,6 +164,9 @@ final class EnergyGovernor: ObservableObject {
         if inputs.isWakeGraceActive {
             return .wakeGrace
         }
+        if inputs.isAppVisible && !inputs.isLowPowerModeEnabled {
+            return .idleVisible
+        }
         if inputs.hasVisibleSession && !inputs.isLowPowerModeEnabled {
             return .idleVisible
         }
@@ -211,7 +217,8 @@ final class EnergyGovernor: ObservableObject {
             hasVisibleSession: sessions.contains { !$0.shouldHideFromPrimaryUI },
             isSystemSuspended: inputs.isSystemSuspended,
             isWakeGraceActive: inputs.isWakeGraceActive,
-            isLowPowerModeEnabled: inputs.isLowPowerModeEnabled
+            isLowPowerModeEnabled: inputs.isLowPowerModeEnabled,
+            isAppVisible: inputs.isAppVisible
         )
         updateInputs(next)
     }
@@ -219,6 +226,7 @@ final class EnergyGovernor: ObservableObject {
     private func setSystemSuspended(_ isSuspended: Bool) {
         var next = inputs
         next.isSystemSuspended = isSuspended
+        next.isAppVisible = !isSuspended
         if isSuspended {
             next.isWakeGraceActive = false
             wakeGraceTask?.cancel()
