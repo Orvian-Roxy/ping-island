@@ -73,6 +73,8 @@ final class SettingsPanelWindow: NSWindow {
 @MainActor
 final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     static let shared = SettingsWindowController()
+    private var hostingController: NSHostingController<AnyView>?
+    private var isSettingsContentInstalled = false
     private let defaultContentSize = NSSize(
         width: SettingsWindowDefaults.defaultContentSize.width,
         height: SettingsWindowDefaults.defaultContentSize.height
@@ -87,29 +89,25 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     )
 
     private init() {
-        let hostingController = NSHostingController(
-            rootView: SettingsWindowView()
-        )
         let window = SettingsPanelWindow(
             contentRect: NSRect(origin: .zero, size: defaultContentSize),
-            styleMask: [.borderless, .resizable],
+            styleMask: [.titled, .closable, .miniaturizable],
             backing: .buffered,
             defer: false
         )
 
-        window.contentViewController = hostingController
-        window.title = ""
+        window.title = "Ping Island Settings"
         window.titleVisibility = .hidden
-        window.titlebarAppearsTransparent = true
-        window.isMovableByWindowBackground = true
-        window.isOpaque = false
-        window.backgroundColor = .clear
-        window.hasShadow = false
+        window.titlebarAppearsTransparent = false
+        window.isMovableByWindowBackground = false
+        window.isOpaque = true
+        window.backgroundColor = .windowBackgroundColor
+        window.hasShadow = true
         window.minSize = minimumContentSize
         window.maxSize = maximumContentSize
         window.setContentSize(defaultContentSize)
         window.identifier = NSUserInterfaceItemIdentifier("settings.window")
-        window.center()
+        Self.centerSettingsWindow(window)
         window.toolbar = nil
         window.showsToolbarButton = false
         window.titlebarSeparatorStyle = .none
@@ -120,14 +118,40 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         super.init(window: window)
 
         self.window?.delegate = self
-        hostingController.rootView = SettingsWindowView(
+    }
+
+    private func installSettingsContentIfNeeded() {
+        guard !isSettingsContentInstalled else { return }
+        let controller = NSHostingController(rootView: AnyView(EmptyView()))
+        self.hostingController = controller
+        window?.contentViewController = controller
+        controller.rootView = AnyView(SettingsWindowView(
             onClose: { [weak self] in
                 self?.dismiss()
             },
             onMinimize: { [weak self] in
                 self?.window?.miniaturize(nil)
             }
-        )
+        ))
+        isSettingsContentInstalled = true
+    }
+
+    private func unloadSettingsContent() {
+        guard isSettingsContentInstalled else { return }
+        // Step 1: Replace SwiftUI root with empty view to trigger view hierarchy teardown
+        hostingController?.rootView = AnyView(EmptyView())
+        // Step 2: Force layout pass so SwiftUI processes the EmptyView
+        hostingController?.view.layoutSubtreeIfNeeded()
+        // Step 3: Remove all AppKit subviews to break any remaining references
+        window?.contentView?.subviews.forEach { $0.removeFromSuperview() }
+        // Step 4: Disconnect from window
+        if window?.contentViewController === hostingController {
+            window?.contentViewController = nil
+        }
+        window?.contentView = nil
+        // Step 5: Release hosting controller
+        hostingController = nil
+        isSettingsContentInstalled = false
     }
 
     required init?(coder: NSCoder) {
@@ -137,12 +161,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     func present() {
         guard let window else { return }
 
+        installSettingsContentIfNeeded()
         window.minSize = minimumContentSize
         window.maxSize = maximumContentSize
         NSApp.activate(ignoringOtherApps: true)
-        if !window.isVisible {
-            window.center()
-        }
+        window.setContentSize(defaultContentSize)
+        Self.centerSettingsWindow(window)
         showWindow(nil)
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
@@ -165,6 +189,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     func dismiss() {
         window?.orderOut(nil)
         publishVisibilityDidChange(isVisible: false)
+        unloadSettingsContent()
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
@@ -186,6 +211,20 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             object: self,
             userInfo: [SettingsWindowVisibilityNotification.isVisibleKey: isVisible]
         )
+    }
+
+    private static func centerSettingsWindow(_ window: NSWindow) {
+        guard let screen = NSScreen.main ?? window.screen ?? NSScreen.screens.first else {
+            window.center()
+            return
+        }
+
+        let visibleFrame = screen.visibleFrame
+        let frame = window.frame
+        window.setFrameOrigin(NSPoint(
+            x: visibleFrame.midX - frame.width / 2,
+            y: visibleFrame.midY - frame.height / 2
+        ))
     }
 }
 

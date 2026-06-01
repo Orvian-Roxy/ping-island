@@ -53,12 +53,12 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         switch self {
         case .general: return "gearshape.fill"
         case .shortcuts: return "command.square.fill"
-        case .display: return "rectangle.on.rectangle"
-        case .mascot: return "face.smiling.fill"
+        case .display: return "textformat.size"
+        case .mascot: return "pawprint.fill"
         case .sound: return "speaker.wave.2.fill"
-        case .analytics: return "chart.bar.xaxis"
-        case .integration: return "link.circle.fill"
-        case .remote: return "network.badge.shield.half.filled"
+        case .analytics: return "gauge.with.dots.needle.67percent"
+        case .integration: return "puzzlepiece.extension.fill"
+        case .remote: return "globe"
         case .labs: return "flask.fill"
         case .about: return "info.circle.fill"
         }
@@ -66,16 +66,16 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
 
     var tint: Color {
         switch self {
-        case .general: return Color(red: 0.12, green: 0.42, blue: 0.95)
-        case .shortcuts: return Color(red: 0.25, green: 0.82, blue: 0.46)
+        case .general: return Color(red: 0.52, green: 0.53, blue: 0.56)
+        case .shortcuts: return Color(red: 0.78, green: 0.25, blue: 0.87)
         case .display: return Color(red: 0.46, green: 0.40, blue: 0.96)
-        case .mascot: return Color(red: 0.91, green: 0.27, blue: 0.81)  // Pink
-        case .sound: return Color(red: 0.22, green: 0.83, blue: 0.42)
-        case .analytics: return Color(red: 0.97, green: 0.70, blue: 0.22)
-        case .integration: return Color(red: 0.16, green: 0.76, blue: 0.72)
+        case .mascot: return Color(red: 0.18, green: 0.65, blue: 0.92)
+        case .sound: return Color(red: 0.20, green: 0.78, blue: 0.32)
+        case .analytics: return Color(red: 0.97, green: 0.22, blue: 0.39)
+        case .integration: return Color(red: 0.12, green: 0.76, blue: 0.92)
         case .remote: return Color(red: 0.95, green: 0.54, blue: 0.20)
-        case .labs: return Color(red: 0.82, green: 0.48, blue: 0.97)
-        case .about: return Color(red: 0.17, green: 0.60, blue: 0.96)
+        case .labs: return Color(red: 1.0, green: 0.55, blue: 0.16)
+        case .about: return Color(red: 0.14, green: 0.55, blue: 0.96)
         }
     }
 
@@ -204,6 +204,10 @@ final class SettingsPanelViewModel: ObservableObject {
         )
         self.accessibilityStatusProvider = accessibilityStatusProvider
         self.accessibilitySettingsOpener = accessibilitySettingsOpener
+    }
+
+    deinit {
+        hookFeedbackClearTasks.values.forEach { $0.cancel() }
     }
 
     var visibleHookProfiles: [ManagedHookClientProfile] {
@@ -728,7 +732,7 @@ private struct SoundSettingsContent: View {
                     } accessory: {
                         Image(systemName: "square.and.arrow.down")
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.72))
+                            .foregroundColor(SettingsPanelTheme.secondaryText)
                     }
 
                     if soundPacks.availablePacks.isEmpty {
@@ -888,11 +892,11 @@ private struct AgentUsageAnalyticsContent: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(appLocalized: "统计")
                     .font(.system(size: 18, weight: .bold))
-                    .foregroundColor(.white.opacity(0.94))
+                    .foregroundColor(SettingsPanelTheme.secondaryText)
 
                 Text(appLocalized: "查看 Agent、Token、工具调用与活跃概览")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(.white.opacity(0.48))
+                    .foregroundColor(SettingsPanelTheme.tertiaryText)
             }
 
             AgentUsageSummaryCards(snapshot: viewModel.snapshot)
@@ -1025,7 +1029,7 @@ private struct AgentUsageRangeControl: View {
             Button(action: refresh) {
                 Image(systemName: isRefreshing ? "arrow.triangle.2.circlepath" : "arrow.clockwise")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.72))
+                    .foregroundColor(SettingsPanelTheme.secondaryText)
                     .frame(width: 24, height: 24)
                     .contentShape(Rectangle())
             }
@@ -1150,19 +1154,19 @@ private struct AgentUsageSummaryCard: View {
             VStack(alignment: .leading, spacing: 7) {
                 Text(appLocalized: title)
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.58))
+                    .foregroundColor(SettingsPanelTheme.secondaryText)
                     .lineLimit(1)
 
                 Text(verbatim: value)
                     .font(.system(size: 24, weight: .bold, design: .rounded))
-                    .foregroundColor(.white.opacity(0.94))
+                    .foregroundColor(SettingsPanelTheme.secondaryText)
                     .monospacedDigit()
                     .minimumScaleFactor(0.72)
                     .lineLimit(1)
 
                 Text(appLocalized: subtitle)
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.white.opacity(0.42))
+                    .foregroundColor(SettingsPanelTheme.tertiaryText)
                     .lineLimit(1)
             }
 
@@ -1323,18 +1327,18 @@ private struct AgentUsageOverviewLine: View {
                     )
                 Image(systemName: icon)
                     .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(.white.opacity(0.72))
+                    .foregroundColor(SettingsPanelTheme.secondaryText)
             }
             .frame(width: 32, height: 32)
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(appLocalized: title)
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.76))
+                    .foregroundColor(SettingsPanelTheme.secondaryText)
                     .lineLimit(1)
                 Text(appLocalized: subtitle)
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.white.opacity(0.42))
+                    .foregroundColor(SettingsPanelTheme.tertiaryText)
                     .lineLimit(1)
             }
 
@@ -1342,7 +1346,7 @@ private struct AgentUsageOverviewLine: View {
 
             Text(verbatim: value)
                 .font(.system(size: 22, weight: .bold, design: .rounded))
-                .foregroundColor(.white.opacity(0.92))
+                .foregroundColor(SettingsPanelTheme.secondaryText)
                 .monospacedDigit()
                 .minimumScaleFactor(0.72)
                 .lineLimit(1)
@@ -1361,10 +1365,10 @@ private struct AgentUsageMetricLine: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(appLocalized: title)
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.72))
+                    .foregroundColor(SettingsPanelTheme.secondaryText)
                 Text(appLocalized: subtitle)
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.white.opacity(0.42))
+                    .foregroundColor(SettingsPanelTheme.tertiaryText)
                     .lineLimit(2)
             }
 
@@ -1372,7 +1376,7 @@ private struct AgentUsageMetricLine: View {
 
             Text(verbatim: value)
                 .font(.system(size: 22, weight: .bold, design: .rounded))
-                .foregroundColor(.white.opacity(0.92))
+                .foregroundColor(SettingsPanelTheme.secondaryText)
                 .monospacedDigit()
                 .minimumScaleFactor(0.72)
                 .lineLimit(1)
@@ -1410,7 +1414,7 @@ private struct AgentUsageTokenPill: View {
         VStack(alignment: .leading, spacing: 5) {
             Text(appLocalized: title)
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundColor(.white.opacity(0.50))
+                .foregroundColor(SettingsPanelTheme.secondaryText)
             Text(verbatim: value)
                 .font(.system(size: 16, weight: .bold, design: .rounded))
                 .foregroundColor(tint.opacity(0.95))
@@ -1458,14 +1462,14 @@ private struct AgentUsageRankingRow: View {
 
                 Text(verbatim: item.name)
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.88))
+                    .foregroundColor(SettingsPanelTheme.secondaryText)
                     .lineLimit(1)
 
                 Spacer(minLength: 8)
 
                 Text(verbatim: AgentUsageFormat.integer(item.count))
                     .font(.system(size: 12, weight: .bold, design: .rounded))
-                    .foregroundColor(.white.opacity(0.72))
+                    .foregroundColor(SettingsPanelTheme.secondaryText)
                     .monospacedDigit()
             }
 
@@ -1504,16 +1508,16 @@ private struct AgentUsageHeatmapView: View {
                 HStack(alignment: .lastTextBaseline, spacing: 8) {
                     Text(appLocalized: "活跃热力图")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.70))
+                        .foregroundColor(SettingsPanelTheme.secondaryText)
 
                     Text(appLocalized: "最近一年")
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(.white.opacity(0.42))
+                        .foregroundColor(SettingsPanelTheme.tertiaryText)
 
                     if days.allSatisfy({ $0.activityCount == 0 }) {
                         Text(appLocalized: "还没有活跃记录")
                             .font(.system(size: 11, weight: .medium))
-                            .foregroundColor(.white.opacity(0.40))
+                            .foregroundColor(SettingsPanelTheme.tertiaryText)
                     }
 
                     Spacer(minLength: 0)
@@ -1555,7 +1559,7 @@ private struct AgentUsageHeatmapView: View {
             ForEach(monthMarkers(for: weeks, layout: layout)) { marker in
                 Text(verbatim: marker.label)
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.62))
+                    .foregroundColor(SettingsPanelTheme.secondaryText)
                     .frame(width: marker.width, alignment: .leading)
                     .offset(x: marker.x)
             }
@@ -1594,7 +1598,7 @@ private struct AgentUsageHeatmapView: View {
 
             Text(appLocalized: "少")
                 .font(.system(size: 10, weight: .medium))
-                .foregroundColor(.white.opacity(0.42))
+                .foregroundColor(SettingsPanelTheme.tertiaryText)
             ForEach(0..<5, id: \.self) { level in
                 RoundedRectangle(cornerRadius: layout.cornerRadius, style: .continuous)
                     .fill(color(forLevel: level))
@@ -1602,7 +1606,7 @@ private struct AgentUsageHeatmapView: View {
             }
             Text(appLocalized: "多")
                 .font(.system(size: 10, weight: .medium))
-                .foregroundColor(.white.opacity(0.42))
+                .foregroundColor(SettingsPanelTheme.tertiaryText)
         }
         .frame(height: legendHeight)
     }
@@ -1738,10 +1742,10 @@ private struct AgentUsageEmptyLine: View {
         HStack(spacing: 8) {
             Image(systemName: "chart.xyaxis.line")
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(.white.opacity(0.34))
+                .foregroundColor(SettingsPanelTheme.tertiaryText)
             Text(appLocalized: title)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundColor(.white.opacity(0.46))
+                .foregroundColor(SettingsPanelTheme.tertiaryText)
             Spacer(minLength: 0)
         }
     }
@@ -1801,11 +1805,11 @@ private struct SettingsCategoryLoadingView: View {
 
                 Text(verbatim: loadingTitle)
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.88))
+                    .foregroundColor(SettingsPanelTheme.secondaryText)
 
                 Text(verbatim: loadingSubtitle)
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(.white.opacity(0.54))
+                    .foregroundColor(SettingsPanelTheme.secondaryText)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1860,12 +1864,25 @@ private struct SettingsGlassSurface: NSViewRepresentable {
     }
 }
 
+private enum SettingsPanelTheme {
+    static let windowBackground = Color(nsColor: .windowBackgroundColor)
+    static let sidebarBackground = Color(red: 0.93, green: 0.93, blue: 0.95)
+    static let contentBackground = Color(nsColor: .textBackgroundColor)
+    static let groupBackground = Color(red: 0.965, green: 0.965, blue: 0.975)
+    static let selectedRowBackground = Color.black.opacity(0.06)
+    static let rowDivider = Color.black.opacity(0.055)
+    static let cardStroke = Color.black.opacity(0.025)
+    static let primaryText = Color(nsColor: .labelColor)
+    static let secondaryText = Color(nsColor: .secondaryLabelColor)
+    static let tertiaryText = Color(nsColor: .tertiaryLabelColor)
+}
+
 private enum SettingsPanelMetrics {
     static let windowSize = AppSettings.defaultSettingsWindowSize
     static let windowMinSize = AppSettings.minimumSettingsWindowSize
     static let windowMaxSize = AppSettings.maximumSettingsWindowSize
     static let popoverSize = CGSize(width: 760, height: 620)
-    static let windowSidebarWidth: CGFloat = 236
+    static let windowSidebarWidth: CGFloat = SettingsWindowDefaults.sidebarWidth
     static let popoverSidebarWidth: CGFloat = 212
     static let windowContentTopInset: CGFloat = 0
     static let popoverContentTopInset: CGFloat = 0
@@ -1920,9 +1937,7 @@ private struct SettingsPanelContentView: View {
             )
         }
         .background(panelBackgroundColor)
-        .ignoresSafeArea()
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
         .environment(\.mascotAnimationsEnabled, arePreviewAnimationsActive)
         .onAppear {
             viewModel.refreshInitialState()
@@ -2129,7 +2144,7 @@ private struct SettingsPanelContentView: View {
     }
 
     private var panelBackgroundColor: Color {
-        .clear
+        SettingsPanelTheme.windowBackground
     }
 
     private var contentTopInset: CGFloat {
@@ -2145,24 +2160,33 @@ private struct SettingsPanelContentView: View {
         [
             SettingsSidebarSection(
                 title: nil,
-                categories: SettingsCategory.visibleCategories(labsUnlocked: settings.labsSettingsUnlocked)
+                categories: visibleCategories(in: [.general, .integration, .display, .sound, .analytics, .mascot])
+            ),
+            SettingsSidebarSection(
+                title: "高级",
+                categories: visibleCategories(in: [.shortcuts, .remote, .labs])
+            ),
+            SettingsSidebarSection(
+                title: "Ping Island",
+                categories: visibleCategories(in: [.about])
             )
-        ]
+        ].filter { !$0.categories.isEmpty }
+    }
+
+    private func visibleCategories(in preferredOrder: [SettingsCategory]) -> [SettingsCategory] {
+        let visible = Set(SettingsCategory.visibleCategories(labsUnlocked: settings.labsSettingsUnlocked))
+        return preferredOrder.filter { visible.contains($0) }
     }
 
     private var sidebar: some View {
         ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 18) {
-                if presentation == .window {
-                    sidebarWindowControls
-                }
-
+            VStack(alignment: .leading, spacing: 16) {
                 ForEach(sidebarSections) { section in
                     VStack(alignment: .leading, spacing: 8) {
                         if let title = section.title {
                             Text(appLocalized: title)
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundColor(.white.opacity(0.32))
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundColor(SettingsPanelTheme.tertiaryText)
                                 .padding(.horizontal, 12)
                         }
 
@@ -2186,100 +2210,27 @@ private struct SettingsPanelContentView: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 14)
+            .padding(.vertical, 16)
         }
         .padding(8)
         .background(
             UnevenRoundedRectangle(
-                topLeadingRadius: 24,
-                bottomLeadingRadius: 24,
+                topLeadingRadius: 14,
+                bottomLeadingRadius: 14,
                 bottomTrailingRadius: 0,
                 topTrailingRadius: 0,
                 style: .continuous
             )
-                .fill(Color.white.opacity(0.055))
-                .overlay {
-                    SettingsGlassSurface(material: .sidebar, blendingMode: .withinWindow)
-                        .clipShape(
-                            UnevenRoundedRectangle(
-                                topLeadingRadius: 24,
-                                bottomLeadingRadius: 24,
-                                bottomTrailingRadius: 0,
-                                topTrailingRadius: 0,
-                                style: .continuous
-                            )
-                        )
-                        .opacity(0.94)
-                }
-                .overlay {
-                    LinearGradient(
-                        colors: [
-                            Color.white.opacity(0.12),
-                            Color.white.opacity(0.04),
-                            Color.black.opacity(0.10)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                    .clipShape(
-                        UnevenRoundedRectangle(
-                            topLeadingRadius: 24,
-                            bottomLeadingRadius: 24,
-                            bottomTrailingRadius: 0,
-                            topTrailingRadius: 0,
-                            style: .continuous
-                        )
-                    )
-                }
-                .overlay(alignment: .topTrailing) {
-                    Circle()
-                        .fill(Color.white.opacity(0.16))
-                        .frame(width: 120, height: 120)
-                        .blur(radius: 36)
-                        .offset(x: 28, y: -26)
-                }
+                .fill(SettingsPanelTheme.sidebarBackground)
         )
-        .overlay(
-            UnevenRoundedRectangle(
-                topLeadingRadius: 24,
-                bottomLeadingRadius: 24,
-                bottomTrailingRadius: 0,
-                topTrailingRadius: 0,
-                style: .continuous
-            )
-                .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
-        )
-        .shadow(color: Color.black.opacity(0.20), radius: 24, y: 14)
-    }
-
-    private var sidebarWindowControls: some View {
-        HStack(spacing: 10) {
-            WindowControlButton(color: Color(red: 1.0, green: 0.37, blue: 0.36)) {
-                if let onClose {
-                    onClose()
-                } else {
-                    currentWindow?.performClose(nil)
-                }
-            }
-
-            WindowControlButton(color: Color(red: 1.0, green: 0.74, blue: 0.18)) {
-                if let onMinimize {
-                    onMinimize()
-                } else {
-                    currentWindow?.miniaturize(nil)
-                }
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 8)
-        .padding(.bottom, 2)
     }
 
     @ViewBuilder
     private var detail: some View {
         ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 18) {
+                categoryHeader
+
                 if loadingCategory == currentCategory {
                     SettingsCategoryLoadingView(category: currentCategory)
                 } else {
@@ -2308,8 +2259,8 @@ private struct SettingsPanelContentView: View {
                 }
             }
             .padding(.horizontal, 22)
-            .padding(.top, 24)
-            .padding(.bottom, 24)
+            .padding(.top, 18)
+            .padding(.bottom, 20)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .id(currentCategory)
@@ -2318,56 +2269,32 @@ private struct SettingsPanelContentView: View {
             UnevenRoundedRectangle(
                 topLeadingRadius: 0,
                 bottomLeadingRadius: 0,
-                bottomTrailingRadius: 26,
-                topTrailingRadius: 26,
+                bottomTrailingRadius: 14,
+                topTrailingRadius: 14,
                 style: .continuous
             )
-                .fill(Color.white.opacity(0.035))
-                .overlay {
-                    SettingsGlassSurface(material: .hudWindow, blendingMode: .withinWindow)
-                        .clipShape(
-                            UnevenRoundedRectangle(
-                                topLeadingRadius: 0,
-                                bottomLeadingRadius: 0,
-                                bottomTrailingRadius: 26,
-                                topTrailingRadius: 26,
-                                style: .continuous
-                            )
-                        )
-                        .opacity(0.96)
-                }
-                .overlay {
-                    LinearGradient(
-                        colors: [
-                            Color.white.opacity(0.11),
-                            Color.white.opacity(0.03),
-                            Color.black.opacity(0.05)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                    .clipShape(
-                        UnevenRoundedRectangle(
-                            topLeadingRadius: 0,
-                            bottomLeadingRadius: 0,
-                            bottomTrailingRadius: 26,
-                            topTrailingRadius: 26,
-                            style: .continuous
-                        )
-                    )
-                }
+                .fill(SettingsPanelTheme.contentBackground)
         )
-        .overlay(
-            UnevenRoundedRectangle(
-                topLeadingRadius: 0,
-                bottomLeadingRadius: 0,
-                bottomTrailingRadius: 26,
-                topTrailingRadius: 26,
-                style: .continuous
-            )
-                .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
-        )
-        .shadow(color: Color.black.opacity(0.16), radius: 24, y: 14)
+    }
+
+    private var categoryHeader: some View {
+        HStack(spacing: 12) {
+            Image(systemName: currentCategory.icon)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundColor(.white)
+                .frame(width: 24, height: 24)
+                .background(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(currentCategory.tint)
+                )
+
+            Text(appLocalized: currentCategory.title)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundColor(SettingsPanelTheme.primaryText)
+
+            Spacer(minLength: 0)
+        }
+        .padding(.bottom, 6)
     }
 
     private var currentCategory: SettingsCategory {
@@ -2526,7 +2453,7 @@ private struct SettingsPanelContentView: View {
                 } accessory: {
                     Image(systemName: "power")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.72))
+                        .foregroundColor(SettingsPanelTheme.secondaryText)
                 }
             }
         }
@@ -2834,7 +2761,7 @@ private struct SettingsPanelContentView: View {
 
             let hookProfiles = viewModel.visibleHookProfiles
             if !hookProfiles.isEmpty {
-                SettingsSectionCard(title: "Hooks 管理") {
+                SettingsSectionCard(title: "CLI Hooks") {
                     let profiles = hookProfiles
                     ForEach(Array(profiles.enumerated()), id: \.element.id) { index, profile in
                         HookManagementLine(
@@ -2896,7 +2823,7 @@ private struct SettingsPanelContentView: View {
                                 Text(appLocalized: "添加自定义配置")
                                     .font(.system(size: 12, weight: .semibold))
                             }
-                            .foregroundColor(.white.opacity(0.7))
+                            .foregroundColor(SettingsPanelTheme.secondaryText)
                             .padding(.vertical, 4)
                             .contentShape(Rectangle())
                         }
@@ -3019,7 +2946,7 @@ private struct SettingsPanelContentView: View {
                 ) {
                     Image(systemName: "lock.shield")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.5))
+                        .foregroundColor(SettingsPanelTheme.secondaryText)
                 }
             }
 
@@ -3051,7 +2978,7 @@ private struct SettingsPanelContentView: View {
                     } accessory: {
                         Image(systemName: "doc.text.magnifyingglass")
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.5))
+                            .foregroundColor(SettingsPanelTheme.secondaryText)
                     }
                 }
             }
@@ -3064,7 +2991,7 @@ private struct SettingsPanelContentView: View {
                 } accessory: {
                     Image(systemName: "arrow.up.right.square")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.5))
+                        .foregroundColor(SettingsPanelTheme.secondaryText)
                 }
 
                 SettingsLineDivider()
@@ -3082,7 +3009,7 @@ private struct SettingsPanelContentView: View {
                     } else {
                         Image(systemName: "square.and.arrow.up")
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.5))
+                            .foregroundColor(SettingsPanelTheme.secondaryText)
                     }
                 }
             }
@@ -3096,10 +3023,10 @@ private struct SettingsPanelContentView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Text(appLocalized: "还没有添加任何远程主机")
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundColor(.white)
+                            .foregroundColor(SettingsPanelTheme.primaryText)
                         Text(appLocalized: "添加后，Island 会通过 SSH 安装远程 bridge、改写远程 hooks，并建立一个双向转发通道。")
                             .font(.system(size: 12, weight: .medium))
-                            .foregroundColor(.white.opacity(0.58))
+                            .foregroundColor(SettingsPanelTheme.secondaryText)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.horizontal, 18)
@@ -3151,7 +3078,7 @@ private struct SettingsPanelContentView: View {
                             Text(appLocalized: "添加远程主机")
                                 .font(.system(size: 12, weight: .semibold))
                         }
-                        .foregroundColor(.white.opacity(0.7))
+                        .foregroundColor(SettingsPanelTheme.secondaryText)
                         .padding(.vertical, 4)
                         .contentShape(Rectangle())
                     }
@@ -3164,7 +3091,7 @@ private struct SettingsPanelContentView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text(appLocalized: "说明")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(.white)
+                    .foregroundColor(SettingsPanelTheme.primaryText)
 
                 VStack(alignment: .leading, spacing: 10) {
                     Text(appLocalized: "添加远程主机后，Island 会通过 SSH 检查环境、安装远程 bridge，并配置 Hooks。")
@@ -3172,7 +3099,7 @@ private struct SettingsPanelContentView: View {
                     Text(appLocalized: "如果不再需要远端集成，可在这里直接卸载 bridge；这会删除远端 `~/.ping-island` 并撤回 Island 托管的 hooks。")
                 }
                 .font(.system(size: 13, weight: .medium))
-                .foregroundColor(.white.opacity(0.62))
+                .foregroundColor(SettingsPanelTheme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -3330,7 +3257,7 @@ private struct SettingsPanelContentView: View {
         case .idle, .error:
             Image(systemName: "arrow.right.circle.fill")
                 .font(.system(size: 18))
-                .foregroundColor(.white.opacity(0.55))
+                .foregroundColor(SettingsPanelTheme.secondaryText)
         }
     }
 
@@ -3378,32 +3305,14 @@ private struct SidebarItemView: View {
         HStack(spacing: 10) {
             ZStack(alignment: .topTrailing) {
                 Image(systemName: category.icon)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(.white.opacity(isSelected ? 0.95 : 1))
-                    .frame(width: 24, height: 24)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(.white)
+                    .frame(width: 22, height: 22)
                     .background(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(
-                                isSelected
-                                ? LinearGradient(
-                                    colors: [
-                                        category.tint.opacity(0.95),
-                                        category.tint.opacity(0.60)
-                                    ],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                                : LinearGradient(
-                                    colors: [
-                                        category.tint.opacity(0.92),
-                                        category.tint.opacity(0.74)
-                                    ],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .fill(category.tint)
                     )
-                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
 
                 if showsNoticeDot {
                     Circle()
@@ -3418,51 +3327,21 @@ private struct SidebarItemView: View {
                 }
             }
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(appLocalized: category.title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(.white.opacity(isSelected ? 0.94 : 0.80))
-                    .lineLimit(1)
-
-                Text(appLocalized: category.subtitle)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundColor(.white.opacity(isSelected ? 0.60 : 0.42))
-                    .lineLimit(1)
-            }
+            Text(appLocalized: category.title)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundColor(SettingsPanelTheme.primaryText)
+                .lineLimit(1)
 
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 9)
+        .padding(.horizontal, 11)
+        .padding(.vertical, 8)
         .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(isSelected ? Color.white.opacity(0.12) : Color.white.opacity(0.02))
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(isSelected ? SettingsPanelTheme.selectedRowBackground : Color.clear)
         )
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Color.white.opacity(isSelected ? 0.10 : 0.04), lineWidth: 1)
-        )
-        .shadow(color: isSelected ? category.tint.opacity(0.18) : .clear, radius: 14, y: 8)
-        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-    }
-}
-
-private struct WindowControlButton: View {
-    let color: Color
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Circle()
-                .fill(color)
-                .frame(width: 12, height: 12)
-                .overlay(
-                    Circle()
-                        .strokeBorder(Color.black.opacity(0.18), lineWidth: 0.5)
-                )
-        }
-        .buttonStyle(.plain)
+        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 }
 
@@ -3491,8 +3370,8 @@ private struct SettingsSectionCard<Content: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center, spacing: 12) {
                 Text(appLocalized: title)
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundColor(.white)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(SettingsPanelTheme.primaryText)
 
                 Spacer(minLength: 12)
 
@@ -3506,33 +3385,9 @@ private struct SettingsSectionCard<Content: View>: View {
                 content
             }
             .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(Color.white.opacity(0.045))
-                    .overlay(
-                        SettingsGlassSurface(material: .hudWindow, blendingMode: .withinWindow)
-                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                            .opacity(0.96)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .fill(
-                                LinearGradient(
-                                    colors: [
-                                        Color.white.opacity(0.08),
-                                        Color.white.opacity(0.025),
-                                        Color.black.opacity(0.04)
-                                    ],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
-                    )
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(SettingsPanelTheme.groupBackground)
             )
-            .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.11), lineWidth: 1)
-            )
-            .shadow(color: Color.black.opacity(0.16), radius: 18, y: 10)
         }
     }
 }
@@ -3540,7 +3395,7 @@ private struct SettingsSectionCard<Content: View>: View {
 private struct SettingsLineDivider: View {
     var body: some View {
         Divider()
-            .overlay(Color.white.opacity(0.10))
+            .overlay(SettingsPanelTheme.rowDivider)
             .padding(.horizontal, 18)
     }
 }
@@ -3559,109 +3414,86 @@ private struct HookManagementLine: View {
     let uninstallAction: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .center, spacing: 14) {
-                HookManagementIcon(profile: profile)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(appLocalized: title)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(.white)
-
-                    Text(appLocalized: subtitle)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(.white.opacity(0.58))
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    if let noticeMessage {
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Circle()
-                                .fill(TerminalColors.amber)
-                                .frame(width: 6, height: 6)
-                                .alignmentGuide(.firstTextBaseline) { context in
-                                    context[VerticalAlignment.center]
-                                }
-
-                            Text(verbatim: noticeMessage)
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundColor(TerminalColors.amber.opacity(0.92))
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .padding(.top, 2)
-                    }
-                }
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(alignment: .center, spacing: 12) {
+                Text(appLocalized: title)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundColor(SettingsPanelTheme.primaryText)
+                    .lineLimit(1)
 
                 Spacer(minLength: 12)
 
-                Text(appLocalized: isInstalled ? "已安装" : "未安装")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundColor(isInstalled ? tint : .white.opacity(0.65))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill((isInstalled ? tint : .white).opacity(isInstalled ? 0.18 : 0.08))
-                    )
-                    .overlay(
-                        Capsule(style: .continuous)
-                            .strokeBorder((isInstalled ? tint : .white).opacity(isInstalled ? 0.28 : 0.12), lineWidth: 1)
-                    )
-            }
+                HookStatusBadge(
+                    isInstalled: isInstalled
+                )
 
-            HStack(spacing: 10) {
-                if isInstalled {
-                    if supportsEventSelection {
+                HStack(spacing: 7) {
+                    if isInstalled {
+                        if supportsEventSelection {
+                            HookManagementButton(
+                                title: "配置",
+                                tint: tint,
+                                isDisabled: isReinstalling,
+                                action: configureAction
+                            )
+                        }
                         HookManagementButton(
-                            title: "配置",
-                            tint: tint,
+                            title: "目录",
+                            tint: TerminalColors.blue,
                             isDisabled: isReinstalling,
-                            action: configureAction
+                            action: openConfigurationDirectoryAction
+                        )
+                        HookManagementButton(
+                            title: isReinstalling ? "修复中..." : "修复",
+                            tint: TerminalColors.amber,
+                            isLoading: isReinstalling,
+                            isDisabled: isReinstalling,
+                            action: reinstallAction
+                        )
+                        HookManagementButton(
+                            title: "卸载",
+                            tint: TerminalColors.red,
+                            isDisabled: isReinstalling,
+                            action: uninstallAction
+                        )
+                    } else {
+                        HookManagementButton(
+                            title: "修复",
+                            tint: TerminalColors.amber,
+                            isDisabled: isReinstalling,
+                            action: installAction
                         )
                     }
-                    HookManagementButton(
-                        title: "打开配置目录",
-                        tint: TerminalColors.blue,
-                        isDisabled: isReinstalling,
-                        action: openConfigurationDirectoryAction
-                    )
-                    HookManagementButton(
-                        title: isReinstalling ? "重新安装中..." : "重新安装",
-                        tint: tint,
-                        isLoading: isReinstalling,
-                        isDisabled: isReinstalling,
-                        action: reinstallAction
-                    )
-                    HookManagementButton(
-                        title: "卸载",
-                        tint: TerminalColors.amber,
-                        isDisabled: isReinstalling,
-                        action: uninstallAction
-                    )
-                } else {
-                    HookManagementButton(
-                        title: "安装",
-                        tint: tint,
-                        isDisabled: isReinstalling,
-                        action: installAction
-                    )
+                }
+            }
+
+            if let noticeMessage {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundColor(TerminalColors.amber)
+
+                    Text(verbatim: noticeMessage)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundColor(TerminalColors.amber.opacity(0.92))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
             if let reinstallFeedback {
                 HStack(spacing: 8) {
                     Image(systemName: reinstallFeedback.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                        .font(.system(size: 12, weight: .bold))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundColor(reinstallFeedback.isError ? TerminalColors.amber : TerminalColors.green)
 
                     Text(reinstallFeedback.message)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.76))
+                        .font(.system(size: 11, weight: .regular))
+                        .foregroundColor(SettingsPanelTheme.secondaryText)
                 }
-                .padding(.horizontal, 2)
             }
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 14)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -3669,12 +3501,25 @@ private struct HookManagementLine: View {
         profile.title
     }
 
-    private var subtitle: String {
-        profile.subtitle
-    }
-
     private var tint: Color {
         brandTint(profile.brand)
+    }
+}
+
+private struct HookStatusBadge: View {
+    let isInstalled: Bool
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: isInstalled ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundColor(isInstalled ? TerminalColors.green : TerminalColors.amber)
+
+            Text(appLocalized: isInstalled ? "已激活" : "未安装")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundColor(isInstalled ? SettingsPanelTheme.secondaryText : TerminalColors.amber)
+        }
+        .fixedSize()
     }
 }
 
@@ -3690,7 +3535,7 @@ private struct CustomHookInstallationLine: View {
                 } else {
                     Image(systemName: "folder.badge.gearshape")
                         .font(.system(size: 18, weight: .bold))
-                        .foregroundColor(.white)
+                        .foregroundColor(SettingsPanelTheme.primaryText)
                         .frame(width: 34, height: 34)
                         .background(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -3701,11 +3546,11 @@ private struct CustomHookInstallationLine: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         Text(appLocalized: installation.profileTitle)
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundColor(.white)
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundColor(SettingsPanelTheme.primaryText)
 
                         Text(appLocalized: "自定义")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(.system(size: 10, weight: .medium))
                             .foregroundColor(TerminalColors.blue)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -3717,7 +3562,7 @@ private struct CustomHookInstallationLine: View {
 
                     Text(installation.customPath)
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(.white.opacity(0.5))
+                        .foregroundColor(SettingsPanelTheme.secondaryText)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
@@ -3725,7 +3570,7 @@ private struct CustomHookInstallationLine: View {
                 Spacer(minLength: 12)
 
                 Text(appLocalized: "已安装")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.system(size: 11, weight: .medium))
                     .foregroundColor(TerminalColors.green)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
@@ -3772,13 +3617,13 @@ private struct CustomHookInstallSheet: View {
         VStack(alignment: .leading, spacing: 20) {
             Text(appLocalized: "添加自定义 Hook 配置")
                 .font(.system(size: 16, weight: .bold))
-                .foregroundColor(.white)
+                .foregroundColor(SettingsPanelTheme.primaryText)
 
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(appLocalized: "选择应用")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.7))
+                        .foregroundColor(SettingsPanelTheme.secondaryText)
 
                     Picker("", selection: $selectedProfileID) {
                         Text(appLocalized: "请选择...").tag("")
@@ -3793,13 +3638,13 @@ private struct CustomHookInstallSheet: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(appLocalized: "安装目录")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.7))
+                        .foregroundColor(SettingsPanelTheme.secondaryText)
 
                     HStack(spacing: 8) {
                         TextField("", text: $customPath, prompt: Text(verbatim: installPathPlaceholder))
                             .textFieldStyle(.plain)
                             .font(.system(size: 12, weight: .medium, design: .monospaced))
-                            .foregroundColor(.white)
+                            .foregroundColor(SettingsPanelTheme.primaryText)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 8)
                             .background(
@@ -3814,7 +3659,7 @@ private struct CustomHookInstallSheet: View {
                         Button(action: selectDirectory) {
                             Text(appLocalized: "选择目录")
                                 .font(.system(size: 12, weight: .semibold))
-                                .foregroundColor(.white.opacity(0.8))
+                                .foregroundColor(SettingsPanelTheme.secondaryText)
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 8)
                                 .background(
@@ -3832,7 +3677,7 @@ private struct CustomHookInstallSheet: View {
                     if let resolvedFileName {
                         Text(resolvedInstallTargetDescription(resolvedFileName: resolvedFileName))
                             .font(.system(size: 10, weight: .medium, design: .monospaced))
-                            .foregroundColor(.white.opacity(0.4))
+                            .foregroundColor(SettingsPanelTheme.tertiaryText)
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
@@ -3840,7 +3685,7 @@ private struct CustomHookInstallSheet: View {
                     if let installHint {
                         Text(verbatim: installHint)
                             .font(.system(size: 10, weight: .medium))
-                            .foregroundColor(.white.opacity(0.45))
+                            .foregroundColor(SettingsPanelTheme.tertiaryText)
                     }
                 }
             }
@@ -3851,7 +3696,7 @@ private struct CustomHookInstallSheet: View {
                 Button(action: onDismiss) {
                     Text(appLocalized: "取消")
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.7))
+                        .foregroundColor(SettingsPanelTheme.secondaryText)
                         .padding(.horizontal, 18)
                         .padding(.vertical, 8)
                         .background(
@@ -3887,7 +3732,7 @@ private struct CustomHookInstallSheet: View {
         .padding(24)
         .frame(width: 460)
         .background(Color(nsColor: .windowBackgroundColor))
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
     }
 
     private var resolvedFileName: String? {
@@ -4040,7 +3885,7 @@ private struct HookInstallOptionsSheet: View {
         .padding(24)
         .frame(width: 520)
         .background(Color(nsColor: .windowBackgroundColor))
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
     }
 
     private var header: some View {
@@ -4050,11 +3895,11 @@ private struct HookInstallOptionsSheet: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: profile.title)
                     .font(.system(size: 16, weight: .bold))
-                    .foregroundColor(.white)
+                    .foregroundColor(SettingsPanelTheme.primaryText)
 
                 Text(appLocalized: headerSubtitle)
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.white.opacity(0.6))
+                    .foregroundColor(SettingsPanelTheme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -4096,7 +3941,7 @@ private struct HookInstallOptionsSheet: View {
                     if !events.isEmpty {
                         Text(appLocalized: category.title)
                             .font(.system(size: 11, weight: .bold))
-                            .foregroundColor(.white.opacity(0.5))
+                            .foregroundColor(SettingsPanelTheme.secondaryText)
                             .padding(.horizontal, 14)
                             .padding(.top, 12)
                             .padding(.bottom, 4)
@@ -4123,7 +3968,7 @@ private struct HookInstallOptionsSheet: View {
         } label: {
             Text(appLocalized: "高级 — 按事件单独配置")
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(.white.opacity(0.78))
+                .foregroundColor(SettingsPanelTheme.secondaryText)
         }
         .tint(.white.opacity(0.6))
     }
@@ -4132,7 +3977,7 @@ private struct HookInstallOptionsSheet: View {
         HStack(spacing: 12) {
             Text(appLocalized: footerHint)
                 .font(.system(size: 10, weight: .medium))
-                .foregroundColor(.white.opacity(0.4))
+                .foregroundColor(SettingsPanelTheme.tertiaryText)
                 .fixedSize(horizontal: false, vertical: true)
 
             Spacer()
@@ -4140,7 +3985,7 @@ private struct HookInstallOptionsSheet: View {
             Button(action: onDismiss) {
                 Text(appLocalized: "取消")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.7))
+                    .foregroundColor(SettingsPanelTheme.secondaryText)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 8)
                     .background(
@@ -4247,7 +4092,7 @@ private struct CategoryToggleRow: View {
         HStack(alignment: .center, spacing: 14) {
             Image(systemName: category.iconSymbolName)
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(.white.opacity(0.78))
+                .foregroundColor(SettingsPanelTheme.secondaryText)
                 .frame(width: 28, height: 28)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -4257,10 +4102,10 @@ private struct CategoryToggleRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(appLocalized: category.title)
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(.white)
+                    .foregroundColor(SettingsPanelTheme.primaryText)
                 Text(appLocalized: category.subtitle)
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.white.opacity(0.55))
+                    .foregroundColor(SettingsPanelTheme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -4289,7 +4134,7 @@ private struct CategoryToggleRow: View {
         case .off:
             Image(systemName: "circle")
                 .font(.system(size: 22, weight: .semibold))
-                .foregroundColor(.white.opacity(0.3))
+                .foregroundColor(SettingsPanelTheme.tertiaryText)
         }
     }
 }
@@ -4303,12 +4148,12 @@ private struct EventToggleRow: View {
         HStack(alignment: .center, spacing: 12) {
             Text(verbatim: event.name)
                 .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                .foregroundColor(.white.opacity(0.86))
+                .foregroundColor(SettingsPanelTheme.secondaryText)
 
             if let timeout = event.timeout {
                 Text(verbatim: "\(timeout)s")
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
-                    .foregroundColor(.white.opacity(0.45))
+                    .foregroundColor(SettingsPanelTheme.tertiaryText)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
                     .background(
@@ -4360,7 +4205,7 @@ private struct RemoteHostManagementLine: View {
             HStack(alignment: .center, spacing: 14) {
                 Image(systemName: "network")
                     .font(.system(size: 18, weight: .bold))
-                    .foregroundColor(.white)
+                    .foregroundColor(SettingsPanelTheme.primaryText)
                     .frame(width: 34, height: 34)
                     .background(
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -4370,11 +4215,11 @@ private struct RemoteHostManagementLine: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         Text(endpoint.resolvedTitle)
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundColor(.white)
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundColor(SettingsPanelTheme.primaryText)
 
                         Text(appLocalized: runtimeState.phase.titleKey)
-                            .font(.system(size: 10, weight: .bold))
+                            .font(.system(size: 10, weight: .medium))
                             .foregroundColor(statusTint)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -4394,21 +4239,21 @@ private struct RemoteHostManagementLine: View {
                                 Image(systemName: "arrow.up.right.square")
                                     .font(.system(size: 9, weight: .semibold))
                             }
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundColor(.white.opacity(0.52))
+                            .font(.system(size: 11, weight: .regular))
+                            .foregroundColor(SettingsPanelTheme.secondaryText)
                         }
                         .buttonStyle(.plain)
                     } else {
                         Text(endpoint.sshTarget)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundColor(.white.opacity(0.52))
+                            .font(.system(size: 11, weight: .regular))
+                            .foregroundColor(SettingsPanelTheme.secondaryText)
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
 
                     Text(detailText)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(.white.opacity(0.60))
+                        .font(.system(size: 11, weight: .regular))
+                        .foregroundColor(SettingsPanelTheme.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -4582,7 +4427,7 @@ private struct AddRemoteHostSheet: View {
         VStack(alignment: .leading, spacing: 20) {
             Text(appLocalized: "添加远程主机")
                 .font(.system(size: 16, weight: .bold))
-                .foregroundColor(.white)
+                .foregroundColor(SettingsPanelTheme.primaryText)
 
                 VStack(alignment: .leading, spacing: 14) {
                 remoteField(title: "显示名称（可选）", placeholder: "例如 GPU Box", text: $displayName)
@@ -4592,12 +4437,12 @@ private struct AddRemoteHostSheet: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(appLocalized: "密码（可选）")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.7))
+                        .foregroundColor(SettingsPanelTheme.secondaryText)
 
                     SecureField("", text: $password, prompt: Text(appLocalized: "连接成功后后续可直接重连"))
                         .textFieldStyle(.plain)
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(.white)
+                        .foregroundColor(SettingsPanelTheme.primaryText)
                         .submitLabel(.go)
                         .onSubmit {
                             addAndConnect()
@@ -4628,7 +4473,7 @@ private struct AddRemoteHostSheet: View {
                 Button(action: onDismiss) {
                     Text(appLocalized: "取消")
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.7))
+                        .foregroundColor(SettingsPanelTheme.secondaryText)
                         .padding(.horizontal, 18)
                         .padding(.vertical, 8)
                         .background(
@@ -4665,7 +4510,7 @@ private struct AddRemoteHostSheet: View {
         .padding(24)
         .frame(width: 460)
         .background(Color(nsColor: .windowBackgroundColor))
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
     }
 
     @ViewBuilder
@@ -4673,12 +4518,12 @@ private struct AddRemoteHostSheet: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(appLocalized: title)
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(.white.opacity(0.7))
+                .foregroundColor(SettingsPanelTheme.secondaryText)
 
             TextField("", text: text, prompt: Text(appLocalized: placeholder))
                 .textFieldStyle(.plain)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundColor(.white)
+                .foregroundColor(SettingsPanelTheme.primaryText)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
                 .background(
@@ -4746,7 +4591,7 @@ private struct RemotePasswordPromptSheet: View {
         VStack(alignment: .leading, spacing: 20) {
             Text(verbatim: AppLocalization.format(request.action.titleFormat, request.endpoint.resolvedTitle))
                 .font(.system(size: 16, weight: .bold))
-                .foregroundColor(.white)
+                .foregroundColor(SettingsPanelTheme.primaryText)
 
             if let sshURL = request.endpoint.sshURL {
                 Link(destination: sshURL) {
@@ -4759,19 +4604,19 @@ private struct RemotePasswordPromptSheet: View {
                             .font(.system(size: 9, weight: .semibold))
                     }
                     .font(.system(size: 12, weight: .medium, design: .monospaced))
-                    .foregroundColor(.white.opacity(0.56))
+                    .foregroundColor(SettingsPanelTheme.secondaryText)
                 }
                 .buttonStyle(.plain)
             } else {
                 Text(request.endpoint.sshTarget)
                     .font(.system(size: 12, weight: .medium, design: .monospaced))
-                    .foregroundColor(.white.opacity(0.56))
+                    .foregroundColor(SettingsPanelTheme.secondaryText)
             }
 
             SecureField("", text: $password, prompt: Text(appLocalized: "输入 SSH 密码"))
                 .textFieldStyle(.plain)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundColor(.white)
+                .foregroundColor(SettingsPanelTheme.primaryText)
                 .submitLabel(.go)
                 .onSubmit {
                     submitPassword()
@@ -4793,7 +4638,7 @@ private struct RemotePasswordPromptSheet: View {
                 Button(action: onDismiss) {
                     Text(appLocalized: "取消")
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.7))
+                        .foregroundColor(SettingsPanelTheme.secondaryText)
                         .padding(.horizontal, 18)
                         .padding(.vertical, 8)
                         .background(
@@ -4830,7 +4675,7 @@ private struct RemotePasswordPromptSheet: View {
         .padding(24)
         .frame(width: 420)
         .background(Color(nsColor: .windowBackgroundColor))
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
     }
 
     private func submitPassword() {
@@ -4863,29 +4708,29 @@ private struct IDEExtensionManagementLine: View {
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(appLocalized: profile.title)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(.white)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(SettingsPanelTheme.primaryText)
 
                     Text(appLocalized: profile.subtitle)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(.white.opacity(0.58))
+                        .font(.system(size: 11, weight: .regular))
+                        .foregroundColor(SettingsPanelTheme.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
                 Spacer(minLength: 12)
 
                 Text(appLocalized: isInstalled ? "已安装" : "未安装")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundColor(isInstalled ? tint : .white.opacity(0.65))
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(isInstalled ? tint : SettingsPanelTheme.secondaryText)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
                     .background(
                         Capsule(style: .continuous)
-                            .fill((isInstalled ? tint : .white).opacity(isInstalled ? 0.18 : 0.08))
+                            .fill(isInstalled ? tint.opacity(0.16) : Color.black.opacity(0.05))
                     )
                     .overlay(
                         Capsule(style: .continuous)
-                            .strokeBorder((isInstalled ? tint : .white).opacity(isInstalled ? 0.28 : 0.12), lineWidth: 1)
+                            .strokeBorder(isInstalled ? tint.opacity(0.28) : SettingsPanelTheme.cardStroke, lineWidth: 1)
                     )
             }
 
@@ -4901,8 +4746,8 @@ private struct IDEExtensionManagementLine: View {
 
             if !isInstalled {
                 Text(appLocalized: "安装完成后，如编辑器尚未识别扩展，请重启对应 IDE 再点击“授权”。")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.white.opacity(0.44))
+                    .font(.system(size: 11, weight: .regular))
+                    .foregroundColor(SettingsPanelTheme.tertiaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -4953,11 +4798,11 @@ private struct SettingsClientIcon: View {
         } else {
             Image(systemName: iconSymbolName)
                 .font(.system(size: 18, weight: .bold))
-                .foregroundColor(.white)
+                .foregroundColor(SettingsPanelTheme.primaryText)
                 .frame(width: 34, height: 34)
                 .background(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Color.white.opacity(0.08))
+                        .fill(Color.black.opacity(0.06))
                 )
         }
     }
@@ -4996,11 +4841,11 @@ private struct LabsEmptyStateView: View {
             VStack(alignment: .center, spacing: 6) {
                 Text("暂无可用实验")
                     .font(.system(size: 14, weight: .bold))
-                    .foregroundColor(.white)
+                    .foregroundColor(SettingsPanelTheme.primaryText)
 
                 Text("实验室主要承载一些试验性特性，稳定性不做保障。当前没有开放中的实验项目。")
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.white.opacity(0.58))
+                    .foregroundColor(SettingsPanelTheme.secondaryText)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -5047,18 +4892,18 @@ private struct HookManagementButton: View {
                 }
 
                 Text(appLocalized: title)
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundColor(.white)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(SettingsPanelTheme.primaryText)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
             .background(
                 Capsule(style: .continuous)
-                    .fill(tint.opacity(0.22))
+                    .fill(tint.opacity(0.16))
             )
             .overlay(
                 Capsule(style: .continuous)
-                    .strokeBorder(tint.opacity(0.34), lineWidth: 1)
+                    .strokeBorder(tint.opacity(0.18), lineWidth: 1)
             )
         }
         .buttonStyle(.plain)
@@ -5076,8 +4921,8 @@ private struct SettingsToggleLine: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .center, spacing: 16) {
                 Text(appLocalized: title)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(.white)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundColor(SettingsPanelTheme.primaryText)
 
                 Spacer(minLength: 12)
 
@@ -5088,13 +4933,13 @@ private struct SettingsToggleLine: View {
 
             if let subtitle {
                 Text(appLocalized: subtitle)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.white.opacity(0.58))
+                    .font(.system(size: 11, weight: .regular))
+                    .foregroundColor(SettingsPanelTheme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(.horizontal, 18)
-        .padding(.vertical, 14)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.clear)
     }
@@ -5126,8 +4971,8 @@ private struct SettingsInfoLine<Accessory: View>: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .center, spacing: 16) {
                 Text(appLocalized: title)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(.white)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundColor(SettingsPanelTheme.primaryText)
 
                 Spacer(minLength: 12)
 
@@ -5136,13 +4981,13 @@ private struct SettingsInfoLine<Accessory: View>: View {
 
             if let subtitle {
                 Text(appLocalized: subtitle)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.white.opacity(0.58))
+                    .font(.system(size: 11, weight: .regular))
+                    .foregroundColor(SettingsPanelTheme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(.horizontal, 18)
-        .padding(.vertical, 14)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -5159,8 +5004,8 @@ private struct SoundPackSourceInfoLine<Accessory: View>: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 16) {
                 Text(appLocalized: "当前主题包")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(.white)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundColor(SettingsPanelTheme.primaryText)
 
                 Spacer(minLength: 12)
 
@@ -5168,8 +5013,8 @@ private struct SoundPackSourceInfoLine<Accessory: View>: View {
             }
 
             Text(appLocalized: "自动扫描以下目录，也支持手动导入本地目录。")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundColor(.white.opacity(0.58))
+                .font(.system(size: 11, weight: .regular))
+                .foregroundColor(SettingsPanelTheme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
 
             VStack(alignment: .leading, spacing: 6) {
@@ -5179,7 +5024,7 @@ private struct SoundPackSourceInfoLine<Accessory: View>: View {
             }
         }
         .padding(.horizontal, 18)
-        .padding(.vertical, 14)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -5195,13 +5040,13 @@ private struct SettingsActionLine<Accessory: View>: View {
             HStack(alignment: .center, spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(appLocalized: title)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(.white)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(SettingsPanelTheme.primaryText)
 
                     if let subtitle {
                         Text(appLocalized: subtitle)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundColor(.white.opacity(0.58))
+                            .font(.system(size: 11, weight: .regular))
+                            .foregroundColor(SettingsPanelTheme.secondaryText)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -5212,7 +5057,7 @@ private struct SettingsActionLine<Accessory: View>: View {
                     .frame(minWidth: 36, minHeight: 36, alignment: .center)
             }
             .padding(.horizontal, 18)
-            .padding(.vertical, 14)
+            .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
@@ -5229,8 +5074,8 @@ private struct SoundPackImportActionLine<Accessory: View>: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .center, spacing: 16) {
                     Text(appLocalized: "导入本地主题包")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(.white)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(SettingsPanelTheme.primaryText)
 
                     Spacer(minLength: 12)
 
@@ -5238,20 +5083,20 @@ private struct SoundPackImportActionLine<Accessory: View>: View {
                 }
 
                 Text(appLocalized: "选择一个本地目录，导入后会加入可选列表。")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.white.opacity(0.58))
+                    .font(.system(size: 11, weight: .regular))
+                    .foregroundColor(SettingsPanelTheme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
 
                 VStack(alignment: .leading, spacing: 5) {
                     Text(appLocalized: "目录内需要包含以下清单文件")
                         .font(.system(size: 10, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.42))
+                        .foregroundColor(SettingsPanelTheme.tertiaryText)
 
                     SettingsCodeCapsule(text: "openpeon.json", systemImage: "doc.text")
                 }
             }
             .padding(.horizontal, 18)
-            .padding(.vertical, 14)
+            .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
@@ -5267,11 +5112,11 @@ private struct SettingsCodeCapsule: View {
         HStack(spacing: 8) {
             Image(systemName: systemImage)
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundColor(.white.opacity(0.42))
+                .foregroundColor(SettingsPanelTheme.tertiaryText)
 
             Text(text)
                 .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                .foregroundColor(.white.opacity(0.74))
+                .foregroundColor(SettingsPanelTheme.secondaryText)
                 .lineLimit(1)
                 .truncationMode(.middle)
         }
@@ -5280,11 +5125,11 @@ private struct SettingsCodeCapsule: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.white.opacity(0.05))
+                .fill(Color.black.opacity(0.04))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+                .strokeBorder(SettingsPanelTheme.cardStroke, lineWidth: 1)
         )
     }
 }
@@ -5296,17 +5141,17 @@ private struct SettingsValueLine: View {
     var body: some View {
         HStack(spacing: 16) {
             Text(appLocalized: title)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(.white)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundColor(SettingsPanelTheme.primaryText)
 
             Spacer(minLength: 12)
 
             Text(value)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundColor(.white.opacity(0.72))
+                .font(.system(size: 13, weight: .regular))
+                .foregroundColor(SettingsPanelTheme.secondaryText)
         }
         .padding(.horizontal, 18)
-        .padding(.vertical, 14)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -5324,20 +5169,20 @@ private struct SettingsSliderLine: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 16) {
                 Text(appLocalized: title)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(.white)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundColor(SettingsPanelTheme.primaryText)
 
                 Spacer(minLength: 12)
 
                 Text(format(value))
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.72))
+                    .font(.system(size: 12, weight: .regular))
+                    .foregroundColor(SettingsPanelTheme.secondaryText)
             }
 
             if let subtitle {
                 Text(appLocalized: subtitle)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.white.opacity(0.58))
+                    .font(.system(size: 11, weight: .regular))
+                    .foregroundColor(SettingsPanelTheme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -5348,14 +5193,14 @@ private struct SettingsSliderLine: View {
                 HStack(spacing: 0) {
                     ForEach(0..<17, id: \.self) { _ in
                         Capsule()
-                            .fill(Color.white.opacity(0.28))
+                            .fill(Color.black.opacity(0.18))
                             .frame(width: 1, height: 6)
 
                         Spacer(minLength: 0)
                     }
 
                     Capsule()
-                        .fill(Color.white.opacity(0.28))
+                        .fill(Color.black.opacity(0.18))
                         .frame(width: 1, height: 6)
                 }
                 .padding(.horizontal, 6)
@@ -5397,12 +5242,12 @@ private struct ShortcutRecorderControl: View {
             HStack(alignment: .top, spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(appLocalized: action.title)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(.white)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(SettingsPanelTheme.primaryText)
 
                     Text(appLocalized: action.subtitle)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(.white.opacity(0.58))
+                        .font(.system(size: 11, weight: .regular))
+                        .foregroundColor(SettingsPanelTheme.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -5413,16 +5258,16 @@ private struct ShortcutRecorderControl: View {
 
             HStack(alignment: .center, spacing: 8) {
                 Text(appLocalized: "当前键位")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundColor(.white.opacity(0.40))
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundColor(SettingsPanelTheme.tertiaryText)
 
                 if let shortcut {
                     ShortcutVisualLabel(
                         shortcut: shortcut,
                         fontSize: 11,
-                        foregroundColor: .white.opacity(0.92),
-                        keyBackground: Color.black.opacity(0.28),
-                        keyBorder: Color.white.opacity(0.08),
+                        foregroundColor: SettingsPanelTheme.primaryText,
+                        keyBackground: Color.black.opacity(0.06),
+                        keyBorder: SettingsPanelTheme.cardStroke,
                         keyMinWidth: 24,
                         keyHorizontalPadding: 7,
                         keyVerticalPadding: 5,
@@ -5431,7 +5276,7 @@ private struct ShortcutRecorderControl: View {
                 } else {
                     Text(appLocalized: "未设置")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.42))
+                        .foregroundColor(SettingsPanelTheme.tertiaryText)
                 }
 
                 Spacer(minLength: 12)
@@ -5465,7 +5310,7 @@ private struct ShortcutRecorderControl: View {
 
             Text(appLocalized: helperTextKey ?? (isRecording ? "录制中，按 Esc 取消，Delete 清空" : "需要同时按下至少一个修饰键"))
                 .font(.system(size: 10, weight: .medium))
-                .foregroundColor(isRecording ? TerminalColors.green.opacity(0.90) : .white.opacity(0.42))
+                .foregroundColor(isRecording ? TerminalColors.green.opacity(0.90) : SettingsPanelTheme.tertiaryText)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .onDisappear {
@@ -5479,22 +5324,22 @@ private struct ShortcutRecorderControl: View {
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: isRecording ? "record.circle.fill" : "keyboard")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.system(size: 11, weight: .medium))
 
                 Text(appLocalized: isRecording ? "按下新快捷键" : "点击录制")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 12, weight: .medium))
             }
-            .foregroundColor(isRecording ? .black : .white.opacity(0.88))
+            .foregroundColor(isRecording ? .black : SettingsPanelTheme.primaryText)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .background(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(isRecording ? TerminalColors.green.opacity(0.96) : Color.white.opacity(0.08))
+                    .fill(isRecording ? TerminalColors.green.opacity(0.96) : Color.black.opacity(0.06))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(
-                        isRecording ? TerminalColors.green.opacity(0.9) : Color.white.opacity(0.10),
+                        isRecording ? TerminalColors.green.opacity(0.9) : SettingsPanelTheme.cardStroke,
                         lineWidth: 1
                     )
             )
@@ -5563,15 +5408,15 @@ private struct ShortcutIconButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 10, weight: .bold))
-            .foregroundColor(.white.opacity(configuration.isPressed ? 0.76 : 0.88))
+            .foregroundColor(SettingsPanelTheme.primaryText.opacity(configuration.isPressed ? 0.76 : 0.88))
             .frame(width: 28, height: 28)
             .background(
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(Color.white.opacity(configuration.isPressed ? 0.11 : 0.055))
+                    .fill(Color.black.opacity(configuration.isPressed ? 0.10 : 0.05))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.09), lineWidth: 1)
+                    .strokeBorder(SettingsPanelTheme.cardStroke, lineWidth: 1)
             )
     }
 }
@@ -5665,13 +5510,13 @@ struct IslandSurfaceModeSelector: View {
             if let title {
                 Text(appLocalized: title)
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(.white)
+                    .foregroundColor(SettingsPanelTheme.primaryText)
             }
 
             if let subtitle {
                 Text(appLocalized: subtitle)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.white.opacity(0.58))
+                    .font(.system(size: 11, weight: .regular))
+                    .foregroundColor(SettingsPanelTheme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -5721,12 +5566,12 @@ struct IslandSurfaceModeCard: View {
                 HStack(alignment: .top, spacing: 10) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(appLocalized: mode.title)
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundColor(.white)
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundColor(SettingsPanelTheme.primaryText)
 
                         Text(appLocalized: mode.subtitle)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundColor(.white.opacity(0.62))
+                            .font(.system(size: 11, weight: .regular))
+                            .foregroundColor(SettingsPanelTheme.secondaryText)
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
@@ -5836,7 +5681,7 @@ private struct IslandSurfaceModePreviewScene: View {
                 Spacer()
                 Text(appLocalized: "顶部 Island")
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.42))
+                    .foregroundColor(SettingsPanelTheme.tertiaryText)
             }
             .padding(.horizontal, 10)
             .padding(.bottom, 8)
@@ -5852,7 +5697,7 @@ private struct IslandSurfaceModePreviewScene: View {
                 HStack {
                     Text(appLocalized: "右下角悬浮")
                         .font(.system(size: 10, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.46))
+                        .foregroundColor(SettingsPanelTheme.tertiaryText)
                     Spacer()
                 }
                 Spacer()
@@ -5930,12 +5775,12 @@ private struct FloatingPetPlacementInfoCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(appLocalized: "独立悬浮宠物")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(.white)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundColor(SettingsPanelTheme.primaryText)
 
             Text(appLocalized: "独立悬浮宠物默认贴近当前激活窗口右下角显示。拖动后会记住新位置，右键宠物形象可重新打开设置面板。")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundColor(.white.opacity(0.58))
+                .font(.system(size: 11, weight: .regular))
+                .foregroundColor(SettingsPanelTheme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 18)
@@ -5989,7 +5834,7 @@ private struct NotchDisplayPreviewMock: View {
                     .overlay(
                         Text("3")
                             .font(.system(size: 8.5, weight: .bold, design: .rounded))
-                            .foregroundColor(.white.opacity(0.9))
+                            .foregroundColor(SettingsPanelTheme.secondaryText)
                     )
             }
             .frame(width: sideSlotWidth, alignment: .center)
@@ -6014,11 +5859,11 @@ private struct NotchDisplayModeSelector: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(appLocalized: "刘海显示模式")
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(.white)
+                .foregroundColor(SettingsPanelTheme.primaryText)
 
             Text(appLocalized: "直接预览刘海闭合态效果。简约模式只显示宠物和数量，详细模式会额外显示中间过程信息。")
                 .font(.system(size: 11, weight: .medium))
-                .foregroundColor(.white.opacity(0.58))
+                .foregroundColor(SettingsPanelTheme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
 
             HStack(spacing: 12) {
@@ -6063,12 +5908,12 @@ private struct NotchDisplayModeCard: View {
                 HStack(alignment: .top, spacing: 10) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(appLocalized: mode.title)
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundColor(.white)
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundColor(SettingsPanelTheme.primaryText)
 
                         Text(appLocalized: mode.subtitle)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundColor(.white.opacity(0.62))
+                            .font(.system(size: 11, weight: .regular))
+                            .foregroundColor(SettingsPanelTheme.secondaryText)
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
@@ -6162,7 +6007,7 @@ private struct NotchDisplayModeCard: View {
                         Spacer()
                         Text(appLocalized: mode == .compact ? "简约示意" : "详细示意")
                             .font(.system(size: 10, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.42))
+                            .foregroundColor(SettingsPanelTheme.tertiaryText)
                     }
                     .padding(.horizontal, 10)
                     .padding(.bottom, 8)
@@ -6184,26 +6029,26 @@ private struct SettingsStatusLine: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .center, spacing: 16) {
                     Text(appLocalized: title)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(.white)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(SettingsPanelTheme.primaryText)
 
                     Spacer(minLength: 12)
 
                     HStack(spacing: 10) {
                         Text(appLocalized: status)
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.system(size: 11, weight: .medium))
                             .foregroundColor(statusColor)
 
                         Image(systemName: "arrow.up.right.square")
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundColor(.white.opacity(0.5))
+                            .foregroundColor(SettingsPanelTheme.secondaryText)
                     }
                 }
 
                 if let subtitle {
                     Text(appLocalized: subtitle)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(.white.opacity(0.58))
+                        .font(.system(size: 11, weight: .regular))
+                        .foregroundColor(SettingsPanelTheme.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -6249,7 +6094,7 @@ private struct SoundStartupLine: View {
 
                 Image(systemName: "music.note")
                     .font(.system(size: 22, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.92))
+                    .foregroundColor(SettingsPanelTheme.secondaryText)
             }
             .frame(width: 52, height: 52)
             .shadow(color: Color(red: 0.96, green: 0.48, blue: 0.12).opacity(0.24), radius: 14, y: 7)
@@ -6277,13 +6122,13 @@ private struct SoundEventTextBlock: View {
         VStack(alignment: .leading, spacing: 5) {
             Text(appLocalized: title)
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundColor(.white.opacity(0.94))
+                .foregroundColor(SettingsPanelTheme.secondaryText)
                 .lineLimit(1)
                 .minimumScaleFactor(0.88)
 
             Text(appLocalized: subtitle)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundColor(.white.opacity(0.58))
+                .foregroundColor(SettingsPanelTheme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -6385,7 +6230,7 @@ private struct SoundPackEventLine: View {
 
                 Text(categorySummary)
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .foregroundColor(.white.opacity(0.38))
+                    .foregroundColor(SettingsPanelTheme.tertiaryText)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
