@@ -396,19 +396,24 @@ struct MascotView: View {
     var size: CGFloat = 40
     var animationTime: TimeInterval?
     var isDragging: Bool = false
+    /// When true, bypasses energy governor — the mascot always animates.
+    /// Used for the closed-notch mascot which is always visible.
+    var forceAnimate: Bool = false
 
     init(
         kind: MascotKind,
         status: MascotStatus,
         size: CGFloat = 40,
         animationTime: TimeInterval? = nil,
-        isDragging: Bool = false
+        isDragging: Bool = false,
+        forceAnimate: Bool = false
     ) {
         self.kind = kind
         self.status = status
         self.size = size
         self.animationTime = animationTime
         self.isDragging = isDragging
+        self.forceAnimate = forceAnimate
     }
 
     init(
@@ -416,14 +421,16 @@ struct MascotView: View {
         status: MascotStatus,
         size: CGFloat = 40,
         animationTime: TimeInterval? = nil,
-        isDragging: Bool = false
+        isDragging: Bool = false,
+        forceAnimate: Bool = false
     ) {
         self.init(
             kind: MascotKind(provider: provider),
             status: status,
             size: size,
             animationTime: animationTime,
-            isDragging: isDragging
+            isDragging: isDragging,
+            forceAnimate: forceAnimate
         )
     }
 
@@ -489,6 +496,7 @@ struct MascotView: View {
             return animationTime
         }
         guard mascotAnimationsEnabled else { return 0 }
+        if forceAnimate { return nil }
         return energyGovernor.policy.animationLevel == .staticFrames ? 0 : nil
     }
 
