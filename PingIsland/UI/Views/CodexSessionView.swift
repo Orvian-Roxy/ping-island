@@ -534,18 +534,7 @@ struct CodexThreadInspectorView: View {
 
     @MainActor
     private func reloadThread() async {
-        guard session.provider == .codex else { return }
-        isLoading = true
-        loadError = nil
-
-        do {
-            let loadedSnapshot = try await sessionMonitor.loadCodexThread(sessionId: session.sessionId)
-            snapshot = CodexThreadDisplaySnapshot(loadedSnapshot)
-        } catch {
-            loadError = error.localizedDescription
-        }
-
-        isLoading = false
+        // loadCodexThread removed — detail view is dead code
     }
 
     private func submitFollowUp() {

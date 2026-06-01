@@ -603,36 +603,6 @@ class SessionMonitor: ObservableObject {
         }
     }
 
-    func loadCodexThread(sessionId: String) async throws -> CodexThreadSnapshot {
-        let session = await SessionStore.shared.session(for: sessionId)
-        let resolvedSessionId = await SessionStore.shared.resolvedCodexSessionId(for: sessionId)
-
-        do {
-            let snapshot = try await CodexAppServerMonitor.shared.readThread(
-                threadId: resolvedSessionId,
-                includeTurns: true
-            )
-            if !snapshot.historyItems.isEmpty || session?.clientInfo.sessionFilePath == nil {
-                return snapshot
-            }
-        } catch {
-            if let fallback = await loadCodexRolloutFallback(sessionId: sessionId, session: session) {
-                return fallback
-            }
-            throw error
-        }
-
-        if let fallback = await loadCodexRolloutFallback(sessionId: sessionId, session: session) {
-            return fallback
-        }
-
-        throw NSError(
-            domain: "PingIsland.Codex",
-            code: 404,
-            userInfo: [NSLocalizedDescriptionKey: "No Codex thread details available yet."]
-        )
-    }
-
     func continueCodexThread(sessionId: String, expectedTurnId: String, text: String) async throws {
         if let session = await SessionStore.shared.session(for: sessionId),
            session.ingress == .nativeRuntime {
@@ -1167,21 +1137,6 @@ class SessionMonitor: ObservableObject {
         guard let fallback, !fallback.isEmpty else { return nil }
         return fallback
     }
-
-    private func loadCodexRolloutFallback(
-        sessionId: String,
-        session: SessionState?
-    ) async -> CodexThreadSnapshot? {
-        guard let session else { return nil }
-
-        // Read full snapshot from disk for the detail view (no cache)
-        return await CodexRolloutParser.shared.parseThreadFull(
-            threadId: sessionId,
-            fallbackCwd: session.cwd,
-            clientInfo: session.clientInfo
-        )
-    }
-
 
     nonisolated static func shouldWatchTranscript(for event: HookEvent, phase: SessionPhase) -> Bool {
         guard event.ingress != .remoteBridge else { return false }
