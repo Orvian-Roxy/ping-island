@@ -376,11 +376,14 @@ extension SessionState {
 
 extension MascotStatus {
     init(session: SessionState) {
-        if session.needsManualAttention {
-            self = .warning
-        } else if session.phase.isActive {
+        switch session.phase {
+        case .processing, .compacting:
             self = .working
-        } else {
+        case .waitingForApproval:
+            self = .warning
+        case .waitingForInput:
+            self = session.intervention != nil ? .warning : .idle
+        case .idle, .ended:
             self = .idle
         }
     }
