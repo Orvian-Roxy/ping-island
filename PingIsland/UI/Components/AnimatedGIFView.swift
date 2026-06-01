@@ -3,7 +3,7 @@ import ImageIO
 
 /// Global shared timer for all GIF animations — one timer for all instances.
 @MainActor
-private final class GIFTimerPool {
+final class GIFTimerPool {
     static let shared = GIFTimerPool()
 
     /// Fixed render rate
@@ -15,6 +15,7 @@ private final class GIFTimerPool {
 
     func subscribe(key: String, tick: @escaping () -> Void) {
         subscribers[key] = tick
+        print("[GIFTimerPool] subscribe: \(key.prefix(8)) total=\(subscribers.count)")
         if timer == nil {
             timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
                 guard let self else { return }
@@ -26,10 +27,22 @@ private final class GIFTimerPool {
     }
 
     func unsubscribe(key: String) {
-        subscribers.removeValue(forKey: key)
+        let existed = subscribers.removeValue(forKey: key) != nil
+        print("[GIFTimerPool] unsubscribe: \(key.prefix(8)) existed=\(existed) remaining=\(subscribers.count)")
         if subscribers.isEmpty {
             timer?.invalidate()
             timer = nil
+        }
+    }
+
+    /// Remove all subscribers and stop the timer. Call when menu closes.
+    func clearAll() {
+        let count = subscribers.count
+        subscribers.removeAll()
+        timer?.invalidate()
+        timer = nil
+        if count > 0 {
+            print("[GIFTimerPool] clearAll: removed \(count) subscribers")
         }
     }
 }
@@ -68,12 +81,14 @@ struct AnimatedGIFView: View {
             }
         }
         .onAppear {
+            print("[GIF] onAppear: \(gifName) key=\(subscriberKey.prefix(8))")
             loadGIFMetadata()
             if staticTime == nil {
                 startAnimating()
             }
         }
         .onDisappear {
+            print("[GIF] onDisappear: \(gifName) key=\(subscriberKey.prefix(8)) frames=\(frames.count)")
             stopAnimating()
             currentFrame = nil
             frames = []

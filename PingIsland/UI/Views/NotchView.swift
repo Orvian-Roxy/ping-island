@@ -869,6 +869,8 @@ struct NotchView: View {
         case .closed:
             if oldStatus == .opened {
                 recordIslandClosed()
+                // Force cleanup GIF subscriptions that onDisappear might miss
+                GIFTimerPool.shared.clearAll()
             }
             isVisible = !viewModel.shouldHideWindowPresentation
             maybePresentNextCompletionNotification()
