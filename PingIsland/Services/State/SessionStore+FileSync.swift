@@ -193,46 +193,4 @@ extension SessionStore {
         return energyState.usesFullCadence ? activeIntervalNs : quietIntervalNs
     }
 
-    func scheduleCodexRolloutSync(
-        sessionId: String,
-        clientInfo: SessionClientInfo,
-        cwd: String
-    ) {
-        cancelPendingSync(sessionId: sessionId)
-
-        pendingSyncs[sessionId] = Task { [weak self, syncDebounceNs] in
-            try? await Task.sleep(nanoseconds: syncDebounceNs)
-            guard !Task.isCancelled else { return }
-
-            let appServerSnapshot: CodexThreadSnapshot?
-            do {
-                appServerSnapshot = try await CodexAppServerMonitor.shared.readThread(
-                    threadId: sessionId,
-                    includeTurns: true
-                )
-            } catch {
-                appServerSnapshot = nil
-                // Fall back to rollout parsing when the app-server is unavailable
-                // or the thread hasn't been materialized there yet.
-            }
-
-            guard let snapshot = await CodexRolloutParser.shared.parseThread(
-                threadId: sessionId,
-                fallbackCwd: cwd,
-                clientInfo: clientInfo
-            ) else {
-                return
-            }
-
-            if let appServerSnapshot,
-               snapshot.intervention == nil,
-               snapshot.historyItems.count <= appServerSnapshot.historyItems.count,
-               snapshot.updatedAt <= appServerSnapshot.updatedAt {
-                return
-            }
-
-            await self?.syncCodexThreadSnapshot(snapshot, ingress: .hookBridge)
-        }
-    }
-
 }

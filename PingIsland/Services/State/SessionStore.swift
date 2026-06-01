@@ -707,15 +707,7 @@ actor SessionStore {
     }
 
     func scheduleFinalSessionSync(for session: SessionState) {
-        if let sessionFilePath = session.clientInfo.sessionFilePath, !sessionFilePath.isEmpty {
-            if session.provider == .codex {
-                scheduleCodexRolloutSync(
-                    sessionId: session.sessionId,
-                    clientInfo: session.clientInfo,
-                    cwd: session.cwd
-                )
-            }
-        }
+        // Codex rollout sync removed — hook events provide all needed state.
     }
 
     // MARK: - State Publishing
@@ -762,17 +754,7 @@ actor SessionStore {
     }
 
     func requestFileSync(for sessionId: String) {
-        let resolvedSessionId = resolveCodexSessionAlias(sessionId)
-        guard let session = sessions[resolvedSessionId] else { return }
-        guard session.ingress != .remoteBridge else { return }
-
-        if session.provider == .codex {
-            scheduleCodexRolloutSync(
-                sessionId: resolvedSessionId,
-                clientInfo: session.clientInfo,
-                cwd: session.cwd
-            )
-        }
+        // Codex rollout sync removed — hook events provide all needed state.
     }
 
     func diagnosticsSnapshot() -> [SessionDiagnosticsSnapshot] {

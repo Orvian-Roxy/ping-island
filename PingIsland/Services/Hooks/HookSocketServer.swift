@@ -1071,16 +1071,24 @@ private extension BridgeProvider {
 }
 
 struct CodexAuxiliaryHookFilter {
-    private static let titleGenerationPromptPrefix =
-        "you are a helpful assistant. you will be presented with a user prompt"
-    private static let titleGenerationPromptRoleMarker =
-        "your job is to provide a short title"
-    private static let titleGenerationPromptAlternateRoleMarker =
-        "generate a concise ui title"
-    private static let titleGenerationPromptDisplayMarker =
-        "title you generate will be shown in the ui"
-    private static let titleGenerationPromptReturnMarker =
-        "return only the title"
+    // MARK: - Known auxiliary prompt prefixes (normalized to lowercase, first ~100 chars)
+
+    /// Codex title generation prompt
+    private static let titleGenerationPrefix = "you are a helpful assistant. you will be presented with a user prompt"
+    /// Codex ambient suggestions generation
+    private static let suggestionsPrefix = "# overview generate 0 to 3 hyperpersonalized suggestions"
+    /// Codex suggestions safety/compliance check
+    private static let safetyCheckPrefix = "you are an expert at upholding safety and compliance standards for codex ambient suggestions"
+    /// Codex memory writing subagent
+    private static let memoryWritePrefix = "## memory writing agent"
+
+    /// All known auxiliary prompt prefixes (lowercased, first 80 chars enough to match)
+    private static let auxiliaryPrefixes: [String] = [
+        titleGenerationPrefix,
+        suggestionsPrefix,
+        safetyCheckPrefix,
+        memoryWritePrefix,
+    ]
 
     private let sessionRetention: TimeInterval
     private var ignoredSessionIDs: [String: Date] = [:]
@@ -1111,33 +1119,28 @@ struct CodexAuxiliaryHookFilter {
             return true
         }
 
-        let prompt = firstNonEmpty(
-            metadata["prompt"],
-            metadata["message"],
-            preview,
-            title
-        )
-        guard Self.isCodexTitleGenerationPrompt(prompt) else { return false }
+        guard Self.isCodexAuxiliaryPrompt(metadata, preview: preview, title: title) else {
+            return false
+        }
 
         ignoredSessionIDs[sessionId] = now
         return true
     }
 
-    static func isCodexTitleGenerationPrompt(_ prompt: String?) -> Bool {
-        guard let prompt = normalizedPrompt(prompt), !prompt.isEmpty else {
-            return false
+    /// Check if the prompt matches any known Codex auxiliary/subagent pattern
+    static func isCodexAuxiliaryPrompt(
+        _ metadata: [String: String],
+        preview: String?,
+        title: String?
+    ) -> Bool {
+        let raw = [metadata["prompt"], metadata["message"], preview, title]
+            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first { !$0.isEmpty }
+        guard let prompt = normalizedPrompt(raw), !prompt.isEmpty else { return false }
+
+        return auxiliaryPrefixes.contains { prefix in
+            prompt.hasPrefix(prefix)
         }
-
-        let hasTitleGenerationRole = prompt.contains(titleGenerationPromptRoleMarker)
-            || prompt.contains(titleGenerationPromptAlternateRoleMarker)
-        let hasDisplayOrReturnInstruction = prompt.contains(titleGenerationPromptDisplayMarker)
-            || prompt.contains(titleGenerationPromptReturnMarker)
-            || prompt.contains("represent the prompt")
-            || prompt.contains("no quotes or trailing punctuation")
-
-        return prompt.contains(titleGenerationPromptPrefix)
-            && hasTitleGenerationRole
-            && hasDisplayOrReturnInstruction
     }
 
     private mutating func pruneExpiredSessions(referenceDate: Date) {

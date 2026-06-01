@@ -1097,7 +1097,11 @@ extension SessionStore {
             return false
         }
 
-        return CodexAuxiliaryHookFilter.isCodexTitleGenerationPrompt(message)
+        return CodexAuxiliaryHookFilter.isCodexAuxiliaryPrompt(
+            [:],
+            preview: message,
+            title: nil
+        )
     }
 
     func shouldIgnoreClaudeAskUserQuestionPermissionRequest(_ event: HookEvent) -> Bool {

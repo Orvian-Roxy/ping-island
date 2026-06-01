@@ -1174,18 +1174,12 @@ class SessionMonitor: ObservableObject {
     ) async -> CodexThreadSnapshot? {
         guard let session else { return nil }
 
-        // Use full snapshot for the detail view (bypasses cache truncation)
-        let snapshot = await CodexRolloutParser.shared.parseThreadFull(
+        // Read full snapshot from disk for the detail view (no cache)
+        return await CodexRolloutParser.shared.parseThreadFull(
             threadId: sessionId,
             fallbackCwd: session.cwd,
             clientInfo: session.clientInfo
         )
-
-        if let snapshot {
-            await SessionStore.shared.syncCodexThreadSnapshot(snapshot, ingress: .hookBridge)
-        }
-
-        return snapshot
     }
 
 

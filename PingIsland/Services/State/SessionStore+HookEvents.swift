@@ -448,17 +448,6 @@ extension SessionStore {
         updateCodeBuddyCLIQuestionPoll(for: session, event: event)
 
         await AgentUsageStore.shared.recordHookEvent(event, resolvedSessionID: sessionId)
-
-        if event.provider == .codex,
-           event.event != "SessionEnd",
-           let sessionFilePath = session.clientInfo.sessionFilePath,
-           !sessionFilePath.isEmpty {
-            scheduleCodexRolloutSync(
-                sessionId: sessionId,
-                clientInfo: session.clientInfo,
-                cwd: session.cwd
-            )
-        }
     }
 
     nonisolated func shouldPreserveInlineIntervention(
