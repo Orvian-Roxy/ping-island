@@ -32,6 +32,14 @@ struct ToolCallItem: Equatable, Sendable {
     let name: String
     let inputPreview: String
     var status: ToolStatus
+    var timestamp: Date
+
+    nonisolated init(name: String, inputPreview: String, status: ToolStatus, timestamp: Date = Date()) {
+        self.name = name
+        self.inputPreview = inputPreview
+        self.status = status
+        self.timestamp = timestamp
+    }
 
     /// Compute input preview from a tool input dictionary.
     /// Called at construction time so the dict doesn't need to be stored.

@@ -106,8 +106,9 @@ struct SessionState: Equatable, Identifiable, Sendable {
 
     // MARK: - Chat History
 
-    /// Maximum chat items to retain per session (FIFO eviction)
-    static let maxChatItems = 10
+    /// Maximum chat items to retain per session (FIFO eviction).
+    /// Reduced from 10 → 5: tool state lookups now go through ToolTracker.
+    static let maxChatItems = 5
 
     /// All chat items for this session (replaces ChatHistoryManager.histories)
     var chatItems: [ChatHistoryItem]
@@ -948,19 +949,7 @@ struct SessionState: Equatable, Identifiable, Sendable {
 
     /// Latest tool execution info for closed-notch display.
     nonisolated var latestToolDisplay: String? {
-        let now = Date()
-        for item in chatItems.reversed() {
-            if case .toolCall(let tool) = item.type {
-                if tool.status == .running {
-                    return "\(tool.name) \(tool.inputPreview)"
-                }
-                // For completed tools, only show if recent (within 30 seconds)
-                if now.timeIntervalSince(item.timestamp) < 30 {
-                    return "\(tool.name) \(tool.inputPreview)"
-                }
-            }
-        }
-        return nil
+        toolTracker.latestToolDisplay(now: Date())
     }
 
     /// Latest hook bridge message formatted for compact notch display.
@@ -1295,6 +1284,22 @@ struct ToolTracker: Equatable, Sendable {
     /// Last sync timestamp
     var lastSyncTime: Date?
 
+    // MARK: - Tool state index (replaces chatItems scanning for tool status lookups)
+
+    /// All tracked tool items by ID. Provides O(1) lookups for tool status.
+    /// Bounded to prevent unbounded growth in long sessions.
+    var toolsById: [String: ToolCallItem]
+
+    /// ID of the most recently active tool (running or just completed).
+    /// Drives latestToolDisplay without scanning chatItems.
+    var latestToolId: String?
+
+    /// Timestamp of the most recently active tool.
+    var latestToolTimestamp: Date?
+
+    /// Cap toolsById to prevent unbounded growth in long sessions
+    private static let maxToolsById = 50
+
     /// Cap seenIds to prevent unbounded growth in long sessions
     private static let maxSeenIds = 500
 
@@ -1302,12 +1307,18 @@ struct ToolTracker: Equatable, Sendable {
         inProgress: [String: ToolInProgress] = [:],
         seenIds: Set<String> = [],
         lastSyncOffset: UInt64 = 0,
-        lastSyncTime: Date? = nil
+        lastSyncTime: Date? = nil,
+        toolsById: [String: ToolCallItem] = [:],
+        latestToolId: String? = nil,
+        latestToolTimestamp: Date? = nil
     ) {
         self.inProgress = inProgress
         self.seenIds = seenIds
         self.lastSyncOffset = lastSyncOffset
         self.lastSyncTime = lastSyncTime
+        self.toolsById = toolsById
+        self.latestToolId = latestToolId
+        self.latestToolTimestamp = latestToolTimestamp
     }
 
     /// Mark a tool ID as seen, returns true if it was new
@@ -1337,6 +1348,75 @@ struct ToolTracker: Equatable, Sendable {
     /// Complete a tool
     nonisolated mutating func completeTool(id: String, success: Bool) {
         inProgress.removeValue(forKey: id)
+    }
+
+    // MARK: - Tool state index operations
+
+    /// Evict oldest entries from toolsById if it exceeds the cap
+    private mutating func evictIfNeeded() {
+        guard toolsById.count > Self.maxToolsById else { return }
+        let sorted = toolsById.sorted { $0.value.timestamp < $1.value.timestamp }
+        let removeCount = toolsById.count - Self.maxToolsById
+        for i in 0..<removeCount {
+            toolsById.removeValue(forKey: sorted[i].key)
+        }
+    }
+
+    /// Register a new tool entry in the state index
+    nonisolated mutating func setTool(id: String, name: String, inputPreview: String, status: ToolStatus, timestamp: Date) {
+        toolsById[id] = ToolCallItem(name: name, inputPreview: inputPreview, status: status, timestamp: timestamp)
+        if status == .running || latestToolId == nil {
+            latestToolId = id
+            latestToolTimestamp = timestamp
+        }
+        evictIfNeeded()
+    }
+
+    /// Update tool status in the state index (O(1) lookup)
+    nonisolated mutating func updateToolStatus(id: String, status: ToolStatus) {
+        if toolsById[id] != nil {
+            toolsById[id]?.status = status
+            if status != .success {
+                latestToolId = id
+                latestToolTimestamp = toolsById[id]?.timestamp
+            }
+        }
+    }
+
+    /// Mark all running tools as interrupted
+    nonisolated mutating func interruptAllRunning() {
+        for (id, tool) in toolsById where tool.status == .running {
+            toolsById[id]?.status = .interrupted
+        }
+    }
+
+    /// Find the most recent tool with waitingForApproval status.
+    /// Returns (id, tool) so callers can access the tool_use_id.
+    nonisolated func pendingApprovalTool(matching toolUseId: String? = nil) -> (id: String, tool: ToolCallItem)? {
+        if let toolUseId, let tool = toolsById[toolUseId], tool.status == .waitingForApproval {
+            return (id: toolUseId, tool: tool)
+        }
+        // Fallback: find any pending approval (prefer most recent)
+        var best: (id: String, tool: ToolCallItem)?
+        for (id, tool) in toolsById where tool.status == .waitingForApproval {
+            if best == nil || tool.timestamp > (best?.tool.timestamp ?? .distantPast) {
+                best = (id: id, tool: tool)
+            }
+        }
+        return best
+    }
+
+    /// Get the display string for the most recently active tool
+    nonisolated func latestToolDisplay(now: Date) -> String? {
+        if let latestToolId, let tool = toolsById[latestToolId] {
+            if tool.status == .running {
+                return "\(tool.name) \(tool.inputPreview)"
+            }
+            if now.timeIntervalSince(tool.timestamp) < 30 {
+                return "\(tool.name) \(tool.inputPreview)"
+            }
+        }
+        return nil
     }
 }
 

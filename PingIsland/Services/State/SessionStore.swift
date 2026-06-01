@@ -309,7 +309,10 @@ actor SessionStore {
     }
 
     func updateToolStatus(in session: inout SessionState, toolId: String, status: ToolStatus) {
-        var found = false
+        // Primary: O(1) update via toolTracker
+        session.toolTracker.updateToolStatus(id: toolId, status: status)
+
+        // Secondary: keep chatItems in sync during migration
         for i in 0..<session.chatItems.count {
             if session.chatItems[i].id == toolId,
                case .toolCall(var tool) = session.chatItems[i].type {
@@ -319,13 +322,8 @@ actor SessionStore {
                     type: .toolCall(tool),
                     timestamp: session.chatItems[i].timestamp
                 )
-                found = true
                 break
             }
-        }
-        if !found {
-            let count = session.chatItems.count
-            Self.logger.warning("Tool \(toolId.prefix(16), privacy: .public) not found in chatItems (count: \(count))")
         }
     }
 
@@ -456,7 +454,10 @@ actor SessionStore {
         // Clear subagent state
         session.subagentState = SubagentState()
 
-        // Mark running tools as interrupted
+        // Mark running tools as interrupted (via tracker)
+        session.toolTracker.interruptAllRunning()
+
+        // Keep chatItems in sync during migration
         for i in 0..<session.chatItems.count {
             if case .toolCall(var tool) = session.chatItems[i].type,
                tool.status == .running {

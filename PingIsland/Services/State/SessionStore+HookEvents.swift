@@ -725,14 +725,24 @@ extension SessionStore {
                         }
                     }
 
+                    let now = Date()
+                    let preview = ToolCallItem.computeInputPreview(name: toolName, input: input)
+
+                    // Dual-write: register in tracker for O(1) lookups
+                    session.toolTracker.setTool(
+                        id: toolUseId, name: toolName,
+                        inputPreview: preview, status: .running, timestamp: now
+                    )
+
                     let placeholderItem = ChatHistoryItem(
                         id: toolUseId,
                         type: .toolCall(ToolCallItem(
                             name: toolName,
-                            inputPreview: ToolCallItem.computeInputPreview(name: toolName, input: input),
-                            status: .running
+                            inputPreview: preview,
+                            status: .running,
+                            timestamp: now
                         )),
-                        timestamp: Date()
+                        timestamp: now
                     )
                     session.chatItems.removeAll { item in
                         if case .toolCall = item.type { return true }
@@ -749,6 +759,9 @@ extension SessionStore {
             }
             if let toolUseId = event.toolUseId {
                 session.toolTracker.completeTool(id: toolUseId, success: true)
+                // Dual-write: update tracker state
+                session.toolTracker.updateToolStatus(id: toolUseId, status: .success)
+
                 // Update chatItem status - tool completed (possibly approved via terminal)
                 // Only update if still waiting for approval or running
                 for i in 0..<session.chatItems.count {
@@ -825,29 +838,14 @@ extension SessionStore {
         in session: SessionState,
         matching toolUseId: String? = nil
     ) -> PermissionContext? {
-        let pendingTool = session.chatItems
-            .reversed()
-            .first { item in
-                guard case .toolCall(let tool) = item.type,
-                      tool.status == .waitingForApproval else {
-                    return false
-                }
-                guard let toolUseId else {
-                    return true
-                }
-                return item.id == toolUseId
-            }
-
-        guard let pendingTool,
-              case .toolCall(let tool) = pendingTool.type else {
+        guard let match = session.toolTracker.pendingApprovalTool(matching: toolUseId) else {
             return nil
         }
-
         return PermissionContext(
-            toolUseId: pendingTool.id,
-            toolName: tool.name,
+            toolUseId: match.id,
+            toolName: match.tool.name,
             toolInput: nil,
-            receivedAt: pendingTool.timestamp
+            receivedAt: match.tool.timestamp
         )
     }
 
