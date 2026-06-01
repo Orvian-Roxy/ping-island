@@ -54,7 +54,6 @@ actor SessionStore {
     var sessions: [String: SessionState] = [:]
 
     /// Pending file syncs (debounced)
-    var pendingSyncs: [String: Task<Void, Never>] = [:]
     var pendingCodexPlaceholderPrunes: [String: Task<Void, Never>] = [:]
     var pendingQoderConversationPolls: [String: (id: UUID, task: Task<Void, Never>)] = [:]
     var pendingOpenClawConversationPolls: [String: (id: UUID, task: Task<Void, Never>)] = [:]
@@ -500,7 +499,6 @@ actor SessionStore {
     private func processSessionEnd(sessionId: String) async {
         let resolvedSessionId = resolveCodexSessionAlias(sessionId)
         guard var session = sessions[resolvedSessionId] else {
-            cancelPendingSync(sessionId: resolvedSessionId)
             cancelPendingCodexPlaceholderPrune(sessionId: resolvedSessionId)
             cancelPendingQoderConversationPoll(sessionId: resolvedSessionId)
             return
@@ -534,7 +532,6 @@ actor SessionStore {
 
     func cleanupSessionResources(sessionId: String) {
         clearCodexSessionAliases(for: sessionId)
-        cancelPendingSync(sessionId: sessionId)
         cancelPendingCodexPlaceholderPrune(sessionId: sessionId)
         cancelPendingQoderConversationPoll(sessionId: sessionId)
         cancelPendingOpenClawConversationPoll(sessionId: sessionId)
@@ -793,15 +790,13 @@ actor SessionStore {
 
 #if DEBUG
     struct PendingResourceCounts: Equatable, Sendable {
-        let pendingSyncs: Int
         let pendingCodexPlaceholderPrunes: Int
         let pendingQoderConversationPolls: Int
         let pendingOpenClawConversationPolls: Int
         let pendingCodeBuddyCLIQuestionPolls: Int
 
         var total: Int {
-            pendingSyncs
-                + pendingCodexPlaceholderPrunes
+            pendingCodexPlaceholderPrunes
                 + pendingQoderConversationPolls
                 + pendingOpenClawConversationPolls
                 + pendingCodeBuddyCLIQuestionPolls
@@ -810,7 +805,6 @@ actor SessionStore {
 
     func debugInstallPendingSessionResources(for sessionId: String) {
         let sleeper = { Task<Void, Never> { try? await Task.sleep(for: .seconds(60)) } }
-        pendingSyncs[sessionId] = sleeper()
         pendingCodexPlaceholderPrunes[sessionId] = sleeper()
         pendingQoderConversationPolls[sessionId] = (UUID(), sleeper())
         pendingOpenClawConversationPolls[sessionId] = (UUID(), sleeper())
@@ -819,7 +813,6 @@ actor SessionStore {
 
     func debugPendingResourceCounts(for sessionId: String) -> PendingResourceCounts {
         PendingResourceCounts(
-            pendingSyncs: pendingSyncs[sessionId] == nil ? 0 : 1,
             pendingCodexPlaceholderPrunes: pendingCodexPlaceholderPrunes[sessionId] == nil ? 0 : 1,
             pendingQoderConversationPolls: pendingQoderConversationPolls[sessionId] == nil ? 0 : 1,
             pendingOpenClawConversationPolls: pendingOpenClawConversationPolls[sessionId] == nil ? 0 : 1,

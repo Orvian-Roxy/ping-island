@@ -838,7 +838,6 @@ extension SessionStore {
             return
         }
 
-        cancelPendingSync(sessionId: previousSessionId)
         cancelPendingCodexPlaceholderPrune(sessionId: previousSessionId)
         cancelPendingQoderConversationPoll(sessionId: previousSessionId)
 
@@ -1182,7 +1181,6 @@ extension SessionStore {
         )
         sessions.removeValue(forKey: sessionId)
         clearCodexSessionAliases(for: sessionId)
-        cancelPendingSync(sessionId: sessionId)
         publishState()
     }
 
@@ -1200,7 +1198,6 @@ extension SessionStore {
             )
             sessions.removeValue(forKey: sessionId)
             clearCodexSessionAliases(for: sessionId)
-            cancelPendingSync(sessionId: sessionId)
             cancelPendingCodexPlaceholderPrune(sessionId: sessionId)
         }
         return expiredSessionIDs

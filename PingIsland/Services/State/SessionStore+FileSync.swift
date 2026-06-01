@@ -5,11 +5,6 @@ extension SessionStore {
 
     // MARK: - Sync Scheduling
 
-    func cancelPendingSync(sessionId: String) {
-        pendingSyncs[sessionId]?.cancel()
-        pendingSyncs.removeValue(forKey: sessionId)
-    }
-
     func updateQoderConversationPoll(for session: SessionState, event: HookEvent) {
         guard session.clientInfo.brand == .qoder else {
             cancelPendingQoderConversationPoll(sessionId: session.sessionId)

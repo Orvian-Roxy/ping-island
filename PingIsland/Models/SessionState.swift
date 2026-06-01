@@ -1278,12 +1278,6 @@ struct ToolTracker: Equatable, Sendable {
     /// All tool IDs we've seen (for deduplication)
     var seenIds: Set<String>
 
-    /// Last JSONL file offset for incremental parsing
-    var lastSyncOffset: UInt64
-
-    /// Last sync timestamp
-    var lastSyncTime: Date?
-
     // MARK: - Tool state index (replaces chatItems scanning for tool status lookups)
 
     /// All tracked tool items by ID. Provides O(1) lookups for tool status.
@@ -1306,16 +1300,12 @@ struct ToolTracker: Equatable, Sendable {
     nonisolated init(
         inProgress: [String: ToolInProgress] = [:],
         seenIds: Set<String> = [],
-        lastSyncOffset: UInt64 = 0,
-        lastSyncTime: Date? = nil,
         toolsById: [String: ToolCallItem] = [:],
         latestToolId: String? = nil,
         latestToolTimestamp: Date? = nil
     ) {
         self.inProgress = inProgress
         self.seenIds = seenIds
-        self.lastSyncOffset = lastSyncOffset
-        self.lastSyncTime = lastSyncTime
         self.toolsById = toolsById
         self.latestToolId = latestToolId
         self.latestToolTimestamp = latestToolTimestamp
