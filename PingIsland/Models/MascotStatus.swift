@@ -31,9 +31,7 @@ extension MascotStatus {
         }
     }
 
-    /// Closed-notch mascot behavior is intentionally more "alive" than row-level status:
-    /// once a warning is handled, any still-live session should return to the active animation
-    /// until it actually ends or disappears from the compact surface.
+    /// Closed-notch mascot behavior: reflects the actual session state.
     static func closedNotchStatus(
         representativePhase: SessionPhase?,
         hasPendingPermission: Bool,
@@ -48,10 +46,12 @@ extension MascotStatus {
         }
 
         switch representativePhase {
-        case .ended:
+        case .ended, .idle, .waitingForInput:
             return .idle
-        case .idle, .processing, .waitingForInput, .waitingForApproval, .compacting:
+        case .processing, .compacting:
             return .working
+        case .waitingForApproval:
+            return .warning
         }
     }
 }
