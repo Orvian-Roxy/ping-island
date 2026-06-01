@@ -173,13 +173,31 @@ private struct GIFProperties {
     let duration: Double
 
     init(from source: CGImageSource, at index: Int) {
-        guard let props = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [String: Any],
-              let gifDict = props[kCGImagePropertyGIFDictionary as String] as? [String: Any] else {
+        guard let props = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [String: Any] else {
             duration = 0.03
             return
         }
-        let unclamped = gifDict[kCGImagePropertyGIFUnclampedDelayTime as String] as? Double
-        let clamped = gifDict[kCGImagePropertyGIFDelayTime as String] as? Double
-        duration = unclamped ?? clamped ?? 0.03
+
+        // Try GIF dictionary first (for .gif files)
+        if let gifDict = props[kCGImagePropertyGIFDictionary as String] as? [String: Any] {
+            let unclamped = gifDict[kCGImagePropertyGIFUnclampedDelayTime as String] as? Double
+            let clamped = gifDict[kCGImagePropertyGIFDelayTime as String] as? Double
+            if let d = unclamped ?? clamped, d > 0 {
+                duration = d
+                return
+            }
+        }
+
+        // Try PNG dictionary (for APNG files)
+        if let pngDict = props[kCGImagePropertyPNGDictionary as String] as? [String: Any] {
+            let unclamped = pngDict[kCGImagePropertyAPNGUnclampedDelayTime as String] as? Double
+            let clamped = pngDict[kCGImagePropertyAPNGDelayTime as String] as? Double
+            if let d = unclamped ?? clamped, d > 0 {
+                duration = d
+                return
+            }
+        }
+
+        duration = 0.03
     }
 }
