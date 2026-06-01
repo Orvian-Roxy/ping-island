@@ -112,6 +112,10 @@ actor CodexAppServerMonitor {
         threadApprovalModes.removeAll()
         lastThreadDiagnostics.removeAll()
 
+        drainPendingResponses()
+    }
+
+    private func drainPendingResponses() {
         for (_, continuation) in pendingResponses {
             continuation.resume(throwing: CancellationError())
         }
@@ -418,6 +422,7 @@ actor CodexAppServerMonitor {
 
         websocket?.cancel(with: .goingAway, reason: nil)
         websocket = nil
+        drainPendingResponses()
     }
 
     private func refreshThreadList(reason: String) async {
