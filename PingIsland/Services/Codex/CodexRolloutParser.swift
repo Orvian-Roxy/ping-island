@@ -16,6 +16,9 @@ actor CodexRolloutParser {
     }
 
     private static let maxCacheSize = 20
+    /// History items retained in cached snapshots (lightweight tier).
+    /// Full history is only available via parseThreadFull().
+    static let cachedHistoryLimit = 5
 
     private var cache: [String: CachedSnapshot] = [:]
 
@@ -29,6 +32,8 @@ actor CodexRolloutParser {
         }
     }
 
+    /// Returns a cached/truncated snapshot (lightweight tier).
+    /// History items are capped to `cachedHistoryLimit` — use `parseThreadFull` for the detail view.
     func parseThread(
         threadId: String,
         fallbackCwd: String,
@@ -48,23 +53,74 @@ actor CodexRolloutParser {
             return nil
         }
 
-        let snapshot = parseRollout(
+        guard let snapshot = parseRollout(
+            raw,
+            fileURL: fileURL,
+            fallbackThreadId: threadId,
+            fallbackCwd: fallbackCwd,
+            clientInfo: clientInfo
+        ) else {
+            return nil
+        }
+
+        // Cache tier: truncate historyItems to reduce memory footprint
+        let cachedSnapshot = truncateForCache(snapshot)
+        cache[fileURL.path] = CachedSnapshot(
+            modificationDate: modificationDate,
+            snapshot: cachedSnapshot
+        )
+        evictIfNeeded()
+
+        return cachedSnapshot
+    }
+
+    /// Always reads from disk and returns the full snapshot (no cache).
+    /// Use this for the detail view where the user may scroll through full history.
+    func parseThreadFull(
+        threadId: String,
+        fallbackCwd: String,
+        clientInfo: SessionClientInfo?
+    ) -> CodexThreadSnapshot? {
+        guard let fileURL = resolveRolloutURL(threadId: threadId, clientInfo: clientInfo),
+              let raw = try? String(contentsOf: fileURL, encoding: .utf8) else {
+            return nil
+        }
+
+        return parseRollout(
             raw,
             fileURL: fileURL,
             fallbackThreadId: threadId,
             fallbackCwd: fallbackCwd,
             clientInfo: clientInfo
         )
+    }
 
-        if let snapshot {
-            cache[fileURL.path] = CachedSnapshot(
-                modificationDate: modificationDate,
-                snapshot: snapshot
-            )
-            evictIfNeeded()
-        }
-
-        return snapshot
+    /// Truncate a snapshot's historyItems for cache storage
+    private func truncateForCache(_ snapshot: CodexThreadSnapshot) -> CodexThreadSnapshot {
+        guard snapshot.historyItems.count > Self.cachedHistoryLimit else { return snapshot }
+        let truncatedItems = Array(snapshot.historyItems.suffix(Self.cachedHistoryLimit))
+        return CodexThreadSnapshot(
+            threadId: snapshot.threadId,
+            name: snapshot.name,
+            preview: snapshot.preview,
+            cwd: snapshot.cwd,
+            parentThreadId: snapshot.parentThreadId,
+            subagentDepth: snapshot.subagentDepth,
+            subagentNickname: snapshot.subagentNickname,
+            subagentRole: snapshot.subagentRole,
+            clientInfo: snapshot.clientInfo,
+            intervention: snapshot.intervention,
+            createdAt: snapshot.createdAt,
+            updatedAt: snapshot.updatedAt,
+            phase: snapshot.phase,
+            historyItems: truncatedItems,
+            conversationInfo: snapshot.conversationInfo,
+            latestTurnId: snapshot.latestTurnId,
+            latestResponseText: snapshot.latestResponseText,
+            latestResponsePhase: snapshot.latestResponsePhase,
+            latestUserText: snapshot.latestUserText,
+            isTurnInterrupted: snapshot.isTurnInterrupted
+        )
     }
 
     private func parseRollout(
