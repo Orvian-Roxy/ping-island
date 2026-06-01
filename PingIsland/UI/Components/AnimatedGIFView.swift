@@ -36,16 +36,20 @@ private final class GIFTimerPool {
 
 /// A SwiftUI view that renders an animated GIF from the app bundle.
 /// Uses a shared global timer to minimize CPU usage across multiple instances.
+/// Frames are pre-decoded on load so the tick path only switches indices.
 struct AnimatedGIFView: View {
     let gifName: String
     let size: CGFloat
+    /// When non-nil, freezes the animation at the given time (0 = first frame).
+    /// Used by the energy governor's `.staticFrames` level.
+    let staticTime: TimeInterval?
 
     private static let tickInterval: TimeInterval = 0.1
 
     @State private var currentFrame: CGImage?
+    @State private var frames: [CGImage] = []
     @State private var frameDurations: [Double] = []
     @State private var frameCount: Int = 0
-    @State private var gifSource: CGImageSource?
     @State private var currentIndex: Int = 0
     @State private var accumulatedTime: TimeInterval = 0
     @State private var isAnimating = false
@@ -65,21 +69,26 @@ struct AnimatedGIFView: View {
         }
         .onAppear {
             loadGIFMetadata()
-            startAnimating()
+            if staticTime == nil {
+                startAnimating()
+            }
         }
         .onDisappear {
             stopAnimating()
-            gifSource = nil
             currentFrame = nil
+            frames = []
             frameDurations = []
             frameCount = 0
         }
         .onChange(of: gifName) { _, _ in
             stopAnimating()
             loadGIFMetadata()
-            startAnimating()
+            if staticTime == nil {
+                startAnimating()
+            }
         }
         .onChange(of: scenePhase) { _, newPhase in
+            guard staticTime == nil else { return }
             switch newPhase {
             case .active:
                 startAnimating()
@@ -118,7 +127,10 @@ struct AnimatedGIFView: View {
 
             accumulatedTime -= duration
             let nextIndex = (currentIndex + 1) % frameCount
-            updateFrame(at: nextIndex)
+            currentIndex = nextIndex
+            if frames.indices.contains(nextIndex) {
+                currentFrame = frames[nextIndex]
+            }
         }
     }
 
@@ -127,33 +139,33 @@ struct AnimatedGIFView: View {
               let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
             frameCount = 0
             frameDurations = []
+            frames = []
             return
         }
 
-        gifSource = source
         let count = CGImageSourceGetCount(source)
         frameCount = count
 
+        var loadedFrames: [CGImage] = []
         var loadedDurations: [Double] = []
+        loadedFrames.reserveCapacity(count)
+        loadedDurations.reserveCapacity(count)
+
         for i in 0..<count {
+            if let cgImage = CGImageSourceCreateImageAtIndex(source, i, nil) {
+                loadedFrames.append(cgImage)
+            }
             let props = GIFProperties(from: source, at: i)
             let duration = props.duration > 0 ? props.duration : 0.03
             loadedDurations.append(duration)
         }
 
+        frames = loadedFrames
         frameDurations = loadedDurations
         currentIndex = 0
         accumulatedTime = 0
 
-        updateFrame(at: 0)
-    }
-
-    private func updateFrame(at index: Int) {
-        guard let source = gifSource, index < frameCount else { return }
-        if let cgImage = CGImageSourceCreateImageAtIndex(source, index, nil) {
-            currentFrame = cgImage
-            currentIndex = index
-        }
+        currentFrame = frames.first
     }
 }
 

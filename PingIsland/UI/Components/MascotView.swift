@@ -470,7 +470,7 @@ struct MascotView: View {
             if status == .warning {
                 AlertHalo(tint: kind.alertColor, size: size, time: nil)
             }
-            AnimatedGIFView(gifName: gifName, size: size)
+            AnimatedGIFView(gifName: gifName, size: size, staticTime: effectiveAnimationTime)
             if status == .idle {
                 FloatingZOverlay(size: size, time: nil)
             }
