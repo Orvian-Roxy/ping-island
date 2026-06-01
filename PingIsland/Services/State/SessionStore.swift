@@ -689,7 +689,6 @@ actor SessionStore {
         session.latestOutput = nil
         session.latestOutputRole = nil
         session.latestUserMessage = nil
-        session.pendingQuestionPayload = nil
     }
 
     // MARK: - Liveness Sweep
