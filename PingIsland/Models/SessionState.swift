@@ -112,12 +112,15 @@ struct SessionState: Equatable, Identifiable, Sendable {
     /// All chat items for this session (replaces ChatHistoryManager.histories)
     var chatItems: [ChatHistoryItem]
 
+    nonisolated static func recentChatItems(_ items: [ChatHistoryItem]) -> [ChatHistoryItem] {
+        guard items.count > maxChatItems else { return items }
+        return Array(items.suffix(maxChatItems))
+    }
+
     /// Append a chat item, evicting oldest if exceeding maxChatItems
     mutating func appendChatItem(_ item: ChatHistoryItem) {
         chatItems.append(item)
-        if chatItems.count > Self.maxChatItems {
-            chatItems.removeFirst(chatItems.count - Self.maxChatItems)
-        }
+        chatItems = Self.recentChatItems(chatItems)
     }
 
     // MARK: - Tool Tracking

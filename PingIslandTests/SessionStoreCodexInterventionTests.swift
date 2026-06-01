@@ -2,6 +2,53 @@ import XCTest
 @testable import Ping_Island
 
 final class SessionStoreCodexInterventionTests: XCTestCase {
+    func testCodexSnapshotSyncKeepsOnlyRecentChatItemsInSessionState() async {
+        let sessionId = "codex-trim-history-\(UUID().uuidString)"
+        let store = SessionStore.shared
+        let items = (0..<(SessionState.maxChatItems + 5)).map { index in
+            ChatHistoryItem(
+                id: "item-\(index)",
+                type: .assistant("assistant message \(index)"),
+                timestamp: Date(timeIntervalSince1970: TimeInterval(index))
+            )
+        }
+
+        await store.syncCodexThreadSnapshot(
+            CodexThreadSnapshot(
+                threadId: sessionId,
+                name: "Trim test",
+                preview: "preview",
+                cwd: "/tmp/project",
+                clientInfo: SessionClientInfo(kind: .codexCLI, profileID: "codex-cli", name: "Codex"),
+                intervention: nil,
+                createdAt: Date(timeIntervalSince1970: 0),
+                updatedAt: Date(timeIntervalSince1970: 100),
+                phase: .idle,
+                historyItems: items,
+                conversationInfo: ConversationInfo(
+                    summary: nil,
+                    lastMessage: "assistant message \(SessionState.maxChatItems + 4)",
+                    lastMessageRole: "assistant",
+                    lastToolName: nil,
+                    firstUserMessage: nil,
+                    latestUserMessage: nil,
+                    lastUserMessageDate: nil
+                ),
+                latestTurnId: nil,
+                latestResponseText: nil,
+                latestResponsePhase: nil,
+                latestUserText: nil
+            )
+        )
+
+        let session = await store.session(for: sessionId)
+        XCTAssertEqual(session?.chatItems.count, SessionState.maxChatItems)
+        XCTAssertEqual(session?.chatItems.first?.id, "item-5")
+        XCTAssertEqual(session?.chatItems.last?.id, "item-\(SessionState.maxChatItems + 4)")
+
+        await store.process(.sessionArchived(sessionId: sessionId))
+    }
+
     func testCodexAppServerIdleRefreshDoesNotClearExternalOnlyIntervention() async {
         let sessionId = "codex-external-\(UUID().uuidString)"
         let store = SessionStore.shared

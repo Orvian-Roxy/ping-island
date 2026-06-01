@@ -303,7 +303,7 @@ struct CodexThreadInspectorView: View {
     let mode: CodexThreadInspectorMode
 
     @ObservedObject private var settings = AppSettings.shared
-    @State private var snapshot: CodexThreadSnapshot?
+    @State private var snapshot: CodexThreadDisplaySnapshot?
     @State private var isLoading = false
     @State private var isSendingFollowUp = false
     @State private var followUpText = ""
@@ -313,6 +313,18 @@ struct CodexThreadInspectorView: View {
     private enum DisplayLimits {
         static let primaryResultCharacters = 8_000
         static let historyRowCharacters = 2_000
+    }
+
+    private struct CodexThreadDisplaySnapshot: Equatable {
+        let displayResultText: String?
+        let historyItems: [ChatHistoryItem]
+        let latestTurnId: String?
+
+        init(_ snapshot: CodexThreadSnapshot) {
+            self.displayResultText = snapshot.displayResultText
+            self.historyItems = SessionState.recentChatItems(snapshot.historyItems)
+            self.latestTurnId = snapshot.latestTurnId
+        }
     }
 
     private var canSendFollowUp: Bool {
@@ -527,7 +539,8 @@ struct CodexThreadInspectorView: View {
         loadError = nil
 
         do {
-            snapshot = try await sessionMonitor.loadCodexThread(sessionId: session.sessionId)
+            let loadedSnapshot = try await sessionMonitor.loadCodexThread(sessionId: session.sessionId)
+            snapshot = CodexThreadDisplaySnapshot(loadedSnapshot)
         } catch {
             loadError = error.localizedDescription
         }

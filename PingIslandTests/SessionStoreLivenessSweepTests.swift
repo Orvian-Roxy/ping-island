@@ -8,6 +8,24 @@ import XCTest
 /// is no longer alive (Ctrl-C, OOM, terminal closed) and garbage-collects
 /// sessions already in `.ended` phase.
 final class SessionStoreLivenessSweepTests: XCTestCase {
+    func testArchiveRemovesAllPendingSessionResources() async {
+        let sessionId = "resource-cleanup-\(UUID().uuidString)"
+        let store = SessionStore.shared
+
+        await store.process(.hookReceived(makeClaudeEvent(
+            sessionId: sessionId,
+            pid: nil
+        )))
+        await store.debugInstallPendingSessionResources(for: sessionId)
+
+        let beforeArchive = await store.debugPendingResourceCounts(for: sessionId)
+        XCTAssertGreaterThan(beforeArchive.total, 0)
+
+        await store.process(.sessionArchived(sessionId: sessionId))
+
+        let afterArchive = await store.debugPendingResourceCounts(for: sessionId)
+        XCTAssertEqual(afterArchive.total, 0)
+    }
 
     func testSweepRemovesSessionWithDeadPid() async throws {
         // Spawn /usr/bin/true and wait for it to exit so we have a real pid

@@ -1433,6 +1433,7 @@ final class DetachedIslandWindowControllerTests: XCTestCase {
             lastMessageRole: nil,
             lastToolName: nil,
             firstUserMessage: nil,
+            latestUserMessage: nil,
             lastUserMessageDate: nil
         )
     ) -> SessionState {

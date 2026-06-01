@@ -221,7 +221,7 @@ extension SessionStore {
         } else if let preview = snapshot.preview, !preview.isEmpty {
             session.previewText = preview
         }
-        session.chatItems = snapshot.historyItems
+        session.chatItems = SessionState.recentChatItems(snapshot.historyItems)
         // Update display state from snapshot
         if let lastMessage = snapshot.conversationInfo.lastMessage {
             session.latestOutput = lastMessage

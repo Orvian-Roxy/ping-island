@@ -525,16 +525,29 @@ actor SessionStore {
         for childSessionId in linkedChildSessionIDs {
             sessions.removeValue(forKey: childSessionId)
         }
-        clearCodexSessionAliases(for: resolvedSessionId)
-        cancelPendingSync(sessionId: resolvedSessionId)
-        cancelPendingCodexPlaceholderPrune(sessionId: resolvedSessionId)
-        cancelPendingQoderConversationPoll(sessionId: resolvedSessionId)
+        cleanupSessionResources(sessionId: resolvedSessionId)
         for childSessionId in linkedChildSessionIDs {
-            clearCodexSessionAliases(for: childSessionId)
-            cancelPendingSync(sessionId: childSessionId)
-            cancelPendingCodexPlaceholderPrune(sessionId: childSessionId)
-            cancelPendingQoderConversationPoll(sessionId: childSessionId)
+            cleanupSessionResources(sessionId: childSessionId)
         }
+    }
+
+    func cleanupSessionResources(sessionId: String) {
+        clearCodexSessionAliases(for: sessionId)
+        cancelPendingSync(sessionId: sessionId)
+        cancelPendingCodexPlaceholderPrune(sessionId: sessionId)
+        cancelPendingQoderConversationPoll(sessionId: sessionId)
+        cancelPendingOpenClawConversationPoll(sessionId: sessionId)
+        cancelPendingCodeBuddyCLIQuestionPoll(sessionId: sessionId)
+
+        Task { @MainActor in
+            InterruptWatcherManager.shared.stopWatching(sessionId: sessionId)
+            AgentFileWatcherManager.shared.stopWatchingSession(sessionId: sessionId)
+        }
+    }
+
+    func cancelPendingOpenClawConversationPoll(sessionId: String) {
+        pendingOpenClawConversationPolls[sessionId]?.task.cancel()
+        pendingOpenClawConversationPolls.removeValue(forKey: sessionId)
     }
 
     /// When a new session starts for a provider, archive any active sessions from the
@@ -576,10 +589,7 @@ actor SessionStore {
 
         for id in idsToArchive {
             sessions.removeValue(forKey: id)
-            clearCodexSessionAliases(for: id)
-            cancelPendingSync(sessionId: id)
-            cancelPendingCodexPlaceholderPrune(sessionId: id)
-            cancelPendingQoderConversationPoll(sessionId: id)
+            cleanupSessionResources(sessionId: id)
         }
     }
 
@@ -681,11 +691,7 @@ actor SessionStore {
             guard endedReap || pidIsDead || idleTooLong else { continue }
 
             sessions.removeValue(forKey: sessionId)
-            clearCodexSessionAliases(for: sessionId)
-            cancelPendingSync(sessionId: sessionId)
-            cancelPendingCodexPlaceholderPrune(sessionId: sessionId)
-            cancelPendingQoderConversationPoll(sessionId: sessionId)
-            cancelPendingCodeBuddyCLIQuestionPoll(sessionId: sessionId)
+            cleanupSessionResources(sessionId: sessionId)
             removedAny = true
         }
         // Prune orphaned entries from global sets
@@ -801,5 +807,42 @@ actor SessionStore {
                 )
             }
     }
+
+#if DEBUG
+    struct PendingResourceCounts: Equatable, Sendable {
+        let pendingSyncs: Int
+        let pendingCodexPlaceholderPrunes: Int
+        let pendingQoderConversationPolls: Int
+        let pendingOpenClawConversationPolls: Int
+        let pendingCodeBuddyCLIQuestionPolls: Int
+
+        var total: Int {
+            pendingSyncs
+                + pendingCodexPlaceholderPrunes
+                + pendingQoderConversationPolls
+                + pendingOpenClawConversationPolls
+                + pendingCodeBuddyCLIQuestionPolls
+        }
+    }
+
+    func debugInstallPendingSessionResources(for sessionId: String) {
+        let sleeper = { Task<Void, Never> { try? await Task.sleep(for: .seconds(60)) } }
+        pendingSyncs[sessionId] = sleeper()
+        pendingCodexPlaceholderPrunes[sessionId] = sleeper()
+        pendingQoderConversationPolls[sessionId] = (UUID(), sleeper())
+        pendingOpenClawConversationPolls[sessionId] = (UUID(), sleeper())
+        pendingCodeBuddyCLIQuestionPolls[sessionId] = (UUID(), sleeper())
+    }
+
+    func debugPendingResourceCounts(for sessionId: String) -> PendingResourceCounts {
+        PendingResourceCounts(
+            pendingSyncs: pendingSyncs[sessionId] == nil ? 0 : 1,
+            pendingCodexPlaceholderPrunes: pendingCodexPlaceholderPrunes[sessionId] == nil ? 0 : 1,
+            pendingQoderConversationPolls: pendingQoderConversationPolls[sessionId] == nil ? 0 : 1,
+            pendingOpenClawConversationPolls: pendingOpenClawConversationPolls[sessionId] == nil ? 0 : 1,
+            pendingCodeBuddyCLIQuestionPolls: pendingCodeBuddyCLIQuestionPolls[sessionId] == nil ? 0 : 1
+        )
+    }
+#endif
 
 }
