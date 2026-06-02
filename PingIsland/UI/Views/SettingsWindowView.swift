@@ -698,24 +698,21 @@ private struct SoundSettingsContent: View {
                     }
                 }
             } else if settings.soundThemeMode == .island8Bit {
-                SettingsSectionCard(title: "客户端启动音") {
+                SoundEventSection(title: "阶段音效") {
+                    // Client startup sound (inline, no icon)
                     SoundStartupLine {
                         AppSettings.playClientStartupSound()
                     }
-                }
 
-                SoundEventSection(title: "阶段音效") {
                     ForEach(Array(NotificationEvent.allCases.enumerated()), id: \.element.id) { index, event in
+                        SettingsLineDivider()
+
                         BundledSoundEventLine(
                             event: event,
                             isEnabled: soundEnabledBinding(for: event),
                             selectedSound: bundledSoundBinding(for: event)
                         ) {
                             AppSettings.playSound(for: event)
-                        }
-
-                        if index < NotificationEvent.allCases.count - 1 {
-                            SettingsLineDivider()
                         }
                     }
                 }
@@ -1864,17 +1861,51 @@ private struct SettingsGlassSurface: NSViewRepresentable {
     }
 }
 
-private enum SettingsPanelTheme {
+enum SettingsPanelTheme {
+    enum Typography {
+        static let headerSize: CGFloat = 18
+        static let sectionTitleSize: CGFloat = 14
+        static let rowTitleSize: CGFloat = 13
+        static let rowSubtitleSize: CGFloat = 11
+        static let sidebarTitleSize: CGFloat = 13
+        static let sidebarSectionSize: CGFloat = 11
+        static let controlSize: CGFloat = 11
+        static let valueSize: CGFloat = 13
+
+        static let headerWeight: Font.Weight = .semibold
+        static let sectionTitleWeight: Font.Weight = .semibold
+        static let rowTitleWeight: Font.Weight = .semibold
+        static let rowSubtitleWeight: Font.Weight = .medium
+        static let controlWeight: Font.Weight = .semibold
+        static let valueWeight: Font.Weight = .medium
+    }
+
+    enum Metrics {
+        static let groupCornerRadius: CGFloat = 10
+        static let sidebarSelectionCornerRadius: CGFloat = 8
+        static let sidebarIconCornerRadius: CGFloat = 6
+        static let headerIconCornerRadius: CGFloat = 6
+        static let controlCornerRadius: CGFloat = 12
+        static let rowHorizontalPadding: CGFloat = 18
+        static let rowVerticalPadding: CGFloat = 12
+        static let rowSpacing: CGFloat = 6
+        static let lineAccessoryMinWidth: CGFloat = 36
+        static let compactButtonHorizontalPadding: CGFloat = 12
+        static let compactButtonVerticalPadding: CGFloat = 7
+    }
+
     static let windowBackground = Color(nsColor: .windowBackgroundColor)
     static let sidebarBackground = Color(red: 0.93, green: 0.93, blue: 0.95)
     static let contentBackground = Color(nsColor: .textBackgroundColor)
     static let groupBackground = Color(red: 0.965, green: 0.965, blue: 0.975)
-    static let selectedRowBackground = Color.black.opacity(0.06)
+    static let selectedRowBackground = Color.black.opacity(0.075)
     static let rowDivider = Color.black.opacity(0.055)
     static let cardStroke = Color.black.opacity(0.025)
     static let primaryText = Color(nsColor: .labelColor)
     static let secondaryText = Color(nsColor: .secondaryLabelColor)
     static let tertiaryText = Color(nsColor: .tertiaryLabelColor)
+    static let softControlBackground = Color.black.opacity(0.055)
+    static let softControlPressedBackground = Color.black.opacity(0.10)
 }
 
 private enum SettingsPanelMetrics {
@@ -2185,7 +2216,10 @@ private struct SettingsPanelContentView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         if let title = section.title {
                             Text(appLocalized: title)
-                                .font(.system(size: 11, weight: .medium))
+                                .font(.system(
+                                    size: SettingsPanelTheme.Typography.sidebarSectionSize,
+                                    weight: SettingsPanelTheme.Typography.rowSubtitleWeight
+                                ))
                                 .foregroundColor(SettingsPanelTheme.tertiaryText)
                                 .padding(.horizontal, 12)
                         }
@@ -2284,12 +2318,15 @@ private struct SettingsPanelContentView: View {
                 .foregroundColor(.white)
                 .frame(width: 24, height: 24)
                 .background(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    RoundedRectangle(cornerRadius: SettingsPanelTheme.Metrics.headerIconCornerRadius, style: .continuous)
                         .fill(currentCategory.tint)
                 )
 
             Text(appLocalized: currentCategory.title)
-                .font(.system(size: 18, weight: .semibold))
+                .font(.system(
+                    size: SettingsPanelTheme.Typography.headerSize,
+                    weight: SettingsPanelTheme.Typography.headerWeight
+                ))
                 .foregroundColor(SettingsPanelTheme.primaryText)
 
             Spacer(minLength: 0)
@@ -3305,14 +3342,14 @@ private struct SidebarItemView: View {
         HStack(spacing: 10) {
             ZStack(alignment: .topTrailing) {
                 Image(systemName: category.icon)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundColor(.white)
                     .frame(width: 22, height: 22)
                     .background(
-                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        RoundedRectangle(cornerRadius: SettingsPanelTheme.Metrics.sidebarIconCornerRadius, style: .continuous)
                             .fill(category.tint)
                     )
-                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: SettingsPanelTheme.Metrics.sidebarIconCornerRadius, style: .continuous))
 
                 if showsNoticeDot {
                     Circle()
@@ -3328,7 +3365,10 @@ private struct SidebarItemView: View {
             }
 
             Text(appLocalized: category.title)
-                .font(.system(size: 13, weight: .medium))
+                .font(.system(
+                    size: SettingsPanelTheme.Typography.sidebarTitleSize,
+                    weight: SettingsPanelTheme.Typography.rowTitleWeight
+                ))
                 .foregroundColor(SettingsPanelTheme.primaryText)
                 .lineLimit(1)
 
@@ -3338,10 +3378,10 @@ private struct SidebarItemView: View {
         .padding(.horizontal, 11)
         .padding(.vertical, 8)
         .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            RoundedRectangle(cornerRadius: SettingsPanelTheme.Metrics.sidebarSelectionCornerRadius, style: .continuous)
                 .fill(isSelected ? SettingsPanelTheme.selectedRowBackground : Color.clear)
         )
-        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: SettingsPanelTheme.Metrics.sidebarSelectionCornerRadius, style: .continuous))
     }
 }
 
@@ -3370,7 +3410,10 @@ private struct SettingsSectionCard<Content: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center, spacing: 12) {
                 Text(appLocalized: title)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(
+                        size: SettingsPanelTheme.Typography.sectionTitleSize,
+                        weight: SettingsPanelTheme.Typography.sectionTitleWeight
+                    ))
                     .foregroundColor(SettingsPanelTheme.primaryText)
 
                 Spacer(minLength: 12)
@@ -3385,7 +3428,7 @@ private struct SettingsSectionCard<Content: View>: View {
                 content
             }
             .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                RoundedRectangle(cornerRadius: SettingsPanelTheme.Metrics.groupCornerRadius, style: .continuous)
                     .fill(SettingsPanelTheme.groupBackground)
             )
         }
@@ -3417,7 +3460,10 @@ private struct HookManagementLine: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .center, spacing: 12) {
                 Text(appLocalized: title)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(
+                        size: SettingsPanelTheme.Typography.rowTitleSize,
+                        weight: SettingsPanelTheme.Typography.rowTitleWeight
+                    ))
                     .foregroundColor(SettingsPanelTheme.primaryText)
                     .lineLimit(1)
 
@@ -4892,11 +4938,14 @@ private struct HookManagementButton: View {
                 }
 
                 Text(appLocalized: title)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(
+                        size: SettingsPanelTheme.Typography.controlSize,
+                        weight: SettingsPanelTheme.Typography.controlWeight
+                    ))
                     .foregroundColor(SettingsPanelTheme.primaryText)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
+            .padding(.horizontal, SettingsPanelTheme.Metrics.compactButtonHorizontalPadding)
+            .padding(.vertical, SettingsPanelTheme.Metrics.compactButtonVerticalPadding)
             .background(
                 Capsule(style: .continuous)
                     .fill(tint.opacity(0.16))
@@ -4918,10 +4967,13 @@ private struct SettingsToggleLine: View {
     @Binding var isOn: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: SettingsPanelTheme.Metrics.rowSpacing) {
             HStack(alignment: .center, spacing: 16) {
                 Text(appLocalized: title)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(
+                        size: SettingsPanelTheme.Typography.rowTitleSize,
+                        weight: SettingsPanelTheme.Typography.rowTitleWeight
+                    ))
                     .foregroundColor(SettingsPanelTheme.primaryText)
 
                 Spacer(minLength: 12)
@@ -4933,13 +4985,16 @@ private struct SettingsToggleLine: View {
 
             if let subtitle {
                 Text(appLocalized: subtitle)
-                    .font(.system(size: 11, weight: .regular))
+                    .font(.system(
+                        size: SettingsPanelTheme.Typography.rowSubtitleSize,
+                        weight: SettingsPanelTheme.Typography.rowSubtitleWeight
+                    ))
                     .foregroundColor(SettingsPanelTheme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 12)
+        .padding(.horizontal, SettingsPanelTheme.Metrics.rowHorizontalPadding)
+        .padding(.vertical, SettingsPanelTheme.Metrics.rowVerticalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.clear)
     }
@@ -4959,6 +5014,10 @@ private extension View {
             .pickerStyle(.menu)
             .controlSize(.small)
             .frame(width: width, alignment: .trailing)
+            .font(.system(
+                size: SettingsPanelTheme.Typography.controlSize,
+                weight: SettingsPanelTheme.Typography.controlWeight
+            ))
     }
 }
 
@@ -4968,10 +5027,13 @@ private struct SettingsInfoLine<Accessory: View>: View {
     @ViewBuilder let accessory: Accessory
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: SettingsPanelTheme.Metrics.rowSpacing) {
             HStack(alignment: .center, spacing: 16) {
                 Text(appLocalized: title)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(
+                        size: SettingsPanelTheme.Typography.rowTitleSize,
+                        weight: SettingsPanelTheme.Typography.rowTitleWeight
+                    ))
                     .foregroundColor(SettingsPanelTheme.primaryText)
 
                 Spacer(minLength: 12)
@@ -4981,13 +5043,16 @@ private struct SettingsInfoLine<Accessory: View>: View {
 
             if let subtitle {
                 Text(appLocalized: subtitle)
-                    .font(.system(size: 11, weight: .regular))
+                    .font(.system(
+                        size: SettingsPanelTheme.Typography.rowSubtitleSize,
+                        weight: SettingsPanelTheme.Typography.rowSubtitleWeight
+                    ))
                     .foregroundColor(SettingsPanelTheme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 12)
+        .padding(.horizontal, SettingsPanelTheme.Metrics.rowHorizontalPadding)
+        .padding(.vertical, SettingsPanelTheme.Metrics.rowVerticalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -5004,7 +5069,10 @@ private struct SoundPackSourceInfoLine<Accessory: View>: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 16) {
                 Text(appLocalized: "当前主题包")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(
+                        size: SettingsPanelTheme.Typography.rowTitleSize,
+                        weight: SettingsPanelTheme.Typography.rowTitleWeight
+                    ))
                     .foregroundColor(SettingsPanelTheme.primaryText)
 
                 Spacer(minLength: 12)
@@ -5013,7 +5081,10 @@ private struct SoundPackSourceInfoLine<Accessory: View>: View {
             }
 
             Text(appLocalized: "自动扫描以下目录，也支持手动导入本地目录。")
-                .font(.system(size: 11, weight: .regular))
+                .font(.system(
+                    size: SettingsPanelTheme.Typography.rowSubtitleSize,
+                    weight: SettingsPanelTheme.Typography.rowSubtitleWeight
+                ))
                 .foregroundColor(SettingsPanelTheme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -5024,7 +5095,7 @@ private struct SoundPackSourceInfoLine<Accessory: View>: View {
             }
         }
         .padding(.horizontal, 18)
-        .padding(.vertical, 12)
+        .padding(.vertical, SettingsPanelTheme.Metrics.rowVerticalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -5040,12 +5111,18 @@ private struct SettingsActionLine<Accessory: View>: View {
             HStack(alignment: .center, spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(appLocalized: title)
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(
+                            size: SettingsPanelTheme.Typography.rowTitleSize,
+                            weight: SettingsPanelTheme.Typography.rowTitleWeight
+                        ))
                         .foregroundColor(SettingsPanelTheme.primaryText)
 
                     if let subtitle {
                         Text(appLocalized: subtitle)
-                            .font(.system(size: 11, weight: .regular))
+                            .font(.system(
+                                size: SettingsPanelTheme.Typography.rowSubtitleSize,
+                                weight: SettingsPanelTheme.Typography.rowSubtitleWeight
+                            ))
                             .foregroundColor(SettingsPanelTheme.secondaryText)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -5054,10 +5131,14 @@ private struct SettingsActionLine<Accessory: View>: View {
                 .layoutPriority(1)
 
                 accessory
-                    .frame(minWidth: 36, minHeight: 36, alignment: .center)
+                    .frame(
+                        minWidth: SettingsPanelTheme.Metrics.lineAccessoryMinWidth,
+                        minHeight: SettingsPanelTheme.Metrics.lineAccessoryMinWidth,
+                        alignment: .center
+                    )
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 12)
+            .padding(.horizontal, SettingsPanelTheme.Metrics.rowHorizontalPadding)
+            .padding(.vertical, SettingsPanelTheme.Metrics.rowVerticalPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
@@ -5074,7 +5155,10 @@ private struct SoundPackImportActionLine<Accessory: View>: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .center, spacing: 16) {
                     Text(appLocalized: "导入本地主题包")
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(
+                            size: SettingsPanelTheme.Typography.rowTitleSize,
+                            weight: SettingsPanelTheme.Typography.rowTitleWeight
+                        ))
                         .foregroundColor(SettingsPanelTheme.primaryText)
 
                     Spacer(minLength: 12)
@@ -5083,7 +5167,10 @@ private struct SoundPackImportActionLine<Accessory: View>: View {
                 }
 
                 Text(appLocalized: "选择一个本地目录，导入后会加入可选列表。")
-                    .font(.system(size: 11, weight: .regular))
+                    .font(.system(
+                        size: SettingsPanelTheme.Typography.rowSubtitleSize,
+                        weight: SettingsPanelTheme.Typography.rowSubtitleWeight
+                    ))
                     .foregroundColor(SettingsPanelTheme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
 
@@ -5095,8 +5182,8 @@ private struct SoundPackImportActionLine<Accessory: View>: View {
                     SettingsCodeCapsule(text: "openpeon.json", systemImage: "doc.text")
                 }
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 12)
+            .padding(.horizontal, SettingsPanelTheme.Metrics.rowHorizontalPadding)
+            .padding(.vertical, SettingsPanelTheme.Metrics.rowVerticalPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
@@ -5124,11 +5211,11 @@ private struct SettingsCodeCapsule: View {
         .padding(.vertical, 7)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
+            RoundedRectangle(cornerRadius: SettingsPanelTheme.Metrics.groupCornerRadius, style: .continuous)
                 .fill(Color.black.opacity(0.04))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
+            RoundedRectangle(cornerRadius: SettingsPanelTheme.Metrics.groupCornerRadius, style: .continuous)
                 .strokeBorder(SettingsPanelTheme.cardStroke, lineWidth: 1)
         )
     }
@@ -5141,17 +5228,23 @@ private struct SettingsValueLine: View {
     var body: some View {
         HStack(spacing: 16) {
             Text(appLocalized: title)
-                .font(.system(size: 13, weight: .medium))
+                .font(.system(
+                    size: SettingsPanelTheme.Typography.rowTitleSize,
+                    weight: SettingsPanelTheme.Typography.rowTitleWeight
+                ))
                 .foregroundColor(SettingsPanelTheme.primaryText)
 
             Spacer(minLength: 12)
 
             Text(value)
-                .font(.system(size: 13, weight: .regular))
+                .font(.system(
+                    size: SettingsPanelTheme.Typography.valueSize,
+                    weight: SettingsPanelTheme.Typography.valueWeight
+                ))
                 .foregroundColor(SettingsPanelTheme.secondaryText)
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 12)
+        .padding(.horizontal, SettingsPanelTheme.Metrics.rowHorizontalPadding)
+        .padding(.vertical, SettingsPanelTheme.Metrics.rowVerticalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -5175,13 +5268,19 @@ private struct SettingsSliderLine: View {
                 Spacer(minLength: 12)
 
                 Text(format(value))
-                    .font(.system(size: 12, weight: .regular))
+                    .font(.system(
+                        size: SettingsPanelTheme.Typography.controlSize,
+                        weight: SettingsPanelTheme.Typography.controlWeight
+                    ))
                     .foregroundColor(SettingsPanelTheme.secondaryText)
             }
 
             if let subtitle {
                 Text(appLocalized: subtitle)
-                    .font(.system(size: 11, weight: .regular))
+                    .font(.system(
+                        size: SettingsPanelTheme.Typography.rowSubtitleSize,
+                        weight: SettingsPanelTheme.Typography.rowSubtitleWeight
+                    ))
                     .foregroundColor(SettingsPanelTheme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -5207,7 +5306,7 @@ private struct SettingsSliderLine: View {
                 .padding(.top, -7)
             }
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, SettingsPanelTheme.Metrics.rowHorizontalPadding)
         .padding(.vertical, 14)
     }
 }
@@ -5222,7 +5321,7 @@ private struct ShortcutSettingsLine: View {
             shortcut: $shortcut,
             defaultShortcut: action.defaultShortcut
         )
-        .padding(.horizontal, 18)
+        .padding(.horizontal, SettingsPanelTheme.Metrics.rowHorizontalPadding)
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -5242,11 +5341,17 @@ private struct ShortcutRecorderControl: View {
             HStack(alignment: .top, spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(appLocalized: action.title)
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(
+                            size: SettingsPanelTheme.Typography.rowTitleSize,
+                            weight: SettingsPanelTheme.Typography.rowTitleWeight
+                        ))
                         .foregroundColor(SettingsPanelTheme.primaryText)
 
                     Text(appLocalized: action.subtitle)
-                        .font(.system(size: 11, weight: .regular))
+                        .font(.system(
+                            size: SettingsPanelTheme.Typography.rowSubtitleSize,
+                            weight: SettingsPanelTheme.Typography.rowSubtitleWeight
+                        ))
                         .foregroundColor(SettingsPanelTheme.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -5327,17 +5432,20 @@ private struct ShortcutRecorderControl: View {
                     .font(.system(size: 11, weight: .medium))
 
                 Text(appLocalized: isRecording ? "按下新快捷键" : "点击录制")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(
+                        size: SettingsPanelTheme.Typography.controlSize,
+                        weight: SettingsPanelTheme.Typography.controlWeight
+                    ))
             }
             .foregroundColor(isRecording ? .black : SettingsPanelTheme.primaryText)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, SettingsPanelTheme.Metrics.compactButtonHorizontalPadding)
             .padding(.vertical, 8)
             .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(isRecording ? TerminalColors.green.opacity(0.96) : Color.black.opacity(0.06))
+                RoundedRectangle(cornerRadius: SettingsPanelTheme.Metrics.controlCornerRadius, style: .continuous)
+                    .fill(isRecording ? TerminalColors.green.opacity(0.96) : SettingsPanelTheme.softControlBackground)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: SettingsPanelTheme.Metrics.controlCornerRadius, style: .continuous)
                     .strokeBorder(
                         isRecording ? TerminalColors.green.opacity(0.9) : SettingsPanelTheme.cardStroke,
                         lineWidth: 1
@@ -5411,11 +5519,11 @@ private struct ShortcutIconButtonStyle: ButtonStyle {
             .foregroundColor(SettingsPanelTheme.primaryText.opacity(configuration.isPressed ? 0.76 : 0.88))
             .frame(width: 28, height: 28)
             .background(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(Color.black.opacity(configuration.isPressed ? 0.10 : 0.05))
+                RoundedRectangle(cornerRadius: SettingsPanelTheme.Metrics.sidebarIconCornerRadius, style: .continuous)
+                    .fill(configuration.isPressed ? SettingsPanelTheme.softControlPressedBackground : SettingsPanelTheme.softControlBackground)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                RoundedRectangle(cornerRadius: SettingsPanelTheme.Metrics.sidebarIconCornerRadius, style: .continuous)
                     .strokeBorder(SettingsPanelTheme.cardStroke, lineWidth: 1)
             )
     }
@@ -5509,13 +5617,19 @@ struct IslandSurfaceModeSelector: View {
         VStack(alignment: .leading, spacing: 12) {
             if let title {
                 Text(appLocalized: title)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(
+                        size: SettingsPanelTheme.Typography.sectionTitleSize,
+                        weight: SettingsPanelTheme.Typography.sectionTitleWeight
+                    ))
                     .foregroundColor(SettingsPanelTheme.primaryText)
             }
 
             if let subtitle {
                 Text(appLocalized: subtitle)
-                    .font(.system(size: 11, weight: .regular))
+                    .font(.system(
+                        size: SettingsPanelTheme.Typography.rowSubtitleSize,
+                        weight: SettingsPanelTheme.Typography.rowSubtitleWeight
+                    ))
                     .foregroundColor(SettingsPanelTheme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -5566,11 +5680,17 @@ struct IslandSurfaceModeCard: View {
                 HStack(alignment: .top, spacing: 10) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(appLocalized: mode.title)
-                            .font(.system(size: 13, weight: .medium))
+                            .font(.system(
+                                size: SettingsPanelTheme.Typography.rowTitleSize,
+                                weight: SettingsPanelTheme.Typography.rowTitleWeight
+                            ))
                             .foregroundColor(SettingsPanelTheme.primaryText)
 
                         Text(appLocalized: mode.subtitle)
-                            .font(.system(size: 11, weight: .regular))
+                            .font(.system(
+                                size: SettingsPanelTheme.Typography.rowSubtitleSize,
+                                weight: SettingsPanelTheme.Typography.rowSubtitleWeight
+                            ))
                             .foregroundColor(SettingsPanelTheme.secondaryText)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -5747,11 +5867,17 @@ private struct FloatingPetPlacementInfoCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(appLocalized: "独立悬浮宠物")
-                .font(.system(size: 13, weight: .medium))
+                .font(.system(
+                    size: SettingsPanelTheme.Typography.rowTitleSize,
+                    weight: SettingsPanelTheme.Typography.rowTitleWeight
+                ))
                 .foregroundColor(SettingsPanelTheme.primaryText)
 
             Text(appLocalized: "独立悬浮宠物默认贴近当前激活窗口右下角显示。拖动后会记住新位置，右键宠物形象可重新打开设置面板。")
-                .font(.system(size: 11, weight: .regular))
+                .font(.system(
+                    size: SettingsPanelTheme.Typography.rowSubtitleSize,
+                    weight: SettingsPanelTheme.Typography.rowSubtitleWeight
+                ))
                 .foregroundColor(SettingsPanelTheme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -5829,11 +5955,17 @@ private struct NotchDisplayModeSelector: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(appLocalized: "刘海显示模式")
-                .font(.system(size: 14, weight: .semibold))
+                .font(.system(
+                    size: SettingsPanelTheme.Typography.sectionTitleSize,
+                    weight: SettingsPanelTheme.Typography.sectionTitleWeight
+                ))
                 .foregroundColor(SettingsPanelTheme.primaryText)
 
             Text(appLocalized: "直接预览刘海闭合态效果。简约模式只显示宠物和数量，详细模式会额外显示中间过程信息。")
-                .font(.system(size: 11, weight: .medium))
+                .font(.system(
+                    size: SettingsPanelTheme.Typography.rowSubtitleSize,
+                    weight: SettingsPanelTheme.Typography.rowSubtitleWeight
+                ))
                 .foregroundColor(SettingsPanelTheme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -5879,11 +6011,17 @@ private struct NotchDisplayModeCard: View {
                 HStack(alignment: .top, spacing: 10) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(appLocalized: mode.title)
-                            .font(.system(size: 13, weight: .medium))
+                            .font(.system(
+                                size: SettingsPanelTheme.Typography.rowTitleSize,
+                                weight: SettingsPanelTheme.Typography.rowTitleWeight
+                            ))
                             .foregroundColor(SettingsPanelTheme.primaryText)
 
                         Text(appLocalized: mode.subtitle)
-                            .font(.system(size: 11, weight: .regular))
+                            .font(.system(
+                                size: SettingsPanelTheme.Typography.rowSubtitleSize,
+                                weight: SettingsPanelTheme.Typography.rowSubtitleWeight
+                            ))
                             .foregroundColor(SettingsPanelTheme.secondaryText)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -6048,38 +6186,18 @@ private struct SoundStartupLine: View {
     let preview: () -> Void
 
     var body: some View {
-        HStack(alignment: .center, spacing: 20) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                Color(red: 0.96, green: 0.63, blue: 0.22),
-                                Color(red: 0.62, green: 0.35, blue: 0.12)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-
-                Image(systemName: "music.note")
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundColor(SettingsPanelTheme.secondaryText)
-            }
-            .frame(width: 52, height: 52)
-            .shadow(color: Color(red: 0.96, green: 0.48, blue: 0.12).opacity(0.24), radius: 14, y: 7)
-
+        HStack(alignment: .center, spacing: 18) {
             SoundEventTextBlock(
-                title: "固定启动音",
-                subtitle: "使用内置 8-bit 启动旋律。应用启动时会自动播放，也可以在这里试听。"
+                title: "客户端启动音",
+                subtitle: "应用启动时自动播放内置 8-bit 旋律。"
             )
 
-            Spacer(minLength: 14)
+            Spacer(minLength: 24)
 
             SoundPreviewButton(isEnabled: true, action: preview)
         }
-        .padding(.horizontal, 26)
-        .padding(.vertical, 16)
+        .padding(.horizontal, SettingsPanelTheme.Metrics.rowHorizontalPadding)
+        .padding(.vertical, SettingsPanelTheme.Metrics.rowVerticalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -6089,15 +6207,20 @@ private struct SoundEventTextBlock: View {
     let subtitle: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: SettingsPanelTheme.Metrics.rowSpacing) {
             Text(appLocalized: title)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundColor(SettingsPanelTheme.secondaryText)
+                .font(.system(
+                    size: SettingsPanelTheme.Typography.rowTitleSize,
+                    weight: SettingsPanelTheme.Typography.rowTitleWeight
+                ))
+                .foregroundColor(SettingsPanelTheme.primaryText)
                 .lineLimit(1)
-                .minimumScaleFactor(0.88)
 
             Text(appLocalized: subtitle)
-                .font(.system(size: 12, weight: .medium))
+                .font(.system(
+                    size: SettingsPanelTheme.Typography.rowSubtitleSize,
+                    weight: SettingsPanelTheme.Typography.rowSubtitleWeight
+                ))
                 .foregroundColor(SettingsPanelTheme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -6108,22 +6231,22 @@ private struct SoundEventTextBlock: View {
 
 private struct SoundPreviewButton: View {
     let isEnabled: Bool
-    var size: CGFloat = 28
+    var size: CGFloat = 24
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: "play.fill")
-                .font(.system(size: size * 0.30, weight: .bold))
-                .foregroundColor(.white.opacity(isEnabled ? 0.86 : 0.32))
+                .font(.system(size: 9, weight: .bold))
+                .foregroundColor(isEnabled ? .white : .white.opacity(0.3))
                 .offset(x: 1)
                 .frame(width: size, height: size)
                 .background(
                     Circle()
-                        .fill(Color.white.opacity(isEnabled ? 0.075 : 0.025))
+                        .fill(isEnabled ? Color.accentColor.opacity(0.6) : Color.white.opacity(0.04))
                         .overlay(
                             Circle()
-                                .strokeBorder(Color.white.opacity(isEnabled ? 0.13 : 0.05), lineWidth: 1)
+                                .strokeBorder(Color.white.opacity(isEnabled ? 0.2 : 0.06), lineWidth: 1)
                         )
                 )
         }
@@ -6179,8 +6302,8 @@ private struct SoundEventSettingsLine: View {
                 .labelsHidden()
             }
         }
-        .padding(.horizontal, 26)
-        .padding(.vertical, 18)
+        .padding(.horizontal, SettingsPanelTheme.Metrics.rowHorizontalPadding)
+        .padding(.vertical, SettingsPanelTheme.Metrics.rowVerticalPadding)
     }
 }
 
@@ -6195,11 +6318,11 @@ private struct SoundPackEventLine: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 18) {
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: SettingsPanelTheme.Metrics.rowSpacing) {
                 SoundEventTextBlock(title: event.title, subtitle: event.subtitle)
 
                 Text(categorySummary)
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
                     .foregroundColor(SettingsPanelTheme.tertiaryText)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -6218,8 +6341,8 @@ private struct SoundPackEventLine: View {
             }
             .frame(width: 72, alignment: .trailing)
         }
-        .padding(.horizontal, 26)
-        .padding(.vertical, 18)
+        .padding(.horizontal, SettingsPanelTheme.Metrics.rowHorizontalPadding)
+        .padding(.vertical, SettingsPanelTheme.Metrics.rowVerticalPadding)
     }
 }
 
@@ -6245,7 +6368,7 @@ private struct BundledSoundEventLine: View {
                 .labelsHidden()
             }
         }
-        .padding(.horizontal, 26)
-        .padding(.vertical, 18)
+        .padding(.horizontal, SettingsPanelTheme.Metrics.rowHorizontalPadding)
+        .padding(.vertical, SettingsPanelTheme.Metrics.rowVerticalPadding)
     }
 }
