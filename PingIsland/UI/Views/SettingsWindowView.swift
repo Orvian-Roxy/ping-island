@@ -2335,38 +2335,17 @@ private struct SettingsPanelContentView: View {
     }
 
     private func shouldShowLoading(for category: SettingsCategory) -> Bool {
-        switch category {
-        case .display, .sound, .integration:
-            return true
-        case .general, .shortcuts, .mascot, .analytics, .remote, .labs, .about:
-            return false
-        }
+        false
     }
 
     private func scheduleCategoryRefresh(for category: SettingsCategory, showLoading: Bool) {
         categoryRefreshTask?.cancel()
         categoryRefreshTask = nil
 
-        if showLoading {
-            loadingCategory = category
-        } else if loadingCategory == category {
-            loadingCategory = nil
-        }
-
         categoryRefreshTask = Task { @MainActor in
-            if showLoading {
-                try? await Task.sleep(nanoseconds: 80_000_000)
-            } else {
-                await Task.yield()
-            }
-
+            await Task.yield()
             guard !Task.isCancelled else { return }
             viewModel.refresh(for: category)
-
-            guard !Task.isCancelled else { return }
-            if loadingCategory == category {
-                loadingCategory = nil
-            }
         }
     }
 
