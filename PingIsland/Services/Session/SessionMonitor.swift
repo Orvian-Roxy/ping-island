@@ -71,6 +71,7 @@ class SessionMonitor: ObservableObject {
     deinit {
         maintenanceTask?.cancel()
         usageRefreshTask?.cancel()
+        codexUsageFileWatcher?.stop()
     }
 
     // MARK: - Monitoring Lifecycle
@@ -140,9 +141,9 @@ class SessionMonitor: ObservableObject {
             }
         }
 
-        let handleHookEvent: @Sendable (HookEvent) -> Void = { [self] event in
-            Task { @MainActor in
-                await self.handleIncomingHookEvent(event)
+        let handleHookEvent: @Sendable (HookEvent) -> Void = { [weak self] event in
+            Task { @MainActor [weak self] in
+                await self?.handleIncomingHookEvent(event)
             }
         }
 
@@ -276,6 +277,8 @@ class SessionMonitor: ObservableObject {
         maintenanceTask = nil
         usageRefreshTask?.cancel()
         usageRefreshTask = nil
+        codexUsageFileWatcher?.stop()
+        codexUsageFileWatcher = nil
         Task {
             await SessionStore.shared.stopLivenessSweep()
         }

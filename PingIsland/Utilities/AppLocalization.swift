@@ -44,7 +44,8 @@ struct AppLocalizedRootView<Content: View>: View {
 }
 
 extension Text {
+    @MainActor
     init(appLocalized key: String) {
-        self.init(LocalizedStringKey(key))
+        self.init(verbatim: AppLocalization.string(key))
     }
 }

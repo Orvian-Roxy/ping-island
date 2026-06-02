@@ -1412,6 +1412,8 @@ class HookSocketServer {
     }
 
     func stop() {
+        eventHandler = nil
+        permissionFailureHandler = nil
         acceptSource?.cancel()
         acceptSource = nil
         unlink(Self.socketPath)

@@ -58,7 +58,7 @@ struct NotchView: View {
     @Namespace private var activityNamespace
 
     private var petIconSize: CGFloat {
-        max(16, sideWidth - 4)
+        max(16, sideWidth - 2)
     }
 
     /// Whether any tracked session is currently processing or compacting
@@ -169,30 +169,9 @@ struct NotchView: View {
         latestHookMessageSession(from: sessionMonitor.instances)
     }
 
-    /// Single source of truth for closed notch center text.
-    /// Decision tree: tool display → assistant output → hook message → nil (shows "Vibe Island").
-    private var closedNotchCenterText: String? {
-        guard settings.notchDisplayMode == .detailed else { return nil }
-
-        guard let session = sessionMonitor.instances
-            .filter({ $0.phase.isActive || $0.phase.needsAttention })
-            .sorted(by: { $0.lastActivity > $1.lastActivity })
-            .first else { return nil }
-
-        if let toolDisplay = session.latestToolDisplay {
-            return toolDisplay
-        }
-
-        if session.latestOutputRole != "user",
-           let output = session.latestOutput, !output.isEmpty {
-            return String(output.prefix(60))
-        }
-
-        if let hook = session.compactHookMessage, !hook.isEmpty {
-            return hook
-        }
-
-        return nil
+    /// Whether any session is actively working.
+    private var hasActiveSession: Bool {
+        sessionMonitor.instances.contains { $0.phase.isActive || $0.phase.needsAttention }
     }
 
     /// Whether any tracked session completed and is ready for the user to continue.
@@ -721,12 +700,11 @@ struct NotchView: View {
     @ViewBuilder
     private var closedCenterContent: some View {
         HStack {
-            if let text = closedNotchCenterText {
-                Text(text)
-                    .font(NotchFont.auto(text))
+            if hasActiveSession {
+                Text("工作中...")
+                    .font(NotchFont.english())
                     .foregroundStyle(.white)
                     .lineLimit(1)
-                    .truncationMode(.tail)
                     .padding(.horizontal, 6)
                     .frame(width: compactCenterContentWidth, alignment: .center)
                     .allowsHitTesting(false)

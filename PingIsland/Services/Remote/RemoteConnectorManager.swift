@@ -46,6 +46,8 @@ final class RemoteConnectorManager: ObservableObject {
 
     func stop() {
         hasStarted = false
+        eventHandler = nil
+        permissionFailureHandler = nil
         for connector in connectors.values {
             connector.stop()
         }
