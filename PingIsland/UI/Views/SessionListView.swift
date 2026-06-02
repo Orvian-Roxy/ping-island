@@ -944,7 +944,6 @@ struct InstanceRow: View {
                 .fill(Color.white.opacity(0.04))
 
             MascotView(
-                kind: settings.mascotKind(for: session.mascotClient),
                 status: MascotStatus(session: session),
                 size: 34
             )

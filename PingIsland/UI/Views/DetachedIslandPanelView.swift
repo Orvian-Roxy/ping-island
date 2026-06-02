@@ -727,10 +727,6 @@ struct DetachedIslandPanelView: View {
         )
     }
 
-    private var compactMascotKind: MascotKind {
-        settings.mascotKind(for: IslandMascotResolver.sourceSession(from: sortedSessions)?.mascotClient)
-    }
-
     private var compactMascotStatus: MascotStatus {
         if isPetDragging {
             return .dragging
@@ -828,7 +824,6 @@ struct DetachedIslandPanelView: View {
         DetachedFloatingPetInteractionView(
             activeCount: activeCount,
             usageWindows: floatingPetUsageWindows,
-            mascotKind: compactMascotKind,
             mascotStatus: compactMascotStatus,
             petMetrics: petMetrics,
             isDragging: interactionModel.isPetDragging,
@@ -925,7 +920,6 @@ private struct DetachedFloatingPetSettingsHintView: View {
 private struct DetachedFloatingPetInteractionView: View {
     let activeCount: Int
     let usageWindows: [UsageSummaryWindow]
-    let mascotKind: MascotKind
     let mascotStatus: MascotStatus
     let petMetrics: DetachedIslandPetMetrics
     let isDragging: Bool
@@ -937,7 +931,6 @@ private struct DetachedFloatingPetInteractionView: View {
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             DetachedFloatingMascotView(
-                kind: mascotKind,
                 status: mascotStatus,
                 petMetrics: petMetrics,
                 isDragging: isDragging
@@ -1163,7 +1156,6 @@ private final class DetachedPetInteractionView: NSView {
 }
 
 private struct DetachedFloatingMascotView: View {
-    let kind: MascotKind
     let status: MascotStatus
     let petMetrics: DetachedIslandPetMetrics
     let isDragging: Bool
@@ -1178,10 +1170,8 @@ private struct DetachedFloatingMascotView: View {
 
     var body: some View {
         MascotView(
-            kind: kind,
             status: status,
-            size: renderSize,
-            isDragging: isDragging
+            size: renderSize
         )
         .frame(width: renderSize, height: renderSize)
         .scaleEffect(displayScale)

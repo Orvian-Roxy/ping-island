@@ -246,16 +246,6 @@ struct NotchView: View {
         representativeClosedSession ?? latestHookMessageSession
     }
 
-    private var closedMascotKind: MascotKind {
-        settings.mascotKind(for: latestMascotSourceSession(from: sessionMonitor.instances)?.mascotClient)
-    }
-
-    private var completionNotificationMascotKind: MascotKind {
-        let client = activeCompletionNotification?.session.mascotClient
-            ?? latestMascotSourceSession(from: sessionMonitor.instances)?.mascotClient
-        return settings.mascotKind(for: client)
-    }
-
     private var areReminderNotificationsSuppressed: Bool {
         settings.areNotificationsMutedTemporarily
     }
@@ -664,7 +654,6 @@ struct NotchView: View {
                     // Left side - pet always visible while closed.
                     if viewModel.status != .opened && showsClosedLeadingIcon {
                         MascotView(
-                            kind: closedMascotKind,
                             status: closedMascotStatus,
                             size: petIconSize,
                             showOverlays: false
@@ -761,7 +750,6 @@ struct NotchView: View {
             if viewModel.openReason == .notification,
                activeCompletionNotification != nil {
                 MascotView(
-                    kind: completionNotificationMascotKind,
                     status: .idle,
                     size: petIconSize
                 )

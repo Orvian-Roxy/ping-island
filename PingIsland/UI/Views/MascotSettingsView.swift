@@ -1,385 +1,275 @@
 import SwiftUI
 
-/// Client mascot settings page. Kept intentionally list-based so Settings does not
-/// instantiate animated mascot previews while the menu is open.
+/// Custom mascot folder settings — select folders containing GIF files per provider.
 struct MascotSettingsView: View {
-    @ObservedObject private var settings = AppSettings.shared
-    @State private var selectionTarget: MascotSelectionTarget?
+    @ObservedObject private var settings = AppSettingsStore.shared
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            mascotDefaultsSection
-            clientOverridesSection
-        }
-        .sheet(item: $selectionTarget) { target in
-            MascotSelectionSheet(
-                target: target,
-                currentSelection: currentSelection(for: target),
-                defaultKind: defaultKind(for: target),
-                onSelect: { selectedKind in
-                    applySelection(selectedKind, for: target)
-                    selectionTarget = nil
-                },
-                onDismiss: {
-                    selectionTarget = nil
-                }
-            )
-        }
-    }
-
-    private var mascotDefaultsSection: some View {
-        LightweightSettingsSection(title: "默认宠物") {
-            LightweightInfoLine(
-                title: "默认宠物形象",
-                subtitle: "没有活跃或待处理会话时，刘海和独立悬浮宠物使用的形象。"
-            ) {
-                MascotSelectionValueButton(
-                    title: selectedKindTitle(settings.previewMascotKind),
-                    width: 190
-                ) {
-                    selectionTarget = .defaultMascot
-                }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                headerSection
+                defaultFolderSection
+                perProviderSection
+                previewSection
+                statusHelpSection
             }
+            .padding(24)
         }
     }
 
-    private var clientOverridesSection: some View {
-        LightweightSettingsSection(title: "客户端宠物") {
-            ForEach(Array(MascotClient.allCases.enumerated()), id: \.element.id) { index, client in
-                MascotClientSelectionLine(
-                    client: client,
-                    currentValue: clientSelectionTitle(for: client),
-                    isCustomized: settings.hasCustomMascot(for: client)
-                ) {
-                    settings.setMascotOverride(nil, for: client)
-                } chooseAction: {
-                    selectionTarget = .client(client)
-                }
+    // MARK: - Header
 
-                if index < MascotClient.allCases.count - 1 {
-                    LightweightDivider()
-                }
-            }
+    private var headerSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(appLocalized: "自定义宠物")
+                .font(.title2.bold())
 
-            if settings.customizedMascotClientCount > 0 {
-                LightweightDivider()
-
-                Button {
-                    settings.resetMascotOverrides()
-                } label: {
-                    HStack(spacing: 7) {
-                        Image(systemName: "arrow.counterclockwise")
-                            .font(.system(size: 12, weight: .medium))
-                        Text(appLocalized: "恢复全部默认")
-                            .font(.system(size: 12, weight: .medium))
-                    }
-                    .foregroundColor(.secondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
+            Text(appLocalized: "选择包含 GIF 动画的文件夹作为宠物形象。每个文件夹需要包含 idle.gif、working.gif、warning.gif、dragging.gif 四个文件。可以为不同 provider 设置不同的宠物。")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    private func currentSelection(for target: MascotSelectionTarget) -> MascotKind? {
-        switch target {
-        case .defaultMascot:
-            return settings.previewMascotKind
-        case .client(let client):
-            return settings.mascotOverride(for: client)
-        }
-    }
+    // MARK: - Default Folder
 
-    private func defaultKind(for target: MascotSelectionTarget) -> MascotKind? {
-        switch target {
-        case .defaultMascot:
-            return nil
-        case .client(let client):
-            return client.defaultMascotKind
-        }
-    }
-
-    private func applySelection(_ selectedKind: MascotKind?, for target: MascotSelectionTarget) {
-        switch target {
-        case .defaultMascot:
-            if let selectedKind {
-                settings.previewMascotKind = selectedKind
-            }
-        case .client(let client):
-            settings.setMascotOverride(selectedKind, for: client)
-        }
-    }
-
-    private func clientSelectionTitle(for client: MascotClient) -> String {
-        if let override = settings.mascotOverride(for: client) {
-            return selectedKindTitle(override)
-        }
-        return AppLocalization.format("默认 · %@", AppLocalization.string(client.defaultMascotKind.subtitle))
-    }
-
-    private func selectedKindTitle(_ kind: MascotKind) -> String {
-        AppLocalization.format(
-            "%@ · %@",
-            AppLocalization.string(kind.subtitle),
-            AppLocalization.string(kind.title)
-        )
-    }
-}
-
-enum MascotSelectionTarget: Identifiable, Equatable {
-    case defaultMascot
-    case client(MascotClient)
-
-    var id: String {
-        switch self {
-        case .defaultMascot:
-            return "default"
-        case .client(let client):
-            return "client.\(client.rawValue)"
-        }
-    }
-
-    var title: String {
-        switch self {
-        case .defaultMascot:
-            return "默认宠物形象"
-        case .client(let client):
-            return client.title
-        }
-    }
-}
-
-private struct MascotClientSelectionLine: View {
-    let client: MascotClient
-    let currentValue: String
-    let isCustomized: Bool
-    let resetAction: () -> Void
-    let chooseAction: () -> Void
-
-    var body: some View {
-        LightweightInfoLine(
-            title: client.title,
-            subtitle: client.subtitle
-        ) {
-            HStack(spacing: 8) {
-                if isCustomized {
-                    Button(action: resetAction) {
-                        Image(systemName: "arrow.counterclockwise")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundColor(.secondary)
-                            .frame(width: 22, height: 22)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .help(AppLocalization.string("恢复这个客户端的默认宠物"))
-                }
-
-                MascotSelectionValueButton(
-                    title: currentValue,
-                    width: 190,
-                    action: chooseAction
-                )
-            }
-        }
-    }
-}
-
-private struct MascotSelectionValueButton: View {
-    let title: String
-    let width: CGFloat
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                Text(verbatim: title)
-                    .font(.system(size: 12, weight: .regular))
-                    .foregroundColor(.primary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundColor(.secondary)
-            }
-            .padding(.horizontal, 10)
-            .frame(width: width, height: 26, alignment: .trailing)
-            .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(Color.black.opacity(0.055))
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(appLocalized: "宠物形象"))
-    }
-}
-
-private struct MascotSelectionSheet: View {
-    let target: MascotSelectionTarget
-    let currentSelection: MascotKind?
-    let defaultKind: MascotKind?
-    let onSelect: (MascotKind?) -> Void
-    let onDismiss: () -> Void
-
-    var body: some View {
+    private var defaultFolderSection: some View {
         VStack(alignment: .leading, spacing: 16) {
+            Divider()
+
+            VStack(alignment: .leading, spacing: 10) {
+                Text(appLocalized: "默认宠物文件夹")
+                    .font(.headline)
+
+                Text(appLocalized: "所有 provider 的默认宠物。未单独设置的 provider 将使用此文件夹。")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+
+                folderPickerRow(
+                    currentURL: settings.customMascotFolder,
+                    onSelect: { settings.setCustomMascotFolder($0) },
+                    onClear: { settings.setCustomMascotFolder(nil) }
+                )
+
+                if settings.hasCustomMascotFolder {
+                    gifFileStatus(for: settings.customMascotFolder)
+                }
+            }
+        }
+    }
+
+    // MARK: - Per-Provider Folders
+
+    private var perProviderSection: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Divider()
+
+            VStack(alignment: .leading, spacing: 10) {
+                Text(appLocalized: "按 Provider 设置")
+                    .font(.headline)
+
+                Text(appLocalized: "为不同的 AI provider 设置不同的宠物形象。")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+
+                ForEach(SessionProvider.allCases, id: \.self) { provider in
+                    providerRow(provider)
+                }
+            }
+        }
+    }
+
+    private func providerRow(_ provider: SessionProvider) -> some View {
+        let folder = settings.mascotFolder(for: provider)
+        let isOverride = folder != settings.customMascotFolder
+
+        return VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(appLocalized: target.title)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundColor(.primary)
+                Text(verbatim: provider.displayName)
+                    .font(.subheadline.bold())
+
+                if isOverride {
+                    Text(appLocalized: "自定义")
+                        .font(.caption2)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(Color.orange.opacity(0.2)))
+                        .foregroundColor(.orange)
+                }
 
                 Spacer()
 
-                Button(action: onDismiss) {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundColor(.secondary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(appLocalized: "关闭"))
-            }
-
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(spacing: 0) {
-                    if let defaultKind {
-                        MascotSelectionOptionRow(
-                            title: AppLocalization.format("默认 · %@", AppLocalization.string(defaultKind.subtitle)),
-                            subtitle: AppLocalization.string(defaultKind.title),
-                            isSelected: currentSelection == nil
-                        ) {
-                            onSelect(nil)
-                        }
-
-                        LightweightDivider()
+                if isOverride {
+                    Button("恢复默认") {
+                        settings.setMascotFolder(nil, for: provider)
                     }
-
-                    ForEach(Array(MascotKind.allCases.enumerated()), id: \.element.id) { index, kind in
-                        MascotSelectionOptionRow(
-                            title: AppLocalization.string(kind.subtitle),
-                            subtitle: AppLocalization.string(kind.title),
-                            isSelected: currentSelection == kind
-                        ) {
-                            onSelect(kind)
-                        }
-
-                        if index < MascotKind.allCases.count - 1 {
-                            LightweightDivider()
-                        }
-                    }
-                }
-                .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Color(red: 0.965, green: 0.965, blue: 0.975))
-                )
-            }
-        }
-        .padding(20)
-        .frame(width: 360, height: 500)
-        .background(Color(nsColor: .windowBackgroundColor))
-        .preferredColorScheme(.light)
-    }
-}
-
-private struct MascotSelectionOptionRow: View {
-    let title: String
-    let subtitle: String
-    let isSelected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: title)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(.primary)
-
-                    Text(verbatim: subtitle)
-                        .font(.system(size: 11, weight: .regular))
-                        .foregroundColor(.secondary)
-                }
-
-                Spacer(minLength: 12)
-
-                if isSelected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(Color(red: 0.14, green: 0.55, blue: 0.96))
+                    .font(.caption)
+                    .buttonStyle(.plain)
+                    .foregroundColor(.white.opacity(0.5))
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-}
 
-private struct LightweightSettingsSection<Content: View>: View {
-    let title: String
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(appLocalized: title)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(.primary)
-                .padding(.bottom, 10)
-
-            VStack(spacing: 0) {
-                content
-            }
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color(red: 0.965, green: 0.965, blue: 0.975))
+            folderPickerRow(
+                currentURL: folder,
+                onSelect: { settings.setMascotFolder($0, for: provider) },
+                onClear: { settings.setMascotFolder(nil, for: provider) }
             )
         }
+        .padding(.vertical, 4)
+    }
+
+    // MARK: - Folder Picker Row
+
+    private func folderPickerRow(
+        currentURL: URL?,
+        onSelect: @escaping (URL) -> Void,
+        onClear: @escaping () -> Void
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 12) {
+                Button {
+                    let panel = NSOpenPanel()
+                    panel.canChooseFiles = false
+                    panel.canChooseDirectories = true
+                    panel.canCreateDirectories = false
+                    panel.allowsMultipleSelection = false
+                    panel.prompt = "选择"
+                    if panel.runModal() == .OK, let url = panel.url {
+                        onSelect(url)
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "folder.fill")
+                            .font(.system(size: 12, weight: .semibold))
+                        Text(appLocalized: "选择文件夹")
+                            .font(.system(size: 12, weight: .semibold))
+                    }
+                    .foregroundColor(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(Color.white.opacity(0.10)))
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+
+                if currentURL != nil {
+                    Button("清除", action: onClear)
+                        .font(.caption)
+                        .buttonStyle(.plain)
+                        .foregroundColor(.white.opacity(0.5))
+                }
+
+                Spacer()
+            }
+
+            if let url = currentURL {
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundColor(.green)
+                        .font(.system(size: 11))
+                    Text(verbatim: url.path)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+            }
+        }
+    }
+
+    // MARK: - GIF File Status
+
+    private func gifFileStatus(for folder: URL?) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(MascotStatus.allCases, id: \.self) { status in
+                let fileURL = folder?.appendingPathComponent("\(status.rawValue).gif")
+                let exists = fileURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+                HStack(spacing: 6) {
+                    Image(systemName: exists ? "checkmark.circle.fill" : "xmark.circle.fill")
+                        .foregroundColor(exists ? .green : .red)
+                        .font(.system(size: 10))
+                    Text(verbatim: "\(status.rawValue).gif")
+                        .font(.caption2)
+                        .foregroundColor(.secondary)
+                }
+            }
+        }
+        .padding(.top, 2)
+    }
+
+    // MARK: - Preview
+
+    private var previewSection: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Divider()
+
+            VStack(alignment: .leading, spacing: 10) {
+                Text(appLocalized: "状态预览")
+                    .font(.headline)
+
+                HStack(spacing: 20) {
+                    ForEach(MascotStatus.allCases, id: \.self) { status in
+                        VStack(spacing: 6) {
+                            AnimatedGIFView(
+                                fileURL: settings.gifURL(for: status),
+                                size: 52
+                            )
+                            .frame(width: 52, height: 52)
+                            .background(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .fill(Color.white.opacity(0.04))
+                            )
+
+                            Text(appLocalized: status.displayName)
+                                .font(.caption2)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Status Help
+
+    private var statusHelpSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Divider()
+
+            Text(appLocalized: "状态说明")
+                .font(.headline)
+
+            StatusRow(icon: "moon.fill", color: .blue, name: "空闲中", description: "长时间无新消息或会话暂停时显示。")
+            StatusRow(icon: "bolt.fill", color: .green, name: "运行中", description: "会话正在处理、调用工具或压缩上下文时显示。")
+            StatusRow(icon: "exclamationmark.triangle.fill", color: .orange, name: "警告状态", description: "审批、提问或等待人工介入时显示。")
+            StatusRow(icon: "hand.draw.fill", color: .purple, name: "拖曳中", description: "拖拽宠物时显示。")
+        }
     }
 }
 
-private struct LightweightInfoLine<Accessory: View>: View {
-    let title: String
-    let subtitle: String?
-    @ViewBuilder let accessory: Accessory
+// MARK: - StatusRow
+
+private struct StatusRow: View {
+    let icon: String
+    let color: Color
+    let name: String
+    let description: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .center, spacing: 16) {
-                Text(appLocalized: title)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundColor(.primary)
-                    .lineLimit(1)
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.title3)
+                .foregroundStyle(color)
+                .frame(width: 24)
 
-                Spacer(minLength: 12)
-
-                accessory
-            }
-
-            if let subtitle {
-                Text(appLocalized: subtitle)
-                    .font(.system(size: 11, weight: .regular))
-                    .foregroundColor(.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(appLocalized: name)
+                    .font(.subheadline.bold())
+                Text(appLocalized: description)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
-}
-
-private struct LightweightDivider: View {
-    var body: some View {
-        Divider()
-            .overlay(Color.black.opacity(0.055))
-            .padding(.horizontal, 18)
-    }
-}
-
-#Preview {
-    MascotSettingsView()
-        .frame(width: 536, height: 760)
 }

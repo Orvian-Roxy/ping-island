@@ -13,7 +13,10 @@ final class GIFTimerPool {
 /// Renders an animated GIF using the system's NSImageView.
 /// The OS handles frame decoding, animation timing, and memory management.
 struct AnimatedGIFView: View {
+    /// Bundle resource name (fallback when fileURL is nil).
     let gifName: String
+    /// Direct file URL — takes priority over gifName.
+    let fileURL: URL?
     let size: CGFloat
     /// When non-nil, shows a static frame at the given time (0 = first frame).
     /// When nil, the GIF plays its full animation loop.
@@ -21,8 +24,15 @@ struct AnimatedGIFView: View {
 
     @State private var coordinator = GIFCoordinator()
 
+    init(gifName: String = "", fileURL: URL? = nil, size: CGFloat, staticTime: TimeInterval? = nil) {
+        self.gifName = gifName
+        self.fileURL = fileURL
+        self.size = size
+        self.staticTime = staticTime
+    }
+
     var body: some View {
-        GIFRepresentable(gifName: gifName, staticTime: staticTime, coordinator: coordinator)
+        GIFRepresentable(fileURL: fileURL, gifName: gifName, staticTime: staticTime, coordinator: coordinator)
             .frame(width: size, height: size)
             .clipped()
             .onDisappear {
@@ -37,13 +47,13 @@ final class GIFCoordinator {
     weak var imageView: NSImageView?
 
     func cleanup() {
-        print("[GIF] coordinator.cleanup: clearing imageView")
         imageView?.animates = false
         imageView?.image = nil
     }
 }
 
 private struct GIFRepresentable: NSViewRepresentable {
+    let fileURL: URL?
     let gifName: String
     let staticTime: TimeInterval?
     let coordinator: GIFCoordinator
@@ -59,7 +69,6 @@ private struct GIFRepresentable: NSViewRepresentable {
         imageView.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
         coordinator.imageView = imageView
         load(imageView)
-        print("[GIF] makeNSView: \(gifName)")
         return imageView
     }
 
@@ -69,13 +78,13 @@ private struct GIFRepresentable: NSViewRepresentable {
     }
 
     static func dismantleNSView(_ imageView: NSImageView, coordinator: ()) {
-        print("[GIF] dismantleNSView")
         imageView.animates = false
         imageView.image = nil
     }
 
     private func load(_ imageView: NSImageView) {
-        guard let url = Bundle.main.url(forResource: gifName, withExtension: "gif") else {
+        let url = fileURL ?? Bundle.main.url(forResource: gifName, withExtension: "gif")
+        guard let url else {
             imageView.image = nil
             return
         }

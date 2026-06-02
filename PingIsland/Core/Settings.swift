@@ -392,7 +392,6 @@ final class AppSettingsStore: ObservableObject {
         static let notchPetStyle = "notchPetStyle"
         static let notchDisplayMode = "notchDisplayMode"
         static let closedNotchTrailingContentMode = "closedNotchTrailingContentMode"
-        static let previewMascotKind = "previewMascotKind"
         static let surfaceMode = AppSettingsDefaultKeys.surfaceMode
         static let floatingPetAnchor = AppSettingsDefaultKeys.floatingPetAnchor
         static let floatingPetSizeMode = AppSettingsDefaultKeys.floatingPetSizeMode
@@ -402,7 +401,8 @@ final class AppSettingsStore: ObservableObject {
         static let hookInstallOnboardingPending = AppSettingsDefaultKeys.hookInstallOnboardingPending
         static let labsSettingsUnlocked = "labsSettingsUnlocked"
         static let automaticUpdateChecksEnabled = "automaticUpdateChecksEnabled"
-        static let mascotOverrides = "mascotOverrides"
+        static let customMascotFolderBookmark = "customMascotFolderBookmark"
+        static let mascotFolderBookmarks = "mascotFolderBookmarks"
         static let openSessionListShortcut = "openSessionListShortcut"
         static let openSessionListShortcutDisabled = "openSessionListShortcutDisabled"
         static let routePromptsToTerminal = "routePromptsToTerminal"
@@ -749,13 +749,6 @@ final class AppSettingsStore: ObservableObject {
         }
     }
 
-    @Published var previewMascotKind: MascotKind {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(previewMascotKind.rawValue, forKey: Keys.previewMascotKind)
-        }
-    }
-
     @Published var surfaceMode: IslandSurfaceMode {
         didSet {
             guard !isBootstrapping else { return }
@@ -842,18 +835,6 @@ final class AppSettingsStore: ObservableObject {
         }
     }
 
-    @Published var mascotOverrides: [String: String] {
-        didSet {
-            let sanitized = Self.sanitizedMascotOverrides(mascotOverrides)
-            if mascotOverrides != sanitized {
-                mascotOverrides = sanitized
-                return
-            }
-            guard !isBootstrapping else { return }
-            Self.persistValue(mascotOverrides, defaults: defaults, key: Keys.mascotOverrides)
-        }
-    }
-
     @Published var openSessionListShortcut: GlobalShortcut? {
         didSet {
             guard !isBootstrapping else { return }
@@ -920,40 +901,82 @@ final class AppSettingsStore: ObservableObject {
         idleAutoRoutePromptsToTerminalActive = next
     }
 
-    func mascotOverride(for client: MascotClient) -> MascotKind? {
-        guard let rawValue = mascotOverrides[client.rawValue] else {
-            return nil
+    // MARK: - Custom Mascot Folder
+
+    /// Global fallback mascot folder.
+    var customMascotFolder: URL? {
+        resolveBookmark(forKey: Keys.customMascotFolderBookmark)
+    }
+
+    func setCustomMascotFolder(_ url: URL?) {
+        setBookmark(url, forKey: Keys.customMascotFolderBookmark)
+    }
+
+    var hasCustomMascotFolder: Bool {
+        customMascotFolder != nil
+    }
+
+    /// Per-provider mascot folder overrides. Key is `SessionProvider.rawValue`.
+    var mascotFolderOverrides: [String: URL] {
+        guard let dict = defaults.dictionary(forKey: Keys.mascotFolderBookmarks) as? [String: Data] else { return [:] }
+        var result: [String: URL] = [:]
+        for (key, data) in dict {
+            var stale = false
+            if let url = try? URL(resolvingBookmarkData: data, bookmarkDataIsStale: &stale) {
+                if stale, let fresh = try? url.bookmarkData() {
+                    defaults.set(fresh, forKey: Keys.mascotFolderBookmarks)
+                }
+                result[key] = url
+            }
         }
-        return MascotKind(rawValue: rawValue)
+        return result
     }
 
-    func mascotKind(for client: MascotClient) -> MascotKind {
-        mascotOverride(for: client) ?? client.defaultMascotKind
+    func mascotFolder(for provider: SessionProvider) -> URL? {
+        let key = "mascotFolder_\(provider.rawValue)"
+        return resolveBookmark(forKey: key) ?? customMascotFolder
     }
 
-    func mascotKind(for client: MascotClient?) -> MascotKind {
-        guard let client else {
-            return previewMascotKind
-        }
-        return mascotKind(for: client)
+    func setMascotFolder(_ url: URL?, for provider: SessionProvider) {
+        let key = "mascotFolder_\(provider.rawValue)"
+        setBookmark(url, forKey: key)
     }
 
-    func hasCustomMascot(for client: MascotClient) -> Bool {
-        mascotOverride(for: client) != nil
-    }
-
-    func setMascotOverride(_ mascot: MascotKind?, for client: MascotClient) {
-        var updated = mascotOverrides
-        if let mascot, mascot != client.defaultMascotKind {
-            updated[client.rawValue] = mascot.rawValue
+    func gifURL(for status: MascotStatus, provider: SessionProvider? = nil) -> URL? {
+        let folder: URL?
+        if let provider {
+            folder = mascotFolder(for: provider)
         } else {
-            updated.removeValue(forKey: client.rawValue)
+            folder = customMascotFolder
         }
-        mascotOverrides = updated
+        guard let folder else { return nil }
+        let fileURL = folder.appendingPathComponent("\(status.rawValue).gif")
+        return fileURL.isFileURL ? fileURL : nil
     }
 
-    func resetMascotOverrides() {
-        mascotOverrides = [:]
+    // MARK: - Bookmark Helpers
+
+    private func resolveBookmark(forKey key: String) -> URL? {
+        guard let data = defaults.data(forKey: key) else { return nil }
+        var stale = false
+        guard let url = try? URL(resolvingBookmarkData: data, bookmarkDataIsStale: &stale) else { return nil }
+        if stale, let fresh = try? url.bookmarkData() {
+            defaults.set(fresh, forKey: key)
+        }
+        return url
+    }
+
+    private func setBookmark(_ url: URL?, forKey key: String) {
+        guard let url else {
+            defaults.removeObject(forKey: key)
+            objectWillChange.send()
+            return
+        }
+        guard url.startAccessingSecurityScopedResource() else { return }
+        if let bookmark = try? url.bookmarkData() {
+            defaults.set(bookmark, forKey: key)
+        }
+        objectWillChange.send()
     }
 
     func shortcut(for action: GlobalShortcutAction) -> GlobalShortcut? {
@@ -974,10 +997,6 @@ final class AppSettingsStore: ObservableObject {
 
     func resetShortcut(_ action: GlobalShortcutAction) {
         setShortcut(action.defaultShortcut, for: action)
-    }
-
-    var customizedMascotClientCount: Int {
-        mascotOverrides.count
     }
 
     var locale: Locale {
@@ -1048,17 +1067,6 @@ final class AppSettingsStore: ObservableObject {
         defaults.dictionaryRepresentation()[key] != nil
     }
 
-    private static func sanitizedMascotOverrides(_ rawOverrides: [String: String]) -> [String: String] {
-        rawOverrides.reduce(into: [:]) { result, entry in
-            guard let client = MascotClient(rawValue: entry.key),
-                  let mascot = MascotKind(rawValue: entry.value),
-                  mascot != client.defaultMascotKind else {
-                return
-            }
-            result[client.rawValue] = mascot.rawValue
-        }
-    }
-
     private static func sanitizedShortcut(_ shortcut: GlobalShortcut?) -> GlobalShortcut? {
         guard let shortcut else { return nil }
         return GlobalShortcut(keyCode: shortcut.keyCode, modifierFlags: shortcut.modifierFlags)
@@ -1117,18 +1125,6 @@ final class AppSettingsStore: ObservableObject {
         persistValue(shortcut, defaults: defaults, key: key)
     }
 
-    private static func mascotOverrides(from defaults: UserDefaults, key: String) -> [String: String] {
-        if let overrides = decodeValue([String: String].self, from: defaults, key: key) {
-            return overrides
-        }
-
-        let legacyOverrides = defaults.dictionary(forKey: key) as? [String: String] ?? [:]
-        if !legacyOverrides.isEmpty {
-            persistValue(legacyOverrides, defaults: defaults, key: key)
-        }
-
-        return legacyOverrides
-    }
 
     private func applyIsland8BitStartSoundMigrationIfNeeded(for mode: SoundThemeMode) {
         guard mode == .island8Bit else { return }
@@ -1169,11 +1165,9 @@ final class AppSettingsStore: ObservableObject {
         let notchPetStyleRaw = defaults.string(forKey: Keys.notchPetStyle)
         let notchDisplayModeRaw = defaults.string(forKey: Keys.notchDisplayMode)
         let closedNotchTrailingContentModeRaw = defaults.string(forKey: Keys.closedNotchTrailingContentMode)
-        let previewMascotKindRaw = defaults.string(forKey: Keys.previewMascotKind)
         let surfaceModeRaw = defaults.string(forKey: Keys.surfaceMode)
         let floatingPetAnchor = Self.decodeValue(FloatingPetAnchor.self, from: defaults, key: Keys.floatingPetAnchor)
         let floatingPetSizeModeRaw = defaults.string(forKey: Keys.floatingPetSizeMode)
-        let mascotOverrideRaw = Self.mascotOverrides(from: defaults, key: Keys.mascotOverrides)
         let openSessionListShortcut = Self.resolvedShortcut(
             from: defaults,
             key: Keys.openSessionListShortcut,
@@ -1337,7 +1331,6 @@ final class AppSettingsStore: ObservableObject {
         _closedNotchTrailingContentMode = Published(initialValue: ClosedNotchTrailingContentMode(
             rawValue: closedNotchTrailingContentModeRaw ?? ""
         ) ?? .sessionCount)
-        _previewMascotKind = Published(initialValue: MascotKind(rawValue: previewMascotKindRaw ?? "") ?? .claude)
         _surfaceMode = Published(initialValue: IslandSurfaceMode(rawValue: surfaceModeRaw ?? "") ?? .notch)
         _floatingPetAnchor = Published(initialValue: floatingPetAnchor)
         _floatingPetSizeMode = Published(
@@ -1391,7 +1384,6 @@ final class AppSettingsStore: ObservableObject {
             exists: persistedKeys.contains(Keys.analyticsConsentPromptCompleted),
             default: false
         ))
-        _mascotOverrides = Published(initialValue: Self.sanitizedMascotOverrides(mascotOverrideRaw))
         _openSessionListShortcut = Published(initialValue: openSessionListShortcut)
         let routePromptsToTerminal = Self.boolValue(
             from: defaults,
@@ -1580,11 +1572,6 @@ enum AppSettings {
         set { shared.closedNotchTrailingContentMode = newValue }
     }
 
-    static var previewMascotKind: MascotKind {
-        get { shared.previewMascotKind }
-        set { shared.previewMascotKind = newValue }
-    }
-
     static var surfaceMode: IslandSurfaceMode {
         get { shared.surfaceMode }
         set { shared.surfaceMode = newValue }
@@ -1642,13 +1629,6 @@ enum AppSettings {
         shared.resetShortcut(action)
     }
 
-    static func mascotKind(for client: MascotClient) -> MascotKind {
-        shared.mascotKind(for: client)
-    }
-
-    static func mascotKind(for client: MascotClient?) -> MascotKind {
-        shared.mascotKind(for: client)
-    }
 
     static func isSoundEnabled(for event: NotificationEvent) -> Bool {
         switch event {

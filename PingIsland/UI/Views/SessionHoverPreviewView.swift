@@ -912,7 +912,6 @@ private struct HoverProviderGlyph: View {
     var body: some View {
         ZStack(alignment: .topTrailing) {
             MascotView(
-                kind: settings.mascotKind(for: session.mascotClient),
                 status: MascotStatus(session: session),
                 size: 34
             )

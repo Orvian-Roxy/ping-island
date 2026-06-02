@@ -802,7 +802,7 @@ actor DiagnosticsExporter {
                     "notchPetStyle": AppSettings.shared.notchPetStyle.rawValue,
                     "notchDisplayMode": AppSettings.shared.notchDisplayMode.rawValue,
                     "closedNotchTrailingContentMode": AppSettings.shared.closedNotchTrailingContentMode.rawValue,
-                    "mascotOverrides": AppSettings.shared.mascotOverrides,
+                    "customMascotFolder": AppSettings.shared.customMascotFolder?.path ?? "none",
                 ],
             ]
         }

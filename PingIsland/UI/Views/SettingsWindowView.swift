@@ -2484,9 +2484,9 @@ private struct SettingsPanelContentView: View {
 
                 SettingsInfoLine(
                     title: "默认宠物形象",
-                    subtitle: "设置展示模式示意图，以及没有活跃或待处理会话时刘海/悬浮宠物使用的默认形象。"
+                    subtitle: "设置展示模式示意图。"
                 ) {
-                    DisplayPreviewMascotPicker(kind: $settings.previewMascotKind)
+                    // Mascot folder is configured in 宠物 tab
                 }
 
                 if settings.surfaceMode == .notch {
@@ -5669,7 +5669,6 @@ private struct IslandSurfaceModePreviewScene: View {
         return VStack(spacing: 0) {
             NotchDisplayPreviewMock(
                 mode: notchDisplayMode,
-                mascotKind: settings.previewMascotKind,
                 width: notchWidth,
                 height: notchHeight
             )
@@ -5717,7 +5716,6 @@ private struct IslandSurfaceModePreviewScene: View {
 
                 HStack(alignment: .bottom, spacing: 3) {
                     MascotView(
-                        kind: settings.previewMascotKind,
                         status: .idle,
                         size: mascotSize
                     )
@@ -5745,32 +5743,6 @@ private struct IslandSurfaceModePreviewScene: View {
     }
 }
 
-private struct DisplayPreviewMascotPicker: View {
-    private let accessibilityTitleKey = "默认宠物形象"
-    @Binding var kind: MascotKind
-
-    var body: some View {
-        Picker(selection: $kind) {
-            ForEach(MascotKind.allCases) { candidate in
-                Text(
-                    verbatim: AppLocalization.format(
-                        "%@ · %@",
-                        AppLocalization.string(candidate.subtitle),
-                        AppLocalization.string(candidate.title)
-                    )
-                )
-                .tag(candidate)
-            }
-        } label: {
-            EmptyView()
-        }
-        .labelsHidden()
-        .accessibilityLabel(Text(verbatim: AppLocalization.string(accessibilityTitleKey)))
-        .pickerStyle(.menu)
-        .frame(minWidth: 180, alignment: .trailing)
-    }
-}
-
 private struct FloatingPetPlacementInfoCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -5790,7 +5762,6 @@ private struct FloatingPetPlacementInfoCard: View {
 
 private struct NotchDisplayPreviewMock: View {
     let mode: NotchDisplayMode
-    let mascotKind: MascotKind
     let width: CGFloat
     let height: CGFloat
 
@@ -5804,7 +5775,7 @@ private struct NotchDisplayPreviewMock: View {
 
         return HStack(spacing: 0) {
             HStack {
-                MascotView(kind: mascotKind, status: .idle, size: 14)
+                MascotView(status: .idle, size: 14)
             }
             .frame(width: sideSlotWidth, alignment: .center)
 
@@ -5995,7 +5966,6 @@ private struct NotchDisplayModeCard: View {
                 VStack(spacing: 0) {
                     NotchDisplayPreviewMock(
                         mode: mode,
-                        mascotKind: settings.previewMascotKind,
                         width: min(max(proxy.size.width * 0.9, 112), 168),
                         height: min(max(proxy.size.height * 0.28, 22), 28)
                     )

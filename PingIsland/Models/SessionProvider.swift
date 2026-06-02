@@ -1,6 +1,6 @@
 import Foundation
 
-enum SessionProvider: String, Codable, Equatable, Sendable {
+enum SessionProvider: String, Codable, Equatable, Sendable, CaseIterable {
     case claude
     case codex
     case copilot
