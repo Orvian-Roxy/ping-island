@@ -1872,9 +1872,9 @@ enum SettingsPanelTheme {
         static let controlSize: CGFloat = 11
         static let valueSize: CGFloat = 13
 
-        static let headerWeight: Font.Weight = .semibold
-        static let sectionTitleWeight: Font.Weight = .semibold
-        static let rowTitleWeight: Font.Weight = .semibold
+        static let headerWeight: Font.Weight = .medium
+        static let sectionTitleWeight: Font.Weight = .medium
+        static let rowTitleWeight: Font.Weight = .medium
         static let rowSubtitleWeight: Font.Weight = .medium
         static let controlWeight: Font.Weight = .semibold
         static let valueWeight: Font.Weight = .medium

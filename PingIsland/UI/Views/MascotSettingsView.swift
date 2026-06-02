@@ -49,21 +49,15 @@ struct MascotSettingsView: View {
         let isOverride = !currentPath.isEmpty && currentPath != (settings.customMascotFolder?.path ?? "")
 
         return HStack(spacing: 10) {
-            // Provider icon + name
-            providerIcon(provider)
-                .frame(width: 20)
-
             Text(verbatim: provider.displayName)
                 .font(.system(size: 12, weight: .medium))
                 .frame(width: 52, alignment: .leading)
 
-            // Path field
             FolderPathField(
                 path: providerBinding(for: provider),
                 placeholder: "使用默认"
             )
 
-            // Override indicator
             if isOverride {
                 Button {
                     settings.setMascotFolder(nil, for: provider)
@@ -76,29 +70,6 @@ struct MascotSettingsView: View {
                 .help("恢复使用默认文件夹")
             }
         }
-    }
-
-    private func providerIcon(_ provider: SessionProvider) -> some View {
-        Group {
-            switch provider {
-            case .claude:
-                Image(systemName: "brain.head.profile")
-                    .foregroundColor(.orange)
-            case .codex:
-                Image(systemName: "terminal.fill")
-                    .foregroundColor(.cyan)
-            case .copilot:
-                Image(systemName: "sparkles")
-                    .foregroundColor(.mint)
-            case .kimi:
-                Image(systemName: "keyboard.fill")
-                    .foregroundColor(.blue)
-            case .gemini:
-                Image(systemName: "star.fill")
-                    .foregroundColor(.purple)
-            }
-        }
-        .font(.system(size: 12, weight: .semibold))
     }
 
     // MARK: - Preview
