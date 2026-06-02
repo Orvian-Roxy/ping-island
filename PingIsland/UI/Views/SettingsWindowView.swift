@@ -1948,7 +1948,7 @@ private struct SettingsPanelContentView: View {
             isAccessibilityPollingActive = isVisible
             arePreviewAnimationsActive = isVisible
 
-            scheduleCategoryRefresh(for: currentCategory, showLoading: false)
+            scheduleCategoryRefresh(for: currentCategory)
             showAnalyticsConsentPromptIfNeeded()
         }
         .onDisappear {
@@ -1975,7 +1975,7 @@ private struct SettingsPanelContentView: View {
             isAccessibilityPollingActive = isVisible
             arePreviewAnimationsActive = isVisible
             if isVisible {
-                scheduleCategoryRefresh(for: currentCategory, showLoading: false)
+                scheduleCategoryRefresh(for: currentCategory)
                 showAnalyticsConsentPromptIfNeeded()
             }
         }
@@ -1989,7 +1989,7 @@ private struct SettingsPanelContentView: View {
             selectSidebarCategory(category)
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            scheduleCategoryRefresh(for: currentCategory, showLoading: false)
+            scheduleCategoryRefresh(for: currentCategory)
         }
         .onChange(of: settings.appLanguage) { _, _ in
             viewModel.refreshLocalizedState()
@@ -2317,12 +2317,6 @@ private struct SettingsPanelContentView: View {
             settings.labsSettingsUnlocked = true
             selectedCategory = .labs
         }
-
-        let categoryToRefresh = currentCategory
-        scheduleCategoryRefresh(
-            for: categoryToRefresh,
-            showLoading: shouldShowLoading(for: categoryToRefresh)
-        )
     }
 
     private func showAnalyticsConsentPromptIfNeeded() {
@@ -2334,11 +2328,7 @@ private struct SettingsPanelContentView: View {
         showingAnalyticsConsentPrompt = true
     }
 
-    private func shouldShowLoading(for category: SettingsCategory) -> Bool {
-        false
-    }
-
-    private func scheduleCategoryRefresh(for category: SettingsCategory, showLoading: Bool) {
+    private func scheduleCategoryRefresh(for category: SettingsCategory) {
         categoryRefreshTask?.cancel()
         categoryRefreshTask = nil
 
@@ -6225,13 +6215,8 @@ private struct SoundControlCluster<PickerContent: View>: View {
                 .frame(width: pickerWidth, alignment: .trailing)
 
             SoundPreviewButton(isEnabled: isEnabled, action: preview)
-
-            Toggle("", isOn: $isEnabled)
-                .labelsHidden()
-                .settingsCompactSwitch(scale: 0.82)
-                .frame(width: 30, alignment: .center)
         }
-        .frame(width: pickerWidth + 56, alignment: .trailing)
+        .frame(width: pickerWidth + 26, alignment: .trailing)
     }
 }
 
@@ -6286,15 +6271,7 @@ private struct SoundPackEventLine: View {
 
             Spacer(minLength: 8)
 
-            HStack(spacing: 8) {
-                SoundPreviewButton(isEnabled: isEnabled, action: preview)
-
-                Toggle("", isOn: $isEnabled)
-                    .labelsHidden()
-                    .settingsCompactSwitch(scale: 0.88)
-                    .frame(width: 36, alignment: .center)
-            }
-            .frame(width: 72, alignment: .trailing)
+            SoundPreviewButton(isEnabled: isEnabled, action: preview)
         }
         .padding(.horizontal, SettingsPanelTheme.Metrics.rowHorizontalPadding)
         .padding(.vertical, SettingsPanelTheme.Metrics.rowVerticalPadding)
