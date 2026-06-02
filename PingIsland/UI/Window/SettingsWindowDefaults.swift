@@ -5,6 +5,6 @@ enum SettingsWindowDefaults {
     static let defaultDetailWidth: CGFloat = 536
     static let defaultContentSize = CGSize(
         width: sidebarWidth + defaultDetailWidth,
-        height: 740
+        height: 560
     )
 }

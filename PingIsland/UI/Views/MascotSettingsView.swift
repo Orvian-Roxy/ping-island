@@ -3,44 +3,44 @@ import SwiftUI
 /// Custom mascot folder settings — per-provider GIF path configuration.
 struct MascotSettingsView: View {
     @ObservedObject private var settings = AppSettingsStore.shared
-    @State private var previewProvider: SessionProvider?
 
     var body: some View {
-        Form {
+        VStack(alignment: .leading, spacing: 26) {
             defaultFolderSection
             perProviderSection
-            previewSection
         }
-        .formStyle(.grouped)
     }
 
     // MARK: - Default Folder
 
     private var defaultFolderSection: some View {
-        Section {
+        MascotSettingsSection(
+            title: "默认文件夹",
+            footer: "所有 Provider 的默认宠物。未单独覆盖的 Provider 将使用此路径。"
+        ) {
             FolderPathField(
                 path: binding(for: nil),
                 placeholder: "默认宠物文件夹路径"
             )
             gifFileBadges(for: settings.customMascotFolder)
-        } header: {
-            Text("默认文件夹")
-        } footer: {
-            Text("所有 Provider 的默认宠物。未单独覆盖的 Provider 将使用此路径。")
         }
     }
 
     // MARK: - Per-Provider
 
     private var perProviderSection: some View {
-        Section {
-            ForEach(SessionProvider.allCases, id: \.self) { provider in
-                providerRow(provider)
+        MascotSettingsSection(
+            title: "按 Provider 覆盖",
+            footer: "留空则使用默认文件夹。输入路径后回车确认。"
+        ) {
+            VStack(spacing: 0) {
+                ForEach(Array(SessionProvider.allCases.enumerated()), id: \.element) { index, provider in
+                    providerRow(provider)
+                    if index < SessionProvider.allCases.count - 1 {
+                        MascotSettingsDivider()
+                    }
+                }
             }
-        } header: {
-            Text("按 Provider 覆盖")
-        } footer: {
-            Text("留空则使用默认文件夹。输入路径后回车确认。")
         }
     }
 
@@ -50,8 +50,12 @@ struct MascotSettingsView: View {
 
         return HStack(spacing: 10) {
             Text(verbatim: provider.displayName)
-                .font(.system(size: 12, weight: .medium))
-                .frame(width: 52, alignment: .leading)
+                .font(.system(
+                    size: SettingsPanelTheme.Typography.rowTitleSize,
+                    weight: SettingsPanelTheme.Typography.rowTitleWeight
+                ))
+                .foregroundColor(SettingsPanelTheme.primaryText)
+                .frame(width: 72, alignment: .leading)
 
             FolderPathField(
                 path: providerBinding(for: provider),
@@ -63,68 +67,13 @@ struct MascotSettingsView: View {
                     settings.setMascotFolder(nil, for: provider)
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 12))
-                        .foregroundColor(.secondary.opacity(0.6))
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(SettingsPanelTheme.secondaryText)
                 }
                 .buttonStyle(.plain)
                 .help("恢复使用默认文件夹")
             }
         }
-    }
-
-    // MARK: - Preview
-
-    private var previewSection: some View {
-        Section {
-            // Provider switcher
-            Picker("预览来源", selection: $previewProvider) {
-                Text("默认").tag(nil as SessionProvider?)
-                ForEach(SessionProvider.allCases, id: \.self) { provider in
-                    Text(verbatim: provider.displayName).tag(provider as SessionProvider?)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-
-            // 4-state GIF grid
-            HStack(spacing: 16) {
-                ForEach(MascotStatus.allCases, id: \.self) { status in
-                    previewCard(status: status)
-                }
-            }
-            .frame(maxWidth: .infinity)
-        } header: {
-            Text("实时预览")
-        }
-    }
-
-    private func previewCard(status: MascotStatus) -> some View {
-        let url = settings.gifURL(for: status, provider: previewProvider)
-        let exists = url.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
-
-        return VStack(spacing: 6) {
-            AnimatedGIFView(
-                fileURL: url,
-                size: 48
-            )
-            .frame(width: 48, height: 48)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color.white.opacity(0.04))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(
-                        exists ? Color.clear : Color.white.opacity(0.08),
-                        lineWidth: 1
-                    )
-            )
-
-            Text(statusDisplayName(status))
-                .font(.system(size: 9, weight: .medium))
-                .foregroundColor(.secondary.opacity(0.7))
-        }
-        .frame(maxWidth: .infinity)
     }
 
     // MARK: - Helpers
@@ -179,20 +128,11 @@ struct MascotSettingsView: View {
                             .frame(width: 5, height: 5)
                         Text(statusFileName(status))
                             .font(.system(size: 10, design: .monospaced))
-                            .foregroundColor(exists ? .secondary : .red.opacity(0.7))
+                            .foregroundColor(exists ? SettingsPanelTheme.secondaryText : .red.opacity(0.72))
                     }
                 }
             }
             .padding(.top, 2)
-        }
-    }
-
-    private func statusDisplayName(_ status: MascotStatus) -> String {
-        switch status {
-        case .idle: return "空闲"
-        case .working: return "运行"
-        case .warning: return "警告"
-        case .dragging: return "拖曳"
         }
     }
 
@@ -203,6 +143,61 @@ struct MascotSettingsView: View {
         case .warning: return "warning"
         case .dragging: return "dragging"
         }
+    }
+}
+
+private struct MascotSettingsSection<Content: View>: View {
+    let title: String
+    var footer: String?
+    @ViewBuilder let content: Content
+
+    init(title: String, footer: String? = nil, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.footer = footer
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(appLocalized: title)
+                .font(.system(
+                    size: SettingsPanelTheme.Typography.sectionTitleSize,
+                    weight: SettingsPanelTheme.Typography.sectionTitleWeight
+                ))
+                .foregroundColor(SettingsPanelTheme.primaryText)
+                .padding(.leading, 8)
+
+            VStack(alignment: .leading, spacing: 0) {
+                content
+            }
+            .padding(.horizontal, SettingsPanelTheme.Metrics.rowHorizontalPadding)
+            .padding(.vertical, SettingsPanelTheme.Metrics.rowVerticalPadding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: SettingsPanelTheme.Metrics.groupCornerRadius, style: .continuous)
+                    .fill(SettingsPanelTheme.groupBackground)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: SettingsPanelTheme.Metrics.groupCornerRadius, style: .continuous))
+
+            if let footer {
+                Text(appLocalized: footer)
+                    .font(.system(
+                        size: SettingsPanelTheme.Typography.rowSubtitleSize,
+                        weight: SettingsPanelTheme.Typography.rowSubtitleWeight
+                    ))
+                    .foregroundColor(SettingsPanelTheme.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 8)
+            }
+        }
+    }
+}
+
+private struct MascotSettingsDivider: View {
+    var body: some View {
+        Divider()
+            .overlay(SettingsPanelTheme.rowDivider)
+            .padding(.vertical, 8)
     }
 }
 
@@ -223,7 +218,7 @@ private struct FolderPathField: View {
                     isEditing = false
                 })
                 .textFieldStyle(.plain)
-                .font(.system(size: 12, design: .monospaced))
+                .font(.system(size: 12, weight: .medium, design: .monospaced))
                 .onExitCommand {
                     draft = path
                     isEditing = false
@@ -255,15 +250,15 @@ private struct FolderPathField: View {
                 HStack(spacing: 4) {
                     if path.isEmpty {
                         Text(placeholder)
-                            .font(.system(size: 12))
-                            .foregroundColor(.white.opacity(0.2))
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(SettingsPanelTheme.tertiaryText)
                     } else {
                         Image(systemName: isValidFolder ? "folder.fill" : "exclamationmark.triangle.fill")
                             .font(.system(size: 10))
-                            .foregroundColor(isValidFolder ? .secondary : .orange)
+                            .foregroundColor(isValidFolder ? SettingsPanelTheme.secondaryText : .orange)
                         Text(verbatim: displayPath)
-                            .font(.system(size: 12, design: .monospaced))
-                            .foregroundColor(.primary.opacity(0.8))
+                            .font(.system(size: 12, weight: .medium, design: .monospaced))
+                            .foregroundColor(SettingsPanelTheme.primaryText.opacity(0.86))
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
@@ -283,8 +278,8 @@ private struct FolderPathField: View {
                         }
                     } label: {
                         Image(systemName: "arrow.forward.circle")
-                            .font(.system(size: 11))
-                            .foregroundColor(.secondary.opacity(0.5))
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundColor(SettingsPanelTheme.secondaryText)
                     }
                     .buttonStyle(.plain)
                     .help("在 Finder 中打开")
@@ -292,16 +287,16 @@ private struct FolderPathField: View {
                 }
             }
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
         .background(
-            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .fill(Color.white.opacity(isEditing ? 0.06 : 0.03))
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(Color.white.opacity(isEditing ? 0.96 : 0.70))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 5, style: .continuous)
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .strokeBorder(
-                    isEditing ? Color.accentColor.opacity(0.4) : Color.white.opacity(0.06),
+                    isEditing ? TerminalColors.blue.opacity(0.55) : SettingsPanelTheme.cardStroke,
                     lineWidth: 1
                 )
         )

@@ -653,7 +653,7 @@ private struct SoundSettingsContent: View {
     @ObservedObject private var soundPacks = SoundPackCatalog.shared
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
+        VStack(alignment: .leading, spacing: 14) {
             SettingsSectionCard(title: "通知") {
                 SettingsToggleLine(
                     title: "启用提示音",
@@ -885,7 +885,7 @@ private struct AgentUsageAnalyticsContent: View {
     @StateObject private var viewModel = AgentUsageAnalyticsViewModel()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(appLocalized: "统计")
                     .font(.system(size: 18, weight: .bold))
@@ -919,7 +919,7 @@ private struct AgentUsageAnalyticsContent: View {
                     .frame(maxWidth: .infinity)
                 }
 
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 14) {
                     rankingCard(
                         title: "Agent 类型排行",
                         items: viewModel.snapshot.topAgents,
@@ -2234,7 +2234,7 @@ private struct SettingsPanelContentView: View {
     @ViewBuilder
     private var detail: some View {
         ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 26) {
+            VStack(alignment: .leading, spacing: 16) {
                 categoryHeader
 
                 if loadingCategory == currentCategory {
@@ -2264,9 +2264,9 @@ private struct SettingsPanelContentView: View {
                     }
                 }
             }
-            .padding(.horizontal, 28)
-            .padding(.top, 22)
-            .padding(.bottom, 28)
+            .padding(.horizontal, 20)
+            .padding(.top, 14)
+            .padding(.bottom, 16)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .id(currentCategory)
@@ -2385,7 +2385,7 @@ private struct SettingsPanelContentView: View {
     }
 
     private var generalContent: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 14) {
             SettingsSectionCard(title: "系统") {
                 SettingsInfoLine(
                     title: "语言",
@@ -2469,7 +2469,7 @@ private struct SettingsPanelContentView: View {
     }
 
     private var displayContent: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 14) {
             SettingsSectionCard(title: "显示器") {
                 SettingsInfoLine(
                     title: "当前显示器",
@@ -2648,7 +2648,7 @@ private struct SettingsPanelContentView: View {
     }
 
     private var shortcutsContent: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 14) {
             SettingsSectionCard(title: "全局快捷键") {
                 ShortcutSettingsLine(
                     action: .openSessionList,
@@ -2696,7 +2696,7 @@ private struct SettingsPanelContentView: View {
     }
 
     private var integrationContent: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 14) {
             SettingsSectionCard(title: "审批与提问") {
                 SettingsToggleLine(
                     title: "保留终端中的提问与审批",
@@ -2923,7 +2923,7 @@ private struct SettingsPanelContentView: View {
     }
 
     private var labsContent: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 14) {
             SettingsSectionCard(title: "实验室") {
                 LabsEmptyStateView()
             }
@@ -2931,7 +2931,7 @@ private struct SettingsPanelContentView: View {
     }
 
     private var aboutContent: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 14) {
             SettingsSectionCard(title: "应用信息") {
                 SettingsValueLine(title: "版本", value: appVersion)
                 SettingsLineDivider()
@@ -3026,7 +3026,7 @@ private struct SettingsPanelContentView: View {
     }
 
     private var remoteContent: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 14) {
             SettingsSectionCard(title: "远程主机") {
                 if remoteManager.endpoints.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
@@ -3395,7 +3395,7 @@ private struct SettingsSectionCard<Content: View>: View {
                 }
             }
             .padding(.leading, 8)
-            .padding(.bottom, 12)
+            .padding(.bottom, 8)
 
             VStack(spacing: 0) {
                 content
@@ -3634,7 +3634,7 @@ private struct CustomHookInstallSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: 14) {
             Text(appLocalized: "添加自定义 Hook 配置")
                 .font(.system(size: 16, weight: .bold))
                 .foregroundColor(SettingsPanelTheme.primaryText)
@@ -3888,7 +3888,7 @@ private struct HookInstallOptionsSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 14) {
             header
 
             ScrollView {
@@ -4444,7 +4444,7 @@ private struct AddRemoteHostSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: 14) {
             Text(appLocalized: "添加远程主机")
                 .font(.system(size: 16, weight: .bold))
                 .foregroundColor(SettingsPanelTheme.primaryText)
@@ -4608,7 +4608,7 @@ private struct RemotePasswordPromptSheet: View {
     @State private var password = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: 14) {
             Text(verbatim: AppLocalization.format(request.action.titleFormat, request.endpoint.resolvedTitle))
                 .font(.system(size: 16, weight: .bold))
                 .foregroundColor(SettingsPanelTheme.primaryText)
