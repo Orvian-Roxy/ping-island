@@ -1865,7 +1865,7 @@ enum SettingsPanelTheme {
     }
 
     static let windowBackground = Color.white
-    static let sidebarBackground = Color.white
+    static let sidebarBackground = Color(red: 0.941, green: 0.941, blue: 0.941)
     static let contentBackground = Color.white
     static let groupBackground = Color(red: 0.965, green: 0.965, blue: 0.965)
     static let selectedRowBackground = Color.black.opacity(0.055)
@@ -2235,6 +2235,8 @@ private struct SettingsPanelContentView: View {
     private var detail: some View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 16) {
+                categoryHeader
+
                 if loadingCategory == currentCategory {
                     SettingsCategoryLoadingView(category: currentCategory)
                 } else {
@@ -2282,26 +2284,12 @@ private struct SettingsPanelContentView: View {
     }
 
     private var categoryHeader: some View {
-        HStack(spacing: 12) {
-            Image(systemName: currentCategory.icon)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundColor(.white)
-                .frame(width: 28, height: 28)
-                .background(
-                    RoundedRectangle(cornerRadius: SettingsPanelTheme.Metrics.headerIconCornerRadius, style: .continuous)
-                        .fill(currentCategory.tint)
-                )
-
-            Text(appLocalized: currentCategory.title)
-                .font(.system(
-                    size: SettingsPanelTheme.Typography.headerSize,
-                    weight: SettingsPanelTheme.Typography.headerWeight
-                ))
-                .foregroundColor(SettingsPanelTheme.primaryText)
-
-            Spacer(minLength: 0)
-        }
-        .padding(.bottom, 18)
+        Text(appLocalized: currentCategory.title)
+            .font(.system(
+                size: SettingsPanelTheme.Typography.headerSize,
+                weight: SettingsPanelTheme.Typography.headerWeight
+            ))
+            .foregroundColor(SettingsPanelTheme.primaryText)
     }
 
     private var currentCategory: SettingsCategory {

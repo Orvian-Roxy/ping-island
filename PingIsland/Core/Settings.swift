@@ -1447,9 +1447,9 @@ final class AppSettingsStore: ObservableObject {
 enum AppSettings {
     static var shared: AppSettingsStore { AppSettingsStore.shared }
     private static var bundledSoundCache: [String: NSSound] = [:]
-    nonisolated static let defaultSettingsWindowSize = CGSize(width: 768, height: 740)
-    nonisolated static let minimumSettingsWindowSize = CGSize(width: 768, height: 740)
-    nonisolated static let maximumSettingsWindowSize = CGSize(width: 768, height: 740)
+    nonisolated static let defaultSettingsWindowSize = CGSize(width: 620, height: 680)
+    nonisolated static let minimumSettingsWindowSize = CGSize(width: 620, height: 680)
+    nonisolated static let maximumSettingsWindowSize = CGSize(width: 620, height: 680)
 
     static var notificationSound: NotificationSound {
         get { shared.notificationSound }
