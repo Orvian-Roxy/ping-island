@@ -1133,42 +1133,25 @@ private struct AgentUsageSummaryCard: View {
     let tint: Color
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(tint.opacity(0.22))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .strokeBorder(tint.opacity(0.28), lineWidth: 1)
-                    )
+        VStack(alignment: .leading, spacing: 7) {
+            Text(appLocalized: title)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundColor(SettingsPanelTheme.secondaryText)
+                .lineLimit(1)
 
-                Image(systemName: icon)
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundColor(tint.opacity(0.94))
-            }
-            .frame(width: 46, height: 46)
+            Text(verbatim: value)
+                .font(.system(size: 24, weight: .bold, design: .rounded))
+                .foregroundColor(SettingsPanelTheme.secondaryText)
+                .monospacedDigit()
+                .minimumScaleFactor(0.72)
+                .lineLimit(1)
 
-            VStack(alignment: .leading, spacing: 7) {
-                Text(appLocalized: title)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(SettingsPanelTheme.secondaryText)
-                    .lineLimit(1)
-
-                Text(verbatim: value)
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
-                    .foregroundColor(SettingsPanelTheme.secondaryText)
-                    .monospacedDigit()
-                    .minimumScaleFactor(0.72)
-                    .lineLimit(1)
-
-                Text(appLocalized: subtitle)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(SettingsPanelTheme.tertiaryText)
-                    .lineLimit(1)
-            }
-
-            Spacer(minLength: 0)
+            Text(appLocalized: subtitle)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundColor(SettingsPanelTheme.tertiaryText)
+                .lineLimit(1)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
         .background(
@@ -1315,22 +1298,9 @@ private struct AgentUsageOverviewLine: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(Color.white.opacity(0.07))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
-                    )
-                Image(systemName: icon)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(SettingsPanelTheme.secondaryText)
-            }
-            .frame(width: 32, height: 32)
-
             VStack(alignment: .leading, spacing: 3) {
                 Text(appLocalized: title)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundColor(SettingsPanelTheme.secondaryText)
                     .lineLimit(1)
                 Text(appLocalized: subtitle)

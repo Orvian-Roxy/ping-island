@@ -24,7 +24,7 @@ struct MascotSettingsView: View {
             )
             gifFileBadges(for: settings.customMascotFolder)
         } header: {
-            Label("默认文件夹", systemImage: "folder.fill")
+            Text("默认文件夹")
         } footer: {
             Text("所有 Provider 的默认宠物。未单独覆盖的 Provider 将使用此路径。")
         }
@@ -38,7 +38,7 @@ struct MascotSettingsView: View {
                 providerRow(provider)
             }
         } header: {
-            Label("按 Provider 覆盖", systemImage: "person.2.fill")
+            Text("按 Provider 覆盖")
         } footer: {
             Text("留空则使用默认文件夹。输入路径后回车确认。")
         }
@@ -94,7 +94,7 @@ struct MascotSettingsView: View {
             }
             .frame(maxWidth: .infinity)
         } header: {
-            Label("实时预览", systemImage: "eye.fill")
+            Text("实时预览")
         }
     }
 
@@ -119,13 +119,6 @@ struct MascotSettingsView: View {
                         lineWidth: 1
                     )
             )
-            .overlay(alignment: .center) {
-                if !exists {
-                    Image(systemName: "photo")
-                        .font(.system(size: 14))
-                        .foregroundColor(.white.opacity(0.15))
-                }
-            }
 
             Text(statusDisplayName(status))
                 .font(.system(size: 9, weight: .medium))
