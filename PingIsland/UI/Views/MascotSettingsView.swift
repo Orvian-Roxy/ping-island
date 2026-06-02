@@ -1,294 +1,367 @@
 import SwiftUI
 
-/// Custom mascot folder settings — select folders containing GIF files per provider.
+/// Custom mascot folder settings — per-provider GIF path configuration.
 struct MascotSettingsView: View {
     @ObservedObject private var settings = AppSettingsStore.shared
     @State private var previewProvider: SessionProvider?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                headerSection
-                defaultFolderSection
-                perProviderSection
-                previewSection
-                statusHelpSection
-            }
-            .padding(24)
+        Form {
+            defaultFolderSection
+            perProviderSection
+            previewSection
         }
-    }
-
-    // MARK: - Header
-
-    private var headerSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(appLocalized: "自定义宠物")
-                .font(.title2.bold())
-
-            Text(appLocalized: "选择包含 GIF 动画的文件夹作为宠物形象。每个文件夹需要包含 idle.gif、working.gif、warning.gif、dragging.gif 四个文件。可以为不同 provider 设置不同的宠物。")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+        .formStyle(.grouped)
     }
 
     // MARK: - Default Folder
 
     private var defaultFolderSection: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Divider()
-
-            VStack(alignment: .leading, spacing: 10) {
-                Text(appLocalized: "默认宠物文件夹")
-                    .font(.headline)
-
-                Text(appLocalized: "所有 provider 的默认宠物。未单独设置的 provider 将使用此文件夹。")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-
-                folderPickerRow(
-                    currentURL: settings.customMascotFolder,
-                    onSelect: { settings.setCustomMascotFolder($0) },
-                    onClear: { settings.setCustomMascotFolder(nil) }
-                )
-
-                if settings.hasCustomMascotFolder {
-                    gifFileStatus(for: settings.customMascotFolder)
-                }
-            }
+        Section {
+            FolderPathField(
+                path: binding(for: nil),
+                placeholder: "默认宠物文件夹路径"
+            )
+            gifFileBadges(for: settings.customMascotFolder)
+        } header: {
+            Label("默认文件夹", systemImage: "folder.fill")
+        } footer: {
+            Text("所有 Provider 的默认宠物。未单独覆盖的 Provider 将使用此路径。")
         }
     }
 
-    // MARK: - Per-Provider Folders
+    // MARK: - Per-Provider
 
     private var perProviderSection: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Divider()
-
-            VStack(alignment: .leading, spacing: 10) {
-                Text(appLocalized: "按 Provider 设置")
-                    .font(.headline)
-
-                Text(appLocalized: "为不同的 AI provider 设置不同的宠物形象。")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-
-                ForEach(SessionProvider.allCases, id: \.self) { provider in
-                    providerRow(provider)
-                }
+        Section {
+            ForEach(SessionProvider.allCases, id: \.self) { provider in
+                providerRow(provider)
             }
+        } header: {
+            Label("按 Provider 覆盖", systemImage: "person.2.fill")
+        } footer: {
+            Text("留空则使用默认文件夹。输入路径后回车确认。")
         }
     }
 
     private func providerRow(_ provider: SessionProvider) -> some View {
-        let folder = settings.mascotFolder(for: provider)
-        let isOverride = folder != settings.customMascotFolder
+        let currentPath = settings.mascotFolder(for: provider)?.path ?? ""
+        let isOverride = !currentPath.isEmpty && currentPath != (settings.customMascotFolder?.path ?? "")
 
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(verbatim: provider.displayName)
-                    .font(.subheadline.bold())
+        return HStack(spacing: 10) {
+            // Provider icon + name
+            providerIcon(provider)
+                .frame(width: 20)
 
-                if isOverride {
-                    Text(appLocalized: "自定义")
-                        .font(.caption2)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Capsule().fill(Color.orange.opacity(0.2)))
-                        .foregroundColor(.orange)
-                }
+            Text(verbatim: provider.displayName)
+                .font(.system(size: 12, weight: .medium))
+                .frame(width: 52, alignment: .leading)
 
-                Spacer()
-
-                if isOverride {
-                    Button("恢复默认") {
-                        settings.setMascotFolder(nil, for: provider)
-                    }
-                    .font(.caption)
-                    .buttonStyle(.plain)
-                    .foregroundColor(.white.opacity(0.5))
-                }
-            }
-
-            folderPickerRow(
-                currentURL: folder,
-                onSelect: { settings.setMascotFolder($0, for: provider) },
-                onClear: { settings.setMascotFolder(nil, for: provider) }
+            // Path field
+            FolderPathField(
+                path: providerBinding(for: provider),
+                placeholder: "使用默认"
             )
-        }
-        .padding(.vertical, 4)
-    }
 
-    // MARK: - Folder Picker Row
-
-    private func folderPickerRow(
-        currentURL: URL?,
-        onSelect: @escaping (URL) -> Void,
-        onClear: @escaping () -> Void
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 12) {
+            // Override indicator
+            if isOverride {
                 Button {
-                    let panel = NSOpenPanel()
-                    panel.canChooseFiles = false
-                    panel.canChooseDirectories = true
-                    panel.canCreateDirectories = false
-                    panel.allowsMultipleSelection = false
-                    panel.prompt = "选择"
-                    let result = panel.runModal()
-                    let selectedURL = result == .OK ? panel.url : nil
-                    panel.close()
-                    if let selectedURL {
-                        onSelect(selectedURL)
-                    }
+                    settings.setMascotFolder(nil, for: provider)
                 } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "folder.fill")
-                            .font(.system(size: 12, weight: .semibold))
-                        Text(appLocalized: "选择文件夹")
-                            .font(.system(size: 12, weight: .semibold))
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 7)
-                    .background(
-                        Capsule(style: .continuous)
-                            .fill(Color.accentColor.opacity(0.25))
-                    )
-                    .overlay(
-                        Capsule(style: .continuous)
-                            .strokeBorder(Color.accentColor.opacity(0.5), lineWidth: 1)
-                    )
-                    .contentShape(Capsule(style: .continuous))
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 12))
+                        .foregroundColor(.secondary.opacity(0.6))
                 }
                 .buttonStyle(.plain)
-
-                if currentURL != nil {
-                    Button("清除", action: onClear)
-                        .font(.caption)
-                        .buttonStyle(.plain)
-                        .foregroundColor(.white.opacity(0.5))
-                }
-
-                Spacer()
-            }
-
-            if let url = currentURL {
-                HStack(spacing: 6) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundColor(.green)
-                        .font(.system(size: 11))
-                    Text(verbatim: url.path)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
+                .help("恢复使用默认文件夹")
             }
         }
     }
 
-    // MARK: - GIF File Status
-
-    private func gifFileStatus(for folder: URL?) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            ForEach(MascotStatus.allCases, id: \.self) { status in
-                let fileURL = folder?.appendingPathComponent("\(status.rawValue).gif")
-                let exists = fileURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
-                HStack(spacing: 6) {
-                    Image(systemName: exists ? "checkmark.circle.fill" : "xmark.circle.fill")
-                        .foregroundColor(exists ? .green : .red)
-                        .font(.system(size: 10))
-                    Text(verbatim: "\(status.rawValue).gif")
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
-                }
+    private func providerIcon(_ provider: SessionProvider) -> some View {
+        Group {
+            switch provider {
+            case .claude:
+                Image(systemName: "brain.head.profile")
+                    .foregroundColor(.orange)
+            case .codex:
+                Image(systemName: "terminal.fill")
+                    .foregroundColor(.cyan)
+            case .copilot:
+                Image(systemName: "sparkles")
+                    .foregroundColor(.mint)
+            case .kimi:
+                Image(systemName: "keyboard.fill")
+                    .foregroundColor(.blue)
+            case .gemini:
+                Image(systemName: "star.fill")
+                    .foregroundColor(.purple)
             }
         }
-        .padding(.top, 2)
+        .font(.system(size: 12, weight: .semibold))
     }
 
     // MARK: - Preview
 
     private var previewSection: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Divider()
-
-            VStack(alignment: .leading, spacing: 10) {
-                Text(appLocalized: "状态预览")
-                    .font(.headline)
-
-                // Provider picker for preview
-                Picker("预览 Provider", selection: $previewProvider) {
-                    Text(appLocalized: "默认").tag(nil as SessionProvider?)
-                    ForEach(SessionProvider.allCases, id: \.self) { provider in
-                        Text(verbatim: provider.displayName).tag(provider as SessionProvider?)
-                    }
-                }
-                .pickerStyle(.segmented)
-
-                HStack(spacing: 20) {
-                    ForEach(MascotStatus.allCases, id: \.self) { status in
-                        VStack(spacing: 6) {
-                            AnimatedGIFView(
-                                fileURL: settings.gifURL(for: status, provider: previewProvider),
-                                size: 52
-                            )
-                            .frame(width: 52, height: 52)
-                            .background(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .fill(Color.white.opacity(0.04))
-                            )
-
-                            Text(appLocalized: status.displayName)
-                                .font(.caption2)
-                                .foregroundColor(.secondary)
-                        }
-                    }
+        Section {
+            // Provider switcher
+            Picker("预览来源", selection: $previewProvider) {
+                Text("默认").tag(nil as SessionProvider?)
+                ForEach(SessionProvider.allCases, id: \.self) { provider in
+                    Text(verbatim: provider.displayName).tag(provider as SessionProvider?)
                 }
             }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+
+            // 4-state GIF grid
+            HStack(spacing: 16) {
+                ForEach(MascotStatus.allCases, id: \.self) { status in
+                    previewCard(status: status)
+                }
+            }
+            .frame(maxWidth: .infinity)
+        } header: {
+            Label("实时预览", systemImage: "eye.fill")
         }
     }
 
-    // MARK: - Status Help
+    private func previewCard(status: MascotStatus) -> some View {
+        let url = settings.gifURL(for: status, provider: previewProvider)
+        let exists = url.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
 
-    private var statusHelpSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Divider()
+        return VStack(spacing: 6) {
+            AnimatedGIFView(
+                fileURL: url,
+                size: 48
+            )
+            .frame(width: 48, height: 48)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.white.opacity(0.04))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(
+                        exists ? Color.clear : Color.white.opacity(0.08),
+                        lineWidth: 1
+                    )
+            )
+            .overlay(alignment: .center) {
+                if !exists {
+                    Image(systemName: "photo")
+                        .font(.system(size: 14))
+                        .foregroundColor(.white.opacity(0.15))
+                }
+            }
 
-            Text(appLocalized: "状态说明")
-                .font(.headline)
+            Text(statusDisplayName(status))
+                .font(.system(size: 9, weight: .medium))
+                .foregroundColor(.secondary.opacity(0.7))
+        }
+        .frame(maxWidth: .infinity)
+    }
 
-            StatusRow(icon: "moon.fill", color: .blue, name: "空闲中", description: "长时间无新消息或会话暂停时显示。")
-            StatusRow(icon: "bolt.fill", color: .green, name: "运行中", description: "会话正在处理、调用工具或压缩上下文时显示。")
-            StatusRow(icon: "exclamationmark.triangle.fill", color: .orange, name: "警告状态", description: "审批、提问或等待人工介入时显示。")
-            StatusRow(icon: "hand.draw.fill", color: .purple, name: "拖曳中", description: "拖拽宠物时显示。")
+    // MARK: - Helpers
+
+    private func binding(for provider: SessionProvider?) -> Binding<String> {
+        Binding(
+            get: { settings.customMascotFolder?.path ?? "" },
+            set: { newPath in
+                let trimmed = newPath.trimmingCharacters(in: .whitespaces)
+                if trimmed.isEmpty {
+                    settings.setCustomMascotFolder(nil)
+                } else {
+                    let url = URL(fileURLWithPath: trimmed)
+                    var isDir: ObjCBool = false
+                    if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), isDir.boolValue {
+                        settings.setCustomMascotFolder(url)
+                    }
+                }
+            }
+        )
+    }
+
+    private func providerBinding(for provider: SessionProvider) -> Binding<String> {
+        Binding(
+            get: { settings.mascotFolder(for: provider)?.path ?? "" },
+            set: { newPath in
+                let trimmed = newPath.trimmingCharacters(in: .whitespaces)
+                if trimmed.isEmpty {
+                    settings.setMascotFolder(nil, for: provider)
+                } else {
+                    let url = URL(fileURLWithPath: trimmed)
+                    var isDir: ObjCBool = false
+                    if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), isDir.boolValue {
+                        settings.setMascotFolder(url, for: provider)
+                    }
+                }
+            }
+        )
+    }
+
+    @ViewBuilder
+    private func gifFileBadges(for folder: URL?) -> some View {
+        if let folder {
+            HStack(spacing: 8) {
+                ForEach(MascotStatus.allCases, id: \.self) { status in
+                    let fileURL = folder.appendingPathComponent("\(status.rawValue).gif")
+                    let exists = FileManager.default.fileExists(atPath: fileURL.path)
+
+                    HStack(spacing: 3) {
+                        Circle()
+                            .fill(exists ? Color.green : Color.red.opacity(0.6))
+                            .frame(width: 5, height: 5)
+                        Text(statusFileName(status))
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundColor(exists ? .secondary : .red.opacity(0.7))
+                    }
+                }
+            }
+            .padding(.top, 2)
+        }
+    }
+
+    private func statusDisplayName(_ status: MascotStatus) -> String {
+        switch status {
+        case .idle: return "空闲"
+        case .working: return "运行"
+        case .warning: return "警告"
+        case .dragging: return "拖曳"
+        }
+    }
+
+    private func statusFileName(_ status: MascotStatus) -> String {
+        switch status {
+        case .idle: return "idle"
+        case .working: return "working"
+        case .warning: return "warning"
+        case .dragging: return "dragging"
         }
     }
 }
 
-// MARK: - StatusRow
+// MARK: - FolderPathField
 
-private struct StatusRow: View {
-    let icon: String
-    let color: Color
-    let name: String
-    let description: String
+/// A compact text field for entering folder paths with inline validation.
+private struct FolderPathField: View {
+    @Binding var path: String
+    let placeholder: String
+    @State private var isEditing = false
+    @State private var draft: String = ""
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.title3)
-                .foregroundStyle(color)
-                .frame(width: 24)
+        HStack(spacing: 6) {
+            if isEditing {
+                TextField(placeholder, text: $draft, onCommit: {
+                    path = draft
+                    isEditing = false
+                })
+                .textFieldStyle(.plain)
+                .font(.system(size: 12, design: .monospaced))
+                .onExitCommand {
+                    draft = path
+                    isEditing = false
+                }
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(appLocalized: name)
-                    .font(.subheadline.bold())
-                Text(appLocalized: description)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                Button {
+                    path = draft
+                    isEditing = false
+                } label: {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(.green)
+                }
+                .buttonStyle(.plain)
+                .help("确认")
+
+                Button {
+                    draft = path
+                    isEditing = false
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help("取消")
+            } else {
+                // Display mode
+                HStack(spacing: 4) {
+                    if path.isEmpty {
+                        Text(placeholder)
+                            .font(.system(size: 12))
+                            .foregroundColor(.white.opacity(0.2))
+                    } else {
+                        Image(systemName: isValidFolder ? "folder.fill" : "exclamationmark.triangle.fill")
+                            .font(.system(size: 10))
+                            .foregroundColor(isValidFolder ? .secondary : .orange)
+                        Text(verbatim: displayPath)
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundColor(.primary.opacity(0.8))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    draft = path
+                    isEditing = true
+                }
+
+                if !path.isEmpty {
+                    // Reveal in Finder
+                    Button {
+                        if let url = settingsFolderURL {
+                            NSWorkspace.shared.open(url)
+                        }
+                    } label: {
+                        Image(systemName: "arrow.forward.circle")
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary.opacity(0.5))
+                    }
+                    .buttonStyle(.plain)
+                    .help("在 Finder 中打开")
+                    .disabled(!isValidFolder)
+                }
             }
         }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .fill(Color.white.opacity(isEditing ? 0.06 : 0.03))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .strokeBorder(
+                    isEditing ? Color.accentColor.opacity(0.4) : Color.white.opacity(0.06),
+                    lineWidth: 1
+                )
+        )
+        .animation(.easeInOut(duration: 0.15), value: isEditing)
+    }
+
+    private var displayPath: String {
+        if path.isEmpty { return "" }
+        // Show ~ for home directory
+        let home = NSHomeDirectory()
+        if path.hasPrefix(home) {
+            return "~" + path.dropFirst(home.count)
+        }
+        return path
+    }
+
+    private var isValidFolder: Bool {
+        guard !path.isEmpty else { return false }
+        var isDir: ObjCBool = false
+        return FileManager.default.fileExists(atPath: path, isDirectory: &isDir) && isDir.boolValue
+    }
+
+    private var settingsFolderURL: URL? {
+        guard isValidFolder else { return nil }
+        return URL(fileURLWithPath: path)
     }
 }
