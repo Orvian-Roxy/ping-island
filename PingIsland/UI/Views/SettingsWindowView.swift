@@ -6161,13 +6161,13 @@ private struct SoundStartupLine: View {
     let preview: () -> Void
 
     var body: some View {
-        HStack(alignment: .center, spacing: 18) {
+        HStack(alignment: .center, spacing: 12) {
             SoundEventTextBlock(
                 title: "客户端启动音",
                 subtitle: "应用启动时自动播放内置 8-bit 旋律。"
             )
 
-            Spacer(minLength: 24)
+            Spacer(minLength: 8)
 
             SoundPreviewButton(isEnabled: true, action: preview)
         }
@@ -6207,13 +6207,13 @@ private struct SoundEventTextBlock: View {
 
 private struct SoundPreviewButton: View {
     let isEnabled: Bool
-    var size: CGFloat = 28
+    var size: CGFloat = 20
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: "play.fill")
-                .font(.system(size: 10, weight: .bold))
+                .font(.system(size: 8, weight: .bold))
                 .foregroundColor(isEnabled ? .white : .white.opacity(0.42))
                 .offset(x: 1)
                 .frame(width: size, height: size)
@@ -6239,7 +6239,7 @@ private struct SoundControlCluster<PickerContent: View>: View {
     @ViewBuilder let picker: PickerContent
 
     var body: some View {
-        HStack(alignment: .center, spacing: 8) {
+        HStack(alignment: .center, spacing: 6) {
             picker
                 .settingsMenuPicker(width: pickerWidth)
                 .disabled(!isEnabled)
@@ -6249,10 +6249,10 @@ private struct SoundControlCluster<PickerContent: View>: View {
 
             Toggle("", isOn: $isEnabled)
                 .labelsHidden()
-                .settingsCompactSwitch(scale: 0.88)
-                .frame(width: 36, alignment: .center)
+                .settingsCompactSwitch(scale: 0.82)
+                .frame(width: 30, alignment: .center)
         }
-        .frame(width: pickerWidth + 80, alignment: .trailing)
+        .frame(width: pickerWidth + 56, alignment: .trailing)
     }
 }
 
@@ -6263,12 +6263,12 @@ private struct SoundEventSettingsLine: View {
     let preview: () -> Void
 
     var body: some View {
-        HStack(alignment: .center, spacing: 18) {
+        HStack(alignment: .center, spacing: 12) {
             SoundEventTextBlock(title: event.title, subtitle: event.subtitle)
 
-            Spacer(minLength: 24)
+            Spacer(minLength: 8)
 
-            SoundControlCluster(isEnabled: $isEnabled, pickerWidth: 190, preview: preview) {
+            SoundControlCluster(isEnabled: $isEnabled, pickerWidth: 140, preview: preview) {
                 Picker(event.title, selection: $selectedSound) {
                     ForEach(NotificationSound.allCases, id: \.self) { sound in
                         Text(sound.rawValue).tag(sound)
@@ -6293,7 +6293,7 @@ private struct SoundPackEventLine: View {
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 18) {
+        HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: SettingsPanelTheme.Metrics.rowSpacing) {
                 SoundEventTextBlock(title: event.title, subtitle: event.subtitle)
 
@@ -6305,7 +6305,7 @@ private struct SoundPackEventLine: View {
             }
             .layoutPriority(1)
 
-            Spacer(minLength: 24)
+            Spacer(minLength: 8)
 
             HStack(spacing: 8) {
                 SoundPreviewButton(isEnabled: isEnabled, action: preview)
@@ -6329,12 +6329,12 @@ private struct BundledSoundEventLine: View {
     let preview: () -> Void
 
     var body: some View {
-        HStack(alignment: .center, spacing: 18) {
+        HStack(alignment: .center, spacing: 12) {
             SoundEventTextBlock(title: event.title, subtitle: event.subtitle)
 
-            Spacer(minLength: 24)
+            Spacer(minLength: 8)
 
-            SoundControlCluster(isEnabled: $isEnabled, pickerWidth: 190, preview: preview) {
+            SoundControlCluster(isEnabled: $isEnabled, pickerWidth: 140, preview: preview) {
                 Picker(event.title, selection: $selectedSound) {
                     ForEach(Island8BitSound.allOrdered) { sound in
                         Text(sound.label).tag(sound)
