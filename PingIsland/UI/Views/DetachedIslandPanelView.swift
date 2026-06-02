@@ -825,6 +825,7 @@ struct DetachedIslandPanelView: View {
             activeCount: activeCount,
             usageWindows: floatingPetUsageWindows,
             mascotStatus: compactMascotStatus,
+            provider: representativeSession?.provider,
             petMetrics: petMetrics,
             isDragging: interactionModel.isPetDragging,
             onTap: onPetTap,
@@ -921,6 +922,7 @@ private struct DetachedFloatingPetInteractionView: View {
     let activeCount: Int
     let usageWindows: [UsageSummaryWindow]
     let mascotStatus: MascotStatus
+    let provider: SessionProvider?
     let petMetrics: DetachedIslandPetMetrics
     let isDragging: Bool
     let onTap: () -> Void
@@ -932,6 +934,7 @@ private struct DetachedFloatingPetInteractionView: View {
         ZStack(alignment: .bottomTrailing) {
             DetachedFloatingMascotView(
                 status: mascotStatus,
+                provider: provider,
                 petMetrics: petMetrics,
                 isDragging: isDragging
             )
@@ -1157,6 +1160,7 @@ private final class DetachedPetInteractionView: NSView {
 
 private struct DetachedFloatingMascotView: View {
     let status: MascotStatus
+    let provider: SessionProvider?
     let petMetrics: DetachedIslandPetMetrics
     let isDragging: Bool
 
@@ -1171,6 +1175,7 @@ private struct DetachedFloatingMascotView: View {
     var body: some View {
         MascotView(
             status: status,
+            provider: provider,
             size: renderSize
         )
         .frame(width: renderSize, height: renderSize)

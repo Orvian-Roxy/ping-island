@@ -945,6 +945,7 @@ struct InstanceRow: View {
 
             MascotView(
                 status: MascotStatus(session: session),
+                provider: session.provider,
                 size: 34
             )
 

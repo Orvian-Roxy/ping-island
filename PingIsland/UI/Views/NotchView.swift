@@ -655,6 +655,7 @@ struct NotchView: View {
                     if viewModel.status != .opened && showsClosedLeadingIcon {
                         MascotView(
                             status: closedMascotStatus,
+                            provider: latestMascotSourceSession(from: sessionMonitor.instances)?.provider,
                             size: petIconSize,
                             showOverlays: false
                         )
@@ -751,6 +752,7 @@ struct NotchView: View {
                activeCompletionNotification != nil {
                 MascotView(
                     status: .idle,
+                    provider: activeCompletionNotification?.session.provider,
                     size: petIconSize
                 )
                 .padding(.leading, 14)

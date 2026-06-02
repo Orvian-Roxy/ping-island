@@ -3,6 +3,7 @@ import SwiftUI
 /// Custom mascot folder settings — select folders containing GIF files per provider.
 struct MascotSettingsView: View {
     @ObservedObject private var settings = AppSettingsStore.shared
+    @State private var previewProvider: SessionProvider?
 
     var body: some View {
         ScrollView {
@@ -134,8 +135,11 @@ struct MascotSettingsView: View {
                     panel.canCreateDirectories = false
                     panel.allowsMultipleSelection = false
                     panel.prompt = "选择"
-                    if panel.runModal() == .OK, let url = panel.url {
-                        onSelect(url)
+                    let result = panel.runModal()
+                    let selectedURL = result == .OK ? panel.url : nil
+                    panel.close()
+                    if let selectedURL {
+                        onSelect(selectedURL)
                     }
                 } label: {
                     HStack(spacing: 6) {
@@ -144,11 +148,17 @@ struct MascotSettingsView: View {
                         Text(appLocalized: "选择文件夹")
                             .font(.system(size: 12, weight: .semibold))
                     }
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(Capsule().fill(Color.white.opacity(0.10)))
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 7)
+                    .background(
+                        Capsule(style: .continuous)
+                            .fill(Color.accentColor.opacity(0.25))
+                    )
+                    .overlay(
+                        Capsule(style: .continuous)
+                            .strokeBorder(Color.accentColor.opacity(0.5), lineWidth: 1)
+                    )
+                    .contentShape(Capsule(style: .continuous))
                 }
                 .buttonStyle(.plain)
 
@@ -207,11 +217,20 @@ struct MascotSettingsView: View {
                 Text(appLocalized: "状态预览")
                     .font(.headline)
 
+                // Provider picker for preview
+                Picker("预览 Provider", selection: $previewProvider) {
+                    Text(appLocalized: "默认").tag(nil as SessionProvider?)
+                    ForEach(SessionProvider.allCases, id: \.self) { provider in
+                        Text(verbatim: provider.displayName).tag(provider as SessionProvider?)
+                    }
+                }
+                .pickerStyle(.segmented)
+
                 HStack(spacing: 20) {
                     ForEach(MascotStatus.allCases, id: \.self) { status in
                         VStack(spacing: 6) {
                             AnimatedGIFView(
-                                fileURL: settings.gifURL(for: status),
+                                fileURL: settings.gifURL(for: status, provider: previewProvider),
                                 size: 52
                             )
                             .frame(width: 52, height: 52)
