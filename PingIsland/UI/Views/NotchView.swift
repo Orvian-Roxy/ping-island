@@ -57,9 +57,8 @@ struct NotchView: View {
 
     @Namespace private var activityNamespace
 
-    private var petIconSize: CGFloat {
-        max(16, sideWidth - 2)
-    }
+    private var petIconSize: CGFloat { 31 }
+    private var openedPetIconSize: CGFloat { 40 }
 
     /// Whether any tracked session is currently processing or compacting
     private var isAnyProcessing: Bool {
@@ -169,9 +168,9 @@ struct NotchView: View {
         latestHookMessageSession(from: sessionMonitor.instances)
     }
 
-    /// Whether any session is actively working.
+    /// Whether any session is actively processing.
     private var hasActiveSession: Bool {
-        sessionMonitor.instances.contains { $0.phase.isActive || $0.phase.needsAttention }
+        sessionMonitor.instances.contains { $0.phase.isActive }
     }
 
     /// Whether any tracked session completed and is ready for the user to continue.
@@ -731,7 +730,7 @@ struct NotchView: View {
                 MascotView(
                     status: .idle,
                     provider: activeCompletionNotification?.session.provider,
-                    size: petIconSize
+                    size: openedPetIconSize
                 )
                 .padding(.leading, 14)
             }

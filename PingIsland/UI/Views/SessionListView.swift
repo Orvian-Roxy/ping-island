@@ -946,13 +946,13 @@ struct InstanceRow: View {
             MascotView(
                 status: MascotStatus(session: session),
                 provider: session.provider,
-                size: 34
+                size: 45
             )
 
             avatarStatusBadge
                 .offset(x: 2, y: 2)
         }
-        .frame(width: 34, height: 34)
+        .frame(width: 45, height: 45)
     }
 
     @ViewBuilder

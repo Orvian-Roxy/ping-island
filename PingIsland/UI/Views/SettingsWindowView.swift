@@ -2317,6 +2317,8 @@ private struct SettingsPanelContentView: View {
             settings.labsSettingsUnlocked = true
             selectedCategory = .labs
         }
+
+        scheduleCategoryRefresh(for: category)
     }
 
     private func showAnalyticsConsentPromptIfNeeded() {

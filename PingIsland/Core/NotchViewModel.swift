@@ -59,7 +59,7 @@ class NotchViewModel: ObservableObject {
     @Published private(set) var hasPhysicalNotch: Bool
 
     private static let defaultClosedHeight = ScreenNotchMetrics.fallbackClosedHeight
-    private static let defaultClosedWidth: CGFloat = 266
+    private static let defaultClosedWidth: CGFloat = 205
     // Preserve the visible side rails that the default closed island has beyond
     // the physical camera housing, so mascot/count content never sits under it.
     private static let physicalNotchContentAllowance: CGFloat =
