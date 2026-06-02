@@ -2235,8 +2235,6 @@ private struct SettingsPanelContentView: View {
     private var detail: some View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 16) {
-                categoryHeader
-
                 if loadingCategory == currentCategory {
                     SettingsCategoryLoadingView(category: currentCategory)
                 } else {
@@ -6211,7 +6209,8 @@ private struct SoundEventTextBlock: View {
                     weight: SettingsPanelTheme.Typography.rowSubtitleWeight
                 ))
                 .foregroundColor(SettingsPanelTheme.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(1)
+                .truncationMode(.tail)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .layoutPriority(1)
