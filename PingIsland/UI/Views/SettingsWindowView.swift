@@ -1833,49 +1833,51 @@ private struct SettingsGlassSurface: NSViewRepresentable {
 
 enum SettingsPanelTheme {
     enum Typography {
-        static let headerSize: CGFloat = 18
+        static let headerSize: CGFloat = 14
         static let sectionTitleSize: CGFloat = 14
-        static let rowTitleSize: CGFloat = 13
-        static let rowSubtitleSize: CGFloat = 11
-        static let sidebarTitleSize: CGFloat = 13
-        static let sidebarSectionSize: CGFloat = 11
-        static let controlSize: CGFloat = 11
-        static let valueSize: CGFloat = 13
+        static let rowTitleSize: CGFloat = 12
+        static let rowSubtitleSize: CGFloat = 10
+        static let sidebarTitleSize: CGFloat = 12
+        static let sidebarSectionSize: CGFloat = 10
+        static let controlSize: CGFloat = 10
+        static let valueSize: CGFloat = 12
 
         static let headerWeight: Font.Weight = .medium
         static let sectionTitleWeight: Font.Weight = .medium
         static let rowTitleWeight: Font.Weight = .medium
-        static let rowSubtitleWeight: Font.Weight = .medium
-        static let controlWeight: Font.Weight = .semibold
+        static let rowSubtitleWeight: Font.Weight = .regular
+        static let controlWeight: Font.Weight = .medium
         static let valueWeight: Font.Weight = .medium
     }
 
     enum Metrics {
-        static let groupCornerRadius: CGFloat = 10
-        static let sidebarSelectionCornerRadius: CGFloat = 8
+        static let groupCornerRadius: CGFloat = 14
+        static let sidebarSelectionCornerRadius: CGFloat = 10
         static let sidebarIconCornerRadius: CGFloat = 6
         static let headerIconCornerRadius: CGFloat = 6
-        static let controlCornerRadius: CGFloat = 12
-        static let rowHorizontalPadding: CGFloat = 18
-        static let rowVerticalPadding: CGFloat = 12
-        static let rowSpacing: CGFloat = 6
+        static let controlCornerRadius: CGFloat = 8
+        static let rowHorizontalPadding: CGFloat = 16
+        static let rowVerticalPadding: CGFloat = 11
+        static let rowSpacing: CGFloat = 4
         static let lineAccessoryMinWidth: CGFloat = 36
-        static let compactButtonHorizontalPadding: CGFloat = 12
-        static let compactButtonVerticalPadding: CGFloat = 7
+        static let compactButtonHorizontalPadding: CGFloat = 10
+        static let compactButtonVerticalPadding: CGFloat = 6
     }
 
-    static let windowBackground = Color(nsColor: .windowBackgroundColor)
-    static let sidebarBackground = Color(red: 0.93, green: 0.93, blue: 0.95)
-    static let contentBackground = Color(nsColor: .textBackgroundColor)
-    static let groupBackground = Color(red: 0.965, green: 0.965, blue: 0.975)
-    static let selectedRowBackground = Color.black.opacity(0.075)
-    static let rowDivider = Color.black.opacity(0.055)
-    static let cardStroke = Color.black.opacity(0.025)
+    static let windowBackground = Color.white
+    static let sidebarBackground = Color.white
+    static let contentBackground = Color.white
+    static let groupBackground = Color(red: 0.965, green: 0.965, blue: 0.965)
+    static let selectedRowBackground = Color.black.opacity(0.055)
+    static let rowDivider = Color.black.opacity(0.06)
+    static let cardStroke = Color.black.opacity(0.055)
     static let primaryText = Color(nsColor: .labelColor)
     static let secondaryText = Color(nsColor: .secondaryLabelColor)
     static let tertiaryText = Color(nsColor: .tertiaryLabelColor)
-    static let softControlBackground = Color.black.opacity(0.055)
-    static let softControlPressedBackground = Color.black.opacity(0.10)
+    static let softControlBackground = Color.black.opacity(0.06)
+    static let softControlPressedBackground = Color.black.opacity(0.12)
+    static let previewButtonBackground = Color(red: 0.50, green: 0.51, blue: 0.52)
+    static let warningButtonBackground = Color(red: 1.0, green: 0.53, blue: 0.16)
 }
 
 private enum SettingsPanelMetrics {
@@ -2232,7 +2234,7 @@ private struct SettingsPanelContentView: View {
     @ViewBuilder
     private var detail: some View {
         ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 26) {
                 categoryHeader
 
                 if loadingCategory == currentCategory {
@@ -2262,9 +2264,9 @@ private struct SettingsPanelContentView: View {
                     }
                 }
             }
-            .padding(.horizontal, 22)
-            .padding(.top, 18)
-            .padding(.bottom, 20)
+            .padding(.horizontal, 28)
+            .padding(.top, 22)
+            .padding(.bottom, 28)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .id(currentCategory)
@@ -2284,9 +2286,9 @@ private struct SettingsPanelContentView: View {
     private var categoryHeader: some View {
         HStack(spacing: 12) {
             Image(systemName: currentCategory.icon)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundColor(.white)
-                .frame(width: 24, height: 24)
+                .frame(width: 28, height: 28)
                 .background(
                     RoundedRectangle(cornerRadius: SettingsPanelTheme.Metrics.headerIconCornerRadius, style: .continuous)
                         .fill(currentCategory.tint)
@@ -2301,7 +2303,7 @@ private struct SettingsPanelContentView: View {
 
             Spacer(minLength: 0)
         }
-        .padding(.bottom, 6)
+        .padding(.bottom, 18)
     }
 
     private var currentCategory: SettingsCategory {
@@ -3392,7 +3394,8 @@ private struct SettingsSectionCard<Content: View>: View {
                     titleAccessory
                 }
             }
-            .padding(.bottom, 10)
+            .padding(.leading, 8)
+            .padding(.bottom, 12)
 
             VStack(spacing: 0) {
                 content
@@ -3401,6 +3404,7 @@ private struct SettingsSectionCard<Content: View>: View {
                 RoundedRectangle(cornerRadius: SettingsPanelTheme.Metrics.groupCornerRadius, style: .continuous)
                     .fill(SettingsPanelTheme.groupBackground)
             )
+            .clipShape(RoundedRectangle(cornerRadius: SettingsPanelTheme.Metrics.groupCornerRadius, style: .continuous))
         }
     }
 }
@@ -3409,7 +3413,7 @@ private struct SettingsLineDivider: View {
     var body: some View {
         Divider()
             .overlay(SettingsPanelTheme.rowDivider)
-            .padding(.horizontal, 18)
+            .padding(.horizontal, 20)
     }
 }
 
@@ -3427,8 +3431,8 @@ private struct HookManagementLine: View {
     let uninstallAction: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(alignment: .center, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 14) {
                 Text(appLocalized: title)
                     .font(.system(
                         size: SettingsPanelTheme.Typography.rowTitleSize,
@@ -3439,48 +3443,44 @@ private struct HookManagementLine: View {
 
                 Spacer(minLength: 12)
 
-                HookStatusBadge(
-                    isInstalled: isInstalled
+                if showsWarning {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(SettingsPanelTheme.warningButtonBackground)
+                        .help(noticeMessage ?? AppLocalization.string("Hooks 需要修复"))
+                }
+
+                if isInstalled, supportsEventSelection {
+                    HookManagementButton(
+                        title: "配置",
+                        tint: tint,
+                        isDisabled: isReinstalling,
+                        action: configureAction
+                    )
+                }
+
+                HookManagementButton(
+                    title: isReinstalling ? "修复中" : "修复",
+                    tint: SettingsPanelTheme.warningButtonBackground,
+                    isLoading: isReinstalling,
+                    isDisabled: isReinstalling,
+                    isProminent: true,
+                    action: isInstalled ? reinstallAction : installAction
                 )
 
-                HStack(spacing: 7) {
-                    if isInstalled {
-                        if supportsEventSelection {
-                            HookManagementButton(
-                                title: "配置",
-                                tint: tint,
-                                isDisabled: isReinstalling,
-                                action: configureAction
-                            )
+                Toggle("", isOn: Binding(
+                    get: { isInstalled },
+                    set: { enabled in
+                        if enabled {
+                            installAction()
+                        } else {
+                            uninstallAction()
                         }
-                        HookManagementButton(
-                            title: "目录",
-                            tint: TerminalColors.blue,
-                            isDisabled: isReinstalling,
-                            action: openConfigurationDirectoryAction
-                        )
-                        HookManagementButton(
-                            title: isReinstalling ? "修复中..." : "修复",
-                            tint: TerminalColors.amber,
-                            isLoading: isReinstalling,
-                            isDisabled: isReinstalling,
-                            action: reinstallAction
-                        )
-                        HookManagementButton(
-                            title: "卸载",
-                            tint: TerminalColors.red,
-                            isDisabled: isReinstalling,
-                            action: uninstallAction
-                        )
-                    } else {
-                        HookManagementButton(
-                            title: "修复",
-                            tint: TerminalColors.amber,
-                            isDisabled: isReinstalling,
-                            action: installAction
-                        )
                     }
-                }
+                ))
+                .labelsHidden()
+                .settingsCompactSwitch(scale: 0.94)
+                .disabled(isReinstalling)
             }
 
             if let noticeMessage {
@@ -3508,8 +3508,8 @@ private struct HookManagementLine: View {
                 }
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, SettingsPanelTheme.Metrics.rowHorizontalPadding)
+        .padding(.vertical, SettingsPanelTheme.Metrics.rowVerticalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -3519,6 +3519,10 @@ private struct HookManagementLine: View {
 
     private var tint: Color {
         brandTint(profile.brand)
+    }
+
+    private var showsWarning: Bool {
+        !isInstalled || noticeMessage != nil
     }
 }
 
@@ -4896,6 +4900,7 @@ private struct HookManagementButton: View {
     let tint: Color
     var isLoading = false
     var isDisabled = false
+    var isProminent = false
     let action: () -> Void
 
     var body: some View {
@@ -4912,17 +4917,17 @@ private struct HookManagementButton: View {
                         size: SettingsPanelTheme.Typography.controlSize,
                         weight: SettingsPanelTheme.Typography.controlWeight
                     ))
-                    .foregroundColor(SettingsPanelTheme.primaryText)
+                    .foregroundColor(isProminent ? .white : SettingsPanelTheme.primaryText)
             }
             .padding(.horizontal, SettingsPanelTheme.Metrics.compactButtonHorizontalPadding)
             .padding(.vertical, SettingsPanelTheme.Metrics.compactButtonVerticalPadding)
             .background(
-                Capsule(style: .continuous)
-                    .fill(tint.opacity(0.16))
+                RoundedRectangle(cornerRadius: SettingsPanelTheme.Metrics.controlCornerRadius, style: .continuous)
+                    .fill(isProminent ? tint : tint.opacity(0.14))
             )
             .overlay(
-                Capsule(style: .continuous)
-                    .strokeBorder(tint.opacity(0.18), lineWidth: 1)
+                RoundedRectangle(cornerRadius: SettingsPanelTheme.Metrics.controlCornerRadius, style: .continuous)
+                    .strokeBorder(isProminent ? tint.opacity(0.04) : tint.opacity(0.18), lineWidth: 1)
             )
         }
         .buttonStyle(.plain)
@@ -4976,7 +4981,7 @@ private extension View {
             .toggleStyle(.switch)
             .controlSize(.small)
             .scaleEffect(scale)
-            .frame(width: 32, height: 18)
+            .frame(width: 44, height: 24)
     }
 
     func settingsMenuPicker(width: CGFloat) -> some View {
@@ -4988,6 +4993,7 @@ private extension View {
                 size: SettingsPanelTheme.Typography.controlSize,
                 weight: SettingsPanelTheme.Typography.controlWeight
             ))
+            .tint(SettingsPanelTheme.primaryText)
     }
 }
 
@@ -5232,7 +5238,10 @@ private struct SettingsSliderLine: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 16) {
                 Text(appLocalized: title)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(
+                        size: SettingsPanelTheme.Typography.rowTitleSize,
+                        weight: SettingsPanelTheme.Typography.rowTitleWeight
+                    ))
                     .foregroundColor(SettingsPanelTheme.primaryText)
 
                 Spacer(minLength: 12)
@@ -5243,6 +5252,16 @@ private struct SettingsSliderLine: View {
                         weight: SettingsPanelTheme.Typography.controlWeight
                     ))
                     .foregroundColor(SettingsPanelTheme.secondaryText)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(Color.white.opacity(0.74))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(SettingsPanelTheme.cardStroke, lineWidth: 1)
+                    )
             }
 
             if let subtitle {
@@ -6201,22 +6220,22 @@ private struct SoundEventTextBlock: View {
 
 private struct SoundPreviewButton: View {
     let isEnabled: Bool
-    var size: CGFloat = 24
+    var size: CGFloat = 28
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: "play.fill")
-                .font(.system(size: 9, weight: .bold))
-                .foregroundColor(isEnabled ? .white : .white.opacity(0.3))
+                .font(.system(size: 10, weight: .bold))
+                .foregroundColor(isEnabled ? .white : .white.opacity(0.42))
                 .offset(x: 1)
                 .frame(width: size, height: size)
                 .background(
                     Circle()
-                        .fill(isEnabled ? Color.accentColor.opacity(0.6) : Color.white.opacity(0.04))
+                        .fill(isEnabled ? SettingsPanelTheme.previewButtonBackground : Color.black.opacity(0.10))
                         .overlay(
                             Circle()
-                                .strokeBorder(Color.white.opacity(isEnabled ? 0.2 : 0.06), lineWidth: 1)
+                                .strokeBorder(Color.white.opacity(isEnabled ? 0.16 : 0.06), lineWidth: 1)
                         )
                 )
         }
