@@ -933,7 +933,7 @@ final class DetachedIslandWindowControllerTests: XCTestCase {
         wait(for: [bubblePresented], timeout: 1.0)
     }
 
-    func testCompletionBubbleAutoDismissesEvenWhileHoveredInFloatingMode() {
+    func testCompletionBubbleStaysVisibleWithoutAutoDismiss() {
         let viewModel = makeViewModel()
         let sessionMonitor = makeSessionMonitor()
         let completed = makeCompletedSession(id: "completed")
@@ -944,7 +944,6 @@ final class DetachedIslandWindowControllerTests: XCTestCase {
             sessionMonitor: sessionMonitor,
             onClose: {}
         )
-        controller.completionNotificationDismissDelay = 1.0
         defer { controller.dismiss() }
 
         controller.present(atPetAnchor: CGPoint(x: 1200, y: 220))
@@ -955,21 +954,18 @@ final class DetachedIslandWindowControllerTests: XCTestCase {
         let bubblePresented = expectation(description: "completion bubble becomes active")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
             XCTAssertNotNil(controller.currentActiveCompletionNotificationForTesting)
-            controller.simulateCompletionNotificationHoverForTesting(true)
             bubblePresented.fulfill()
         }
 
         wait(for: [bubblePresented], timeout: 1.0)
 
-        let bubbleDismissed = expectation(description: "completion bubble auto-dismisses")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
-            XCTAssertNil(controller.currentActiveCompletionNotificationForTesting)
-            XCTAssertEqual(controller.renderedBubbleStateForTesting, .hidden)
-            XCTAssertFalse(controller.isBubbleVisibleForTesting)
-            bubbleDismissed.fulfill()
+        let bubbleStays = expectation(description: "completion bubble stays visible")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+            XCTAssertNotNil(controller.currentActiveCompletionNotificationForTesting)
+            bubbleStays.fulfill()
         }
 
-        wait(for: [bubbleDismissed], timeout: 2.0)
+        wait(for: [bubbleStays], timeout: 3.0)
     }
 
     func testDisablingCompletionNotificationsPreventsFloatingCompletionBubble() {

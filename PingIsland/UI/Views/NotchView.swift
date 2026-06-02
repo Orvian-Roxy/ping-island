@@ -48,8 +48,6 @@ struct NotchView: View {
     @State private var previousCompletionNotificationPhases: [String: SessionPhase] = [:]
     @State private var completionNotificationQueue: [SessionCompletionNotification] = []
     @State private var activeCompletionNotification: SessionCompletionNotification?
-    @State private var completionNotificationDismissWorkItem: DispatchWorkItem?
-    @State private var shouldDismissCompletionNotificationOnHoverExit: Bool = false
     @State private var hasMaskExpanded: Bool = false
     @State private var isShowingDetachmentHint: Bool = false
     @State private var detachmentHintDismissWorkItem: DispatchWorkItem?
@@ -564,7 +562,9 @@ struct NotchView: View {
                 }
             }
             .onTapGesture {
-                if !isOpened {
+                if isOpened {
+                    viewModel.notchClose()
+                } else {
                     viewModel.notchOpen(reason: .click)
                 }
             }
@@ -777,6 +777,12 @@ struct NotchView: View {
             activeCompletionNotification: activeCompletionNotification,
             onAttentionActionCompleted: {},
             onCompletionNotificationHoverChanged: handleCompletionNotificationHover,
+            onNavigateCompletionNotification: { session in
+                clearCompletionNotifications(keepPanelOpen: false)
+                Task {
+                    _ = await SessionLauncher.shared.activate(session)
+                }
+            },
             onDismissCompletionNotification: {
                 clearCompletionNotifications(keepPanelOpen: true)
             }
@@ -1221,25 +1227,11 @@ struct NotchView: View {
 
         let nextNotification = completionNotificationQueue.removeFirst()
         activeCompletionNotification = nextNotification
-        shouldDismissCompletionNotificationOnHoverExit = false
 
         if viewModel.status != .opened || viewModel.openReason != .notification {
             viewModel.notchOpen(reason: .notification)
         }
 
-        scheduleCompletionNotificationDismissal(for: nextNotification.id)
-    }
-
-    private func scheduleCompletionNotificationDismissal(for notificationID: UUID) {
-        completionNotificationDismissWorkItem?.cancel()
-
-        let workItem = DispatchWorkItem { [self] in
-            guard activeCompletionNotification?.id == notificationID else { return }
-            dismissActiveCompletionNotification(closePanel: true, advanceQueue: true)
-        }
-
-        completionNotificationDismissWorkItem = workItem
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: workItem)
     }
 
     private func clearCompletionNotifications(keepPanelOpen: Bool) {
@@ -1258,30 +1250,13 @@ struct NotchView: View {
     }
 
     private func handleCompletionNotificationHover(_ isHovering: Bool) {
-        guard activeCompletionNotification != nil else {
-            shouldDismissCompletionNotificationOnHoverExit = false
-            return
-        }
-
-        if isHovering {
-            shouldDismissCompletionNotificationOnHoverExit = true
-            completionNotificationDismissWorkItem?.cancel()
-            completionNotificationDismissWorkItem = nil
-            return
-        }
-
-        guard shouldDismissCompletionNotificationOnHoverExit else { return }
-        shouldDismissCompletionNotificationOnHoverExit = false
-        dismissActiveCompletionNotification(closePanel: true, advanceQueue: true)
+        // No auto-dismiss timer — popup stays until user clicks or session state changes
     }
 
     private func dismissActiveCompletionNotification(
         closePanel: Bool,
         advanceQueue: Bool
     ) {
-        completionNotificationDismissWorkItem?.cancel()
-        completionNotificationDismissWorkItem = nil
-        shouldDismissCompletionNotificationOnHoverExit = false
 
         guard activeCompletionNotification != nil else {
             if advanceQueue {

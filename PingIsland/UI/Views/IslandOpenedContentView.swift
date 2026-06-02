@@ -11,6 +11,7 @@ struct IslandOpenedContentView: View {
     var contentWidthOverride: CGFloat? = nil
     let onAttentionActionCompleted: () -> Void
     let onCompletionNotificationHoverChanged: (Bool) -> Void
+    let onNavigateCompletionNotification: (SessionState) -> Void
     let onDismissCompletionNotification: () -> Void
 
     var body: some View {
@@ -65,8 +66,13 @@ struct IslandOpenedContentView: View {
                 notification: liveNotification(notification),
                 presentationStyle: style == .detached ? .bubble : .panel,
                 onHoverChanged: onCompletionNotificationHoverChanged,
-                onDismiss: onDismissCompletionNotification
+                onNavigate: { onNavigateCompletionNotification(notification.session) }
             )
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                onDismissCompletionNotification()
+            }
             .background(
                 GeometryReader { geometry in
                     Color.clear.preference(

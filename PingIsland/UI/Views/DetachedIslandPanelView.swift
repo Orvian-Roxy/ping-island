@@ -652,6 +652,7 @@ struct DetachedIslandPanelView: View {
     let onBubbleHoverChanged: (Bool) -> Void
     let onAttentionActionCompleted: () -> Void
     let onCompletionNotificationHoverChanged: (Bool) -> Void
+    let onNavigateCompletionNotification: (SessionState) -> Void
     let onDismissCompletionNotification: () -> Void
 
     private var sortedSessions: [SessionState] {
@@ -863,6 +864,7 @@ struct DetachedIslandPanelView: View {
                     contentWidthOverride: contentWidth,
                     onAttentionActionCompleted: onAttentionActionCompleted,
                     onCompletionNotificationHoverChanged: onCompletionNotificationHoverChanged,
+                    onNavigateCompletionNotification: onNavigateCompletionNotification,
                     onDismissCompletionNotification: onDismissCompletionNotification
                 )
 

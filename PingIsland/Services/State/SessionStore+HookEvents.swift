@@ -227,9 +227,12 @@ extension SessionStore {
             if !hookMessage.isEmpty {
                 if event.event == "UserPromptSubmit" {
                     session.latestUserMessage = String(hookMessage.prefix(SessionState.maxLatestMessageLength))
-                } else if event.event == "Notification" || event.event == "PostToolUse" {
+                } else if event.event == "PostToolUse" {
                     session.latestOutput = String(hookMessage.prefix(SessionState.maxLatestMessageLength))
-                    session.latestOutputRole = event.event == "PostToolUse" ? "tool" : "assistant"
+                    session.latestOutputRole = "tool"
+                } else if event.event == "Stop" {
+                    session.latestOutput = String(hookMessage.prefix(SessionState.maxLatestMessageLength))
+                    session.latestOutputRole = "assistant"
                 }
             }
         }

@@ -75,28 +75,10 @@ enum SessionCompletionPreviewBuilder {
     }
 
     static func latestAssistantText(for session: SessionState) -> String? {
-        for item in session.chatItems.reversed() {
-            switch item.type {
-            case .assistant(let text):
-                return sanitized(text)
-            case .thinking(let text):
-                return sanitized(text)
-            case .toolCall(let tool):
-                let preview = sanitized(tool.inputPreview)
-                let label = MCPToolFormatter.formatToolName(tool.name)
-                return preview.map { "\(label) \($0)" } ?? label
-            case .interrupted:
-                return "已中断"
-            case .user:
-                continue
-            }
+        if let output = sanitized(session.latestOutput) {
+            return output
         }
-
-        if let intervention = session.intervention {
-            return sanitized(intervention.summaryText)
-        }
-
-        return sanitized(session.previewText) ?? sanitized(session.lastMessage)
+        return nil
     }
 
     static func latestAssistantText(
@@ -220,7 +202,7 @@ struct SessionCompletionNotificationView: View {
     let notification: SessionCompletionNotification
     let presentationStyle: SessionCompletionNotificationPresentationStyle
     let onHoverChanged: (Bool) -> Void
-    let onDismiss: () -> Void
+    let onNavigate: () -> Void
 
     @ObservedObject private var settings = AppSettings.shared
     @State private var measuredAssistantContentHeight: CGFloat = 0
@@ -229,12 +211,12 @@ struct SessionCompletionNotificationView: View {
         notification: SessionCompletionNotification,
         presentationStyle: SessionCompletionNotificationPresentationStyle = .panel,
         onHoverChanged: @escaping (Bool) -> Void,
-        onDismiss: @escaping () -> Void
+        onNavigate: @escaping () -> Void
     ) {
         self.notification = notification
         self.presentationStyle = presentationStyle
         self.onHoverChanged = onHoverChanged
-        self.onDismiss = onDismiss
+        self.onNavigate = onNavigate
     }
 
     private var session: SessionState { notification.session }
@@ -444,7 +426,7 @@ struct SessionCompletionNotificationView: View {
             onHoverChanged(false)
         }
         .onTapGesture {
-            onDismiss()
+            onNavigate()
         }
     }
 }

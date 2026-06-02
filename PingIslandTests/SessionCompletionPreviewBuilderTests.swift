@@ -4,7 +4,7 @@ import XCTest
 
 final class SessionCompletionPreviewBuilderTests: XCTestCase {
     func testLatestUserAndAssistantTextPreferConversationHistory() {
-        let session = SessionState(
+        var session = SessionState(
             sessionId: "completion-preview-history",
             cwd: "/tmp/project",
             chatItems: [
@@ -22,12 +22,13 @@ final class SessionCompletionPreviewBuilderTests: XCTestCase {
                 lastUserMessageDate: nil
             )
         )
+        session.latestOutput = "最新回答"
 
         XCTAssertEqual(SessionCompletionPreviewBuilder.latestUserText(for: session), "最新问题")
         XCTAssertEqual(SessionCompletionPreviewBuilder.latestAssistantText(for: session), "最新回答")
     }
 
-    func testLatestPreviewFallsBackToStoredConversationSummary() {
+    func testLatestPreviewReturnsNilWithoutLatestOutput() {
         let session = SessionState(
             sessionId: "completion-preview-fallback",
             cwd: "/tmp/project",
@@ -43,11 +44,11 @@ final class SessionCompletionPreviewBuilderTests: XCTestCase {
         )
 
         XCTAssertEqual(SessionCompletionPreviewBuilder.latestUserText(for: session), "最初问题")
-        XCTAssertEqual(SessionCompletionPreviewBuilder.latestAssistantText(for: session), "最终 结果")
+        XCTAssertNil(SessionCompletionPreviewBuilder.latestAssistantText(for: session))
     }
 
     func testCompactedNotificationSuppressesAssistantPreview() {
-        let session = SessionState(
+        var session = SessionState(
             sessionId: "completion-preview-compacted",
             cwd: "/tmp/project",
             previewText: "压缩后的最新结果",
@@ -60,6 +61,7 @@ final class SessionCompletionPreviewBuilderTests: XCTestCase {
                 lastUserMessageDate: nil
             )
         )
+        session.latestOutput = "压缩后的最新结果"
 
         XCTAssertNil(
             SessionCompletionPreviewBuilder.latestAssistantText(
