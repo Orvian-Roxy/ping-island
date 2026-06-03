@@ -1268,18 +1268,6 @@ struct InstanceRow: View {
             )
         }
 
-        if let assistantLine = latestAssistantLine {
-            lines.append(
-                QueuePreviewLine(
-                    id: "assistant",
-                    prefix: previewAssistantPrefix,
-                    prefixColor: assistantPrefixColor,
-                    text: assistantLine,
-                    textColor: assistantTextColor
-                )
-            )
-        }
-
         if lines.isEmpty, let fallback = compactDetailSummary {
             lines.append(
                 QueuePreviewLine(
@@ -1292,7 +1280,7 @@ struct InstanceRow: View {
             )
         }
 
-        return Array(lines.prefix(detailsEnabled ? 2 : 1))
+        return Array(lines.prefix(1))
     }
 
     private var assistantPrefixLabel: String {
