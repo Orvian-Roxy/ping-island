@@ -34,7 +34,7 @@ struct NotchView: View {
 
     @ObservedObject var viewModel: NotchViewModel
     @ObservedObject var sessionMonitor: SessionMonitor
-    @StateObject private var activityCoordinator = NotchActivityCoordinator.shared
+    @ObservedObject private var activityCoordinator = NotchActivityCoordinator.shared
     @ObservedObject private var updateManager = UpdateManager.shared
     @ObservedObject private var settings = AppSettings.shared
     @ObservedObject private var screenSelector = ScreenSelector.shared

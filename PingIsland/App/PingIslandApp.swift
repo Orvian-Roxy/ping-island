@@ -10,7 +10,7 @@ import SwiftUI
 @main
 struct PingIslandApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-    @StateObject private var settings = AppSettings.shared
+    @ObservedObject private var settings = AppSettings.shared
 
     var body: some Scene {
         Settings {
