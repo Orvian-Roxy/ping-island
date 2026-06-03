@@ -415,10 +415,7 @@ final class AppSettingsStore: ObservableObject {
     // MARK: - Published Settings
 
     @Published var appLanguage: AppLanguage {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(appLanguage.rawValue, forKey: Keys.appLanguage)
-        }
+        didSet { persistRawValue(appLanguage, forKey: Keys.appLanguage) }
     }
 
     @Published var notificationSound: NotificationSound {
@@ -430,11 +427,7 @@ final class AppSettingsStore: ObservableObject {
     }
 
     @Published var soundEnabled: Bool {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(soundEnabled, forKey: Keys.soundEnabled)
-            recordTelemetrySettingChange(key: Keys.soundEnabled, value: soundEnabled.description)
-        }
+        didSet { persistAndRecordTelemetry(soundEnabled, forKey: Keys.soundEnabled) }
     }
 
     @Published var soundVolume: Double {
@@ -465,17 +458,11 @@ final class AppSettingsStore: ObservableObject {
     }
 
     @Published var processingStartSound: NotificationSound {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(processingStartSound.rawValue, forKey: Keys.processingStartSound)
-        }
+        didSet { persistRawValue(processingStartSound, forKey: Keys.processingStartSound) }
     }
 
     @Published var attentionRequiredSound: NotificationSound {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(attentionRequiredSound.rawValue, forKey: Keys.attentionRequiredSound)
-        }
+        didSet { persistRawValue(attentionRequiredSound, forKey: Keys.attentionRequiredSound) }
     }
 
     @Published var taskCompletedSound: NotificationSound {
@@ -489,149 +476,78 @@ final class AppSettingsStore: ObservableObject {
     }
 
     @Published var taskErrorSound: NotificationSound {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(taskErrorSound.rawValue, forKey: Keys.taskErrorSound)
-        }
+        didSet { persistRawValue(taskErrorSound, forKey: Keys.taskErrorSound) }
     }
 
     @Published var resourceLimitSound: NotificationSound {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(resourceLimitSound.rawValue, forKey: Keys.resourceLimitSound)
-        }
+        didSet { persistRawValue(resourceLimitSound, forKey: Keys.resourceLimitSound) }
     }
 
     @Published var processingStartSoundEnabled: Bool {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(processingStartSoundEnabled, forKey: Keys.processingStartSoundEnabled)
-            recordTelemetrySettingChange(
-                key: Keys.processingStartSoundEnabled,
-                value: processingStartSoundEnabled.description
-            )
-        }
+        didSet { persistAndRecordTelemetry(processingStartSoundEnabled, forKey: Keys.processingStartSoundEnabled) }
     }
 
     @Published var attentionRequiredSoundEnabled: Bool {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(attentionRequiredSoundEnabled, forKey: Keys.attentionRequiredSoundEnabled)
-            recordTelemetrySettingChange(
-                key: Keys.attentionRequiredSoundEnabled,
-                value: attentionRequiredSoundEnabled.description
-            )
-        }
+        didSet { persistAndRecordTelemetry(attentionRequiredSoundEnabled, forKey: Keys.attentionRequiredSoundEnabled) }
     }
 
     @Published var taskCompletedSoundEnabled: Bool {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(taskCompletedSoundEnabled, forKey: Keys.taskCompletedSoundEnabled)
-            recordTelemetrySettingChange(
-                key: Keys.taskCompletedSoundEnabled,
-                value: taskCompletedSoundEnabled.description
-            )
-        }
+        didSet { persistAndRecordTelemetry(taskCompletedSoundEnabled, forKey: Keys.taskCompletedSoundEnabled) }
     }
 
     @Published var taskErrorSoundEnabled: Bool {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(taskErrorSoundEnabled, forKey: Keys.taskErrorSoundEnabled)
-            recordTelemetrySettingChange(key: Keys.taskErrorSoundEnabled, value: taskErrorSoundEnabled.description)
-        }
+        didSet { persistAndRecordTelemetry(taskErrorSoundEnabled, forKey: Keys.taskErrorSoundEnabled) }
     }
 
     @Published var resourceLimitSoundEnabled: Bool {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(resourceLimitSoundEnabled, forKey: Keys.resourceLimitSoundEnabled)
-            recordTelemetrySettingChange(
-                key: Keys.resourceLimitSoundEnabled,
-                value: resourceLimitSoundEnabled.description
-            )
-        }
+        didSet { persistAndRecordTelemetry(resourceLimitSoundEnabled, forKey: Keys.resourceLimitSoundEnabled) }
     }
 
     @Published var island8BitProcessingStartSound: Island8BitSound {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(island8BitProcessingStartSound.rawValue, forKey: Keys.island8BitProcessingStartSound)
-        }
+        didSet { persistRawValue(island8BitProcessingStartSound, forKey: Keys.island8BitProcessingStartSound) }
     }
 
     @Published var island8BitAttentionRequiredSound: Island8BitSound {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(island8BitAttentionRequiredSound.rawValue, forKey: Keys.island8BitAttentionRequiredSound)
-        }
+        didSet { persistRawValue(island8BitAttentionRequiredSound, forKey: Keys.island8BitAttentionRequiredSound) }
     }
 
     @Published var island8BitTaskCompletedSound: Island8BitSound {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(island8BitTaskCompletedSound.rawValue, forKey: Keys.island8BitTaskCompletedSound)
-        }
+        didSet { persistRawValue(island8BitTaskCompletedSound, forKey: Keys.island8BitTaskCompletedSound) }
     }
 
     @Published var island8BitTaskErrorSound: Island8BitSound {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(island8BitTaskErrorSound.rawValue, forKey: Keys.island8BitTaskErrorSound)
-        }
+        didSet { persistRawValue(island8BitTaskErrorSound, forKey: Keys.island8BitTaskErrorSound) }
     }
 
     @Published var island8BitResourceLimitSound: Island8BitSound {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(island8BitResourceLimitSound.rawValue, forKey: Keys.island8BitResourceLimitSound)
-        }
+        didSet { persistRawValue(island8BitResourceLimitSound, forKey: Keys.island8BitResourceLimitSound) }
     }
 
     @Published var soundThemeMode: SoundThemeMode {
         didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(soundThemeMode.rawValue, forKey: Keys.soundThemeMode)
+            persistRawValue(soundThemeMode, forKey: Keys.soundThemeMode)
             applyIsland8BitStartSoundMigrationIfNeeded(for: soundThemeMode)
         }
     }
 
     @Published var selectedSoundPackPath: String {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(selectedSoundPackPath, forKey: Keys.selectedSoundPackPath)
-        }
+        didSet { persistValue(selectedSoundPackPath, forKey: Keys.selectedSoundPackPath) }
     }
 
     @Published var hideInFullscreen: Bool {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(hideInFullscreen, forKey: Keys.hideInFullscreen)
-            recordTelemetrySettingChange(key: Keys.hideInFullscreen, value: hideInFullscreen.description)
-        }
+        didSet { persistAndRecordTelemetry(hideInFullscreen, forKey: Keys.hideInFullscreen) }
     }
 
     @Published var autoHideWhenIdle: Bool {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(autoHideWhenIdle, forKey: Keys.autoHideWhenIdle)
-            recordTelemetrySettingChange(key: Keys.autoHideWhenIdle, value: autoHideWhenIdle.description)
-        }
+        didSet { persistAndRecordTelemetry(autoHideWhenIdle, forKey: Keys.autoHideWhenIdle) }
     }
 
     @Published var autoCollapseOnLeave: Bool {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(autoCollapseOnLeave, forKey: Keys.autoCollapseOnLeave)
-            recordTelemetrySettingChange(key: Keys.autoCollapseOnLeave, value: autoCollapseOnLeave.description)
-        }
+        didSet { persistAndRecordTelemetry(autoCollapseOnLeave, forKey: Keys.autoCollapseOnLeave) }
     }
 
     @Published var smartSuppression: Bool {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(smartSuppression, forKey: Keys.smartSuppression)
+        didSet { persistAndRecordTelemetry(smartSuppression, forKey: Keys.smartSuppression)
             recordTelemetrySettingChange(key: Keys.smartSuppression, value: smartSuppression.description)
         }
     }
@@ -729,24 +645,15 @@ final class AppSettingsStore: ObservableObject {
     }
 
     @Published var notchPetStyle: NotchPetStyle {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(notchPetStyle.rawValue, forKey: Keys.notchPetStyle)
-        }
+        didSet { persistRawValue(notchPetStyle, forKey: Keys.notchPetStyle) }
     }
 
     @Published var notchDisplayMode: NotchDisplayMode {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(notchDisplayMode.rawValue, forKey: Keys.notchDisplayMode)
-        }
+        didSet { persistRawValue(notchDisplayMode, forKey: Keys.notchDisplayMode) }
     }
 
     @Published var closedNotchTrailingContentMode: ClosedNotchTrailingContentMode {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(closedNotchTrailingContentMode.rawValue, forKey: Keys.closedNotchTrailingContentMode)
-        }
+        didSet { persistRawValue(closedNotchTrailingContentMode, forKey: Keys.closedNotchTrailingContentMode) }
     }
 
     @Published var surfaceMode: IslandSurfaceMode {
@@ -765,22 +672,15 @@ final class AppSettingsStore: ObservableObject {
     }
 
     @Published var floatingPetSizeMode: FloatingPetSizeMode {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(floatingPetSizeMode.rawValue, forKey: Keys.floatingPetSizeMode)
-        }
+        didSet { persistRawValue(floatingPetSizeMode, forKey: Keys.floatingPetSizeMode) }
     }
 
     @Published var presentationModeOnboardingPending: Bool {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(presentationModeOnboardingPending, forKey: Keys.presentationModeOnboardingPending)
-        }
+        didSet { persistValue(presentationModeOnboardingPending, forKey: Keys.presentationModeOnboardingPending) }
     }
 
     @Published var notchDetachmentHintPending: Bool {
-        didSet {
-            guard !isBootstrapping else { return }
+        didSet { persistValue(notchDetachmentHintPending, forKey: Keys.notchDetachmentHintPending)
             defaults.set(notchDetachmentHintPending, forKey: Keys.notchDetachmentHintPending)
         }
     }
@@ -793,28 +693,15 @@ final class AppSettingsStore: ObservableObject {
     }
 
     @Published var hookInstallOnboardingPending: Bool {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(hookInstallOnboardingPending, forKey: Keys.hookInstallOnboardingPending)
-        }
+        didSet { persistValue(hookInstallOnboardingPending, forKey: Keys.hookInstallOnboardingPending) }
     }
 
     @Published var labsSettingsUnlocked: Bool {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(labsSettingsUnlocked, forKey: Keys.labsSettingsUnlocked)
-        }
+        didSet { persistValue(labsSettingsUnlocked, forKey: Keys.labsSettingsUnlocked) }
     }
 
     @Published var automaticUpdateChecksEnabled: Bool {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(automaticUpdateChecksEnabled, forKey: Keys.automaticUpdateChecksEnabled)
-            recordTelemetrySettingChange(
-                key: Keys.automaticUpdateChecksEnabled,
-                value: automaticUpdateChecksEnabled.description
-            )
-        }
+        didSet { persistAndRecordTelemetry(automaticUpdateChecksEnabled, forKey: Keys.automaticUpdateChecksEnabled) }
     }
 
     @Published var analyticsEnabled: Bool {
@@ -829,10 +716,7 @@ final class AppSettingsStore: ObservableObject {
     }
 
     @Published var analyticsConsentPromptCompleted: Bool {
-        didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(analyticsConsentPromptCompleted, forKey: Keys.analyticsConsentPromptCompleted)
-        }
+        didSet { persistValue(analyticsConsentPromptCompleted, forKey: Keys.analyticsConsentPromptCompleted) }
     }
 
     @Published var openSessionListShortcut: GlobalShortcut? {
@@ -877,8 +761,7 @@ final class AppSettingsStore: ObservableObject {
 
     @Published var autoRoutePromptsIdleDelay: AutoRoutePromptsIdleDelay {
         didSet {
-            guard !isBootstrapping else { return }
-            defaults.set(autoRoutePromptsIdleDelay.rawValue, forKey: Keys.autoRoutePromptsIdleDelay)
+            persistRawValue(autoRoutePromptsIdleDelay, forKey: Keys.autoRoutePromptsIdleDelay)
             writeEffectiveBridgeRuntimeConfig()
         }
     }
@@ -1136,6 +1019,37 @@ final class AppSettingsStore: ObservableObject {
         }
 
         defaults.set(true, forKey: Keys.island8BitStartSoundMigrated)
+    }
+
+    // MARK: - Persistence Helpers
+
+    /// Persist a RawRepresentable value (enum with rawValue) to UserDefaults.
+    /// Skips during bootstrap to avoid side effects.
+    private func persistRawValue<T: RawRepresentable>(_ value: T, forKey key: String) {
+        guard !isBootstrapping else { return }
+        defaults.set(value.rawValue, forKey: key)
+    }
+
+    /// Persist a value directly to UserDefaults.
+    /// Skips during bootstrap to avoid side effects.
+    private func persistValue(_ value: Any?, forKey key: String) {
+        guard !isBootstrapping else { return }
+        defaults.set(value, forKey: key)
+    }
+
+    /// Persist a value and record a telemetry setting change.
+    /// Skips during bootstrap to avoid side effects.
+    private func persistAndRecordTelemetry(_ value: Bool, forKey key: String) {
+        guard !isBootstrapping else { return }
+        defaults.set(value, forKey: key)
+        recordTelemetrySettingChange(key: key, value: value.description)
+    }
+
+    /// Remove a value from UserDefaults.
+    /// Skips during bootstrap to avoid side effects.
+    private func removePersistedValue(forKey key: String) {
+        guard !isBootstrapping else { return }
+        defaults.removeObject(forKey: key)
     }
 
     init(

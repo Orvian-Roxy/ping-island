@@ -198,11 +198,11 @@ struct UsageSummaryStripView: View {
     private func emphasisColor(for severity: UsageSummarySeverity) -> Color {
         switch severity {
         case .healthy:
-            return Color(red: 0.42, green: 0.92, blue: 0.60)
+            return IslandStatusColors.success
         case .warning:
-            return Color(red: 0.98, green: 0.82, blue: 0.32)
+            return IslandStatusColors.warning
         case .critical:
-            return Color(red: 0.98, green: 0.44, blue: 0.38)
+            return IslandStatusColors.error
         }
     }
 
@@ -458,11 +458,11 @@ private struct BatteryQuotaIndicator: View {
     private var fillColor: Color {
         switch severity {
         case .healthy:
-            return Color(red: 0.42, green: 0.92, blue: 0.60)
+            return IslandStatusColors.success
         case .warning:
-            return Color(red: 0.98, green: 0.82, blue: 0.32)
+            return IslandStatusColors.warning
         case .critical:
-            return Color(red: 0.98, green: 0.44, blue: 0.38)
+            return IslandStatusColors.error
         }
     }
 

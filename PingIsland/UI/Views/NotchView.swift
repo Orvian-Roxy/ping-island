@@ -842,8 +842,6 @@ struct NotchView: View {
         case .closed:
             if oldStatus == .opened {
                 recordIslandClosed()
-                // Force cleanup GIF subscriptions that onDisappear might miss
-                GIFTimerPool.shared.clearAll()
             }
             isVisible = !viewModel.shouldHideWindowPresentation
             maybePresentNextCompletionNotification()
@@ -1525,12 +1523,77 @@ private struct ClosedNotchUsageRemainingIndicator: View {
     private func color(for severity: UsageSummarySeverity) -> Color {
         switch severity {
         case .healthy:
-            return Color(red: 0.42, green: 0.92, blue: 0.60)
+            return IslandStatusColors.success
         case .warning:
-            return Color(red: 0.98, green: 0.82, blue: 0.32)
+            return IslandStatusColors.warning
         case .critical:
-            return Color(red: 0.98, green: 0.44, blue: 0.38)
+            return IslandStatusColors.error
         }
+    }
+}
+
+// MARK: - NotchIndicatorTone (moved from NotchHeaderView)
+
+enum NotchIndicatorTone: Equatable {
+    case normal
+    case claude
+    case codebuddy
+    case codex
+    case qoder
+    case warning
+    case intervention
+
+    var emphasisColor: Color {
+        switch self {
+        case .normal:
+            return TerminalColors.green
+        case .claude:
+            return Color(red: 0.98, green: 0.73, blue: 0.30)
+        case .codebuddy:
+            return TerminalColors.codebuddy
+        case .codex:
+            return TerminalColors.blue
+        case .qoder:
+            return Color(red: 0.12, green: 0.88, blue: 0.56)
+        case .warning:
+            return Color(red: 1.0, green: 0.66, blue: 0.18)
+        case .intervention:
+            return TerminalColors.prompt
+        }
+    }
+}
+
+private struct BellIndicatorIcon: View {
+    let size: CGFloat
+    let color: Color
+
+    init(size: CGFloat = 14, color: Color = TerminalColors.prompt) {
+        self.size = size
+        self.color = color
+    }
+
+    var body: some View {
+        Image(systemName: "bell.fill")
+            .font(.system(size: size - 2, weight: .semibold))
+            .foregroundStyle(color)
+            .frame(width: size, height: size)
+    }
+}
+
+struct PermissionIndicatorIcon: View {
+    let size: CGFloat
+    let color: Color
+
+    init(size: CGFloat = 14, color: Color = TerminalColors.prompt) {
+        self.size = size
+        self.color = color
+    }
+
+    var body: some View {
+        Image(systemName: "bell.fill")
+            .font(.system(size: size - 2, weight: .semibold))
+            .foregroundStyle(color)
+            .frame(width: size, height: size)
     }
 }
 

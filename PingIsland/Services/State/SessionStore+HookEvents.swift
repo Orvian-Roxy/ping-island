@@ -221,17 +221,17 @@ extension SessionStore {
             if session.firstUserPrompt == nil,
                event.event == "UserPromptSubmit",
                !hookMessage.isEmpty {
-                session.firstUserPrompt = String(hookMessage.prefix(SessionState.maxFirstPromptLength))
+                session.firstUserPrompt = String(hookMessage.prefix(SessionState.Constants.maxFirstPromptLength))
             }
             // Update latestUserMessage and latestOutput from hook events
             if !hookMessage.isEmpty {
                 if event.event == "UserPromptSubmit" {
-                    session.latestUserMessage = String(hookMessage.prefix(SessionState.maxLatestMessageLength))
+                    session.latestUserMessage = String(hookMessage.prefix(SessionState.Constants.maxLatestMessageLength))
                 } else if event.event == "PostToolUse" {
-                    session.latestOutput = String(hookMessage.prefix(SessionState.maxLatestMessageLength))
+                    session.latestOutput = String(hookMessage.prefix(SessionState.Constants.maxLatestMessageLength))
                     session.latestOutputRole = "tool"
                 } else if event.event == "Stop" {
-                    session.latestOutput = String(hookMessage.prefix(SessionState.maxLatestMessageLength))
+                    session.latestOutput = String(hookMessage.prefix(SessionState.Constants.maxLatestMessageLength))
                     session.latestOutputRole = "assistant"
                 }
             }
@@ -632,10 +632,10 @@ extension SessionStore {
             guard let message = Self.normalizedHookMessage(event.message), !message.isEmpty else { return }
             // Update firstUserPrompt if not set
             if session.firstUserPrompt == nil {
-                session.firstUserPrompt = String(message.prefix(SessionState.maxFirstPromptLength))
+                session.firstUserPrompt = String(message.prefix(SessionState.Constants.maxFirstPromptLength))
             }
             // Track latest user message independently
-            session.latestUserMessage = String(message.prefix(SessionState.maxLatestMessageLength))
+            session.latestUserMessage = String(message.prefix(SessionState.Constants.maxLatestMessageLength))
             Self.logger.debug(
                 "Hermes hook processed type=user session=\(event.sessionId.prefix(8), privacy: .public) length=\(message.count)"
             )
@@ -644,7 +644,7 @@ extension SessionStore {
             guard event.notificationType == "assistant_message" else { return }
             guard let message = Self.normalizedHookMessage(event.message), !message.isEmpty else { return }
             // Update latestOutput from socket
-            session.latestOutput = String(message.prefix(SessionState.maxLatestMessageLength))
+            session.latestOutput = String(message.prefix(SessionState.Constants.maxLatestMessageLength))
             session.latestOutputRole = "assistant"
             Self.logger.debug(
                 "Hermes hook processed type=assistant session=\(event.sessionId.prefix(8), privacy: .public) length=\(message.count)"
@@ -663,10 +663,10 @@ extension SessionStore {
             guard let message = Self.normalizedHookMessage(event.message), !message.isEmpty else { return }
             // Update firstUserPrompt if not set
             if session.firstUserPrompt == nil {
-                session.firstUserPrompt = String(message.prefix(SessionState.maxFirstPromptLength))
+                session.firstUserPrompt = String(message.prefix(SessionState.Constants.maxFirstPromptLength))
             }
             // Track latest user message independently
-            session.latestUserMessage = String(message.prefix(SessionState.maxLatestMessageLength))
+            session.latestUserMessage = String(message.prefix(SessionState.Constants.maxLatestMessageLength))
             Self.logger.debug(
                 "Gemini hook processed type=user session=\(event.sessionId.prefix(8), privacy: .public) length=\(message.count)"
             )
@@ -674,7 +674,7 @@ extension SessionStore {
         case "AfterAgent", "AfterModel":
             guard let message = Self.normalizedHookMessage(event.message), !message.isEmpty else { return }
             // Update latestOutput from socket
-            session.latestOutput = String(message.prefix(SessionState.maxLatestMessageLength))
+            session.latestOutput = String(message.prefix(SessionState.Constants.maxLatestMessageLength))
             session.latestOutputRole = "assistant"
             Self.logger.debug(
                 "Gemini hook processed type=assistant session=\(event.sessionId.prefix(8), privacy: .public) length=\(message.count)"

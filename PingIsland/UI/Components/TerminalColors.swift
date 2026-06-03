@@ -28,6 +28,12 @@ struct TerminalColors {
     static let backgroundHover = Color.white.opacity(0.1)
 }
 
+enum IslandStatusColors {
+    static let success = Color(red: 0.42, green: 0.92, blue: 0.60)
+    static let warning = Color(red: 0.98, green: 0.82, blue: 0.32)
+    static let error = Color(red: 0.98, green: 0.44, blue: 0.38)
+}
+
 extension SessionProvider {
     var brandTint: Color {
         switch self {

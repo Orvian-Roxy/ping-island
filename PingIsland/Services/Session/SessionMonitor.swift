@@ -74,6 +74,50 @@ class SessionMonitor: ObservableObject {
         codexUsageFileWatcher?.stop()
     }
 
+    // MARK: - Permission Routing
+
+    private func routePermissionResponse(
+        for session: SessionState,
+        toolUseId: String,
+        decision: String,
+        reason: String? = nil
+    ) {
+        if session.ingress == .remoteBridge {
+            RemoteConnectorManager.shared.respondToPermission(
+                toolUseId: toolUseId,
+                decision: decision,
+                reason: reason
+            )
+        } else {
+            HookSocketServer.shared.respondToPermission(
+                toolUseId: toolUseId,
+                decision: decision,
+                reason: reason
+            )
+        }
+    }
+
+    private func routeInterventionResponse(
+        for session: SessionState,
+        toolUseId: String,
+        decision: String,
+        updatedInput: [String: Any]
+    ) {
+        if session.ingress == .remoteBridge {
+            RemoteConnectorManager.shared.respondToIntervention(
+                toolUseId: toolUseId,
+                decision: decision,
+                updatedInput: updatedInput
+            )
+        } else {
+            HookSocketServer.shared.respondToIntervention(
+                toolUseId: toolUseId,
+                decision: decision,
+                updatedInput: updatedInput
+            )
+        }
+    }
+
     // MARK: - Monitoring Lifecycle
 
     func questionDraft(sessionId: String, interventionId: String) -> SessionQuestionFormDraft? {
@@ -431,17 +475,7 @@ class SessionMonitor: ObservableObject {
                 await SessionStore.shared.process(
                     .permissionAutoApprovalChanged(sessionId: sessionId, isEnabled: true)
                 )
-                if session.ingress == .remoteBridge {
-                    RemoteConnectorManager.shared.respondToPermission(
-                        toolUseId: permission.toolUseId,
-                        decision: "approveForSession"
-                    )
-                } else {
-                    HookSocketServer.shared.respondToPermission(
-                        toolUseId: permission.toolUseId,
-                        decision: "approveForSession"
-                    )
-                }
+                routePermissionResponse(for: session, toolUseId: permission.toolUseId, decision: "approveForSession")
                 await SessionStore.shared.process(
                     .permissionApproved(sessionId: sessionId, toolUseId: permission.toolUseId)
                 )
@@ -449,17 +483,7 @@ class SessionMonitor: ObservableObject {
                 return
             }
 
-            if session.ingress == .remoteBridge {
-                RemoteConnectorManager.shared.respondToPermission(
-                    toolUseId: permission.toolUseId,
-                    decision: "allow"
-                )
-            } else {
-                HookSocketServer.shared.respondToPermission(
-                    toolUseId: permission.toolUseId,
-                    decision: "allow"
-                )
-            }
+            routePermissionResponse(for: session, toolUseId: permission.toolUseId, decision: "allow")
 
             await SessionStore.shared.process(
                 .permissionApproved(sessionId: sessionId, toolUseId: permission.toolUseId)
@@ -496,19 +520,7 @@ class SessionMonitor: ObservableObject {
 
             guard let permission = session.activePermission else { return }
 
-            if session.ingress == .remoteBridge {
-                RemoteConnectorManager.shared.respondToPermission(
-                    toolUseId: permission.toolUseId,
-                    decision: "deny",
-                    reason: reason
-                )
-            } else {
-                HookSocketServer.shared.respondToPermission(
-                    toolUseId: permission.toolUseId,
-                    decision: "deny",
-                    reason: reason
-                )
-            }
+            routePermissionResponse(for: session, toolUseId: permission.toolUseId, decision: "deny", reason: reason)
 
             await SessionStore.shared.process(
                 .permissionDenied(sessionId: sessionId, toolUseId: permission.toolUseId, reason: reason)
@@ -577,19 +589,7 @@ class SessionMonitor: ObservableObject {
 
             // 使用正确的 toolUseId：优先使用 metadata 中保存的原始值
             let toolUseId = intervention.metadata["originalToolUseId"] ?? intervention.id
-            if session.ingress == .remoteBridge {
-                RemoteConnectorManager.shared.respondToIntervention(
-                    toolUseId: toolUseId,
-                    decision: "answer",
-                    updatedInput: updatedInput
-                )
-            } else {
-                HookSocketServer.shared.respondToIntervention(
-                    toolUseId: toolUseId,
-                    decision: "answer",
-                    updatedInput: updatedInput
-                )
-            }
+            routeInterventionResponse(for: session, toolUseId: toolUseId, decision: "answer", updatedInput: updatedInput)
 
             await SessionStore.shared.process(
                 .interventionResolved(

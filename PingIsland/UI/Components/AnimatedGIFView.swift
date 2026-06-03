@@ -1,15 +1,6 @@
 import SwiftUI
 import ImageIO
 
-/// Global shared timer — now a no-op shell.
-/// GIF rendering uses NSImageView; the system handles animation and memory.
-@MainActor
-final class GIFTimerPool {
-    static let shared = GIFTimerPool()
-    private init() {}
-    func clearAll() {}
-}
-
 /// Renders an animated GIF using the system's NSImageView.
 /// The OS handles frame decoding, animation timing, and memory management.
 struct AnimatedGIFView: View {

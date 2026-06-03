@@ -127,7 +127,7 @@ actor ConversationParser {
             if type == "user" && !isMeta {
                 if let message = json["message"] as? [String: Any],
                    let msgContent = Self.firstDisplayText(in: message) {
-                    firstUserMessage = Self.truncateMessage(msgContent, maxLength: SessionState.maxFirstPromptLength)
+                    firstUserMessage = Self.truncateMessage(msgContent, maxLength: SessionState.Constants.maxFirstPromptLength)
                     break
                 }
             }
@@ -201,13 +201,13 @@ actor ConversationParser {
                   let msgContent = Self.firstDisplayText(in: message) else {
                 continue
             }
-            latestUserMessage = Self.truncateMessage(msgContent, maxLength: SessionState.maxLatestMessageLength)
+            latestUserMessage = Self.truncateMessage(msgContent, maxLength: SessionState.Constants.maxLatestMessageLength)
             break
         }
 
         return ConversationInfo(
             summary: summary,
-            lastMessage: Self.truncateMessage(lastMessage, maxLength: SessionState.maxLatestMessageLength),
+            lastMessage: Self.truncateMessage(lastMessage, maxLength: SessionState.Constants.maxLatestMessageLength),
             lastMessageRole: lastMessageRole,
             lastToolName: lastToolName,
             firstUserMessage: firstUserMessage,
@@ -449,7 +449,7 @@ actor ConversationParser {
             }
 
             if firstUserMessage == nil, message.role == .user {
-                firstUserMessage = Self.truncateMessage(message.textContent, maxLength: SessionState.maxFirstPromptLength)
+                firstUserMessage = Self.truncateMessage(message.textContent, maxLength: SessionState.Constants.maxFirstPromptLength)
             }
 
             let text = message.textContent
@@ -457,14 +457,14 @@ actor ConversationParser {
             lastMessage = text
             lastMessageRole = message.role.rawValue
             if message.role == .user {
-                latestUserMessage = Self.truncateMessage(text, maxLength: SessionState.maxLatestMessageLength)
+                latestUserMessage = Self.truncateMessage(text, maxLength: SessionState.Constants.maxLatestMessageLength)
                 lastUserMessageDate = message.timestamp
             }
         }
 
         return ConversationInfo(
             summary: nil,
-            lastMessage: Self.truncateMessage(lastMessage, maxLength: SessionState.maxLatestMessageLength),
+            lastMessage: Self.truncateMessage(lastMessage, maxLength: SessionState.Constants.maxLatestMessageLength),
             lastMessageRole: lastMessageRole,
             lastToolName: nil,
             firstUserMessage: firstUserMessage,
@@ -604,10 +604,10 @@ actor ConversationParser {
             // Update conversation info
             if role == "user" {
                 if let text = textBlocks.first, firstUserMessage == nil {
-                    firstUserMessage = Self.truncateMessage(text, maxLength: SessionState.maxFirstPromptLength)
+                    firstUserMessage = Self.truncateMessage(text, maxLength: SessionState.Constants.maxFirstPromptLength)
                 }
                 if let text = textBlocks.last, !text.isEmpty {
-                    latestUserMessage = Self.truncateMessage(text, maxLength: SessionState.maxLatestMessageLength)
+                    latestUserMessage = Self.truncateMessage(text, maxLength: SessionState.Constants.maxLatestMessageLength)
                 }
                 if !textBlocks.isEmpty {
                     lastUserMessageDate = timestamp
@@ -619,7 +619,7 @@ actor ConversationParser {
                 lastMessageRole = "tool"
                 lastToolName = toolUseName
             } else if let text = textBlocks.last, !text.isEmpty {
-                lastMessage = Self.truncateMessage(text, maxLength: SessionState.maxLatestMessageLength)
+                lastMessage = Self.truncateMessage(text, maxLength: SessionState.Constants.maxLatestMessageLength)
                 lastMessageRole = role
             }
         }

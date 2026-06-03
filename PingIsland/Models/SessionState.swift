@@ -34,18 +34,18 @@ enum SessionScopedApprovalAction: Equatable, Sendable {
 /// Complete state for a single tracked session
 /// This is the single source of truth - all state reads and writes go through SessionStore
 struct SessionState: Equatable, Identifiable, Sendable {
-    private nonisolated static let minimalCompactDelay: TimeInterval = 10 * 60
-    private nonisolated static let autoArchiveDelay: TimeInterval = 30 * 60
-    private nonisolated static let endedArchiveActionDelay: TimeInterval = 10 * 60
-    private nonisolated static let codexContinuationPlaceholderHideWindow: TimeInterval = 10 * 60
-    private nonisolated static let openCodeChildSessionHideWindow: TimeInterval = 120
-
     // MARK: - Constants
 
-    /// Maximum characters for firstUserPrompt display (title line, UI uses lineLimit for natural truncation)
-    static let maxFirstPromptLength = 200
-    /// Maximum characters for latest message display (preview/status lines)
-    static let maxLatestMessageLength = 80
+    enum Constants {
+        static let minimalCompactDelay: TimeInterval = 10 * 60
+        static let autoArchiveDelay: TimeInterval = 30 * 60
+        static let endedArchiveActionDelay: TimeInterval = 10 * 60
+        static let codexContinuationPlaceholderHideWindow: TimeInterval = 10 * 60
+        static let openCodeChildSessionHideWindow: TimeInterval = 120
+        static let recentActivityGap: TimeInterval = 120
+        static let maxFirstPromptLength = 200
+        static let maxLatestMessageLength = 80
+    }
 
     // MARK: - Identity
 
@@ -686,11 +686,11 @@ struct SessionState: Equatable, Identifiable, Sendable {
 
         let recencyGap = abs(lastActivity.timeIntervalSince(other.lastActivity))
         if isLikelyTransientCodexContinuationPlaceholder {
-            return recencyGap <= Self.codexContinuationPlaceholderHideWindow
+            return recencyGap <= Constants.codexContinuationPlaceholderHideWindow
         }
 
         guard other.clientInfo.sessionFilePath?.isEmpty == false else { return false }
-        return recencyGap <= 120
+        return recencyGap <= Constants.recentActivityGap
     }
 
     nonisolated func shouldHideAsDuplicateOpenCodeChildSession(comparedTo other: SessionState) -> Bool {
@@ -706,7 +706,7 @@ struct SessionState: Equatable, Identifiable, Sendable {
         guard sharedIdentity else { return false }
 
         let recencyGap = abs(lastActivity.timeIntervalSince(other.lastActivity))
-        return recencyGap <= Self.openCodeChildSessionHideWindow
+        return recencyGap <= Constants.openCodeChildSessionHideWindow
     }
 
     private nonisolated var hasOnlyTransientCodexProgressContent: Bool {
@@ -1125,7 +1125,7 @@ struct SessionState: Equatable, Identifiable, Sendable {
         if needsManualAttention {
             return false
         }
-        return Date().timeIntervalSince(lastActivity) >= Self.autoArchiveDelay
+        return Date().timeIntervalSince(lastActivity) >= Constants.autoArchiveDelay
     }
 
     /// Older background sessions collapse to a header-only presentation in compact surfaces.
@@ -1139,7 +1139,7 @@ struct SessionState: Equatable, Identifiable, Sendable {
         if phase.isActive || needsManualAttention {
             return false
         }
-        return Date().timeIntervalSince(lastActivity) >= Self.minimalCompactDelay
+        return Date().timeIntervalSince(lastActivity) >= Constants.minimalCompactDelay
     }
 
     /// Whether the session list should offer a manual archive action for this row.
@@ -1150,7 +1150,7 @@ struct SessionState: Equatable, Identifiable, Sendable {
         case .waitingForInput:
             return intervention == nil
         case .ended:
-            return Date().timeIntervalSince(lastActivity) >= Self.endedArchiveActionDelay
+            return Date().timeIntervalSince(lastActivity) >= Constants.endedArchiveActionDelay
         case .processing, .compacting, .waitingForApproval:
             return false
         }
