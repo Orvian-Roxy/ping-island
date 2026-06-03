@@ -10,7 +10,7 @@ import Combine
 import os.log
 
 /// Logger for window management
-private let logger = Logger(subsystem: "com.wudanwu.pingisland", category: "Window")
+private let logger = AppLogger.logger(category: "Window")
 
 @MainActor
 class WindowManager {

@@ -11,7 +11,7 @@ final class RemoteConnectorManager: ObservableObject {
     @Published private(set) var runtimeStates: [UUID: RemoteEndpointRuntimeState] = [:]
 
     private let defaults = UserDefaults.standard
-    private let logger = Logger(subsystem: "com.wudanwu.pingisland", category: "Remote")
+    private let logger = AppLogger.logger(category: "Remote")
     private let persistenceKey = "RemoteConnectorManager.endpoints.v1"
 
     private var eventHandler: (@Sendable (HookEvent) -> Void)?
@@ -1776,7 +1776,7 @@ private enum RemoteConnectorError: LocalizedError {
 }
 
 private final class RemoteAttachConnector {
-    nonisolated private static let logger = Logger(subsystem: "com.wudanwu.pingisland", category: "Remote")
+    nonisolated private static let logger = AppLogger.logger(category: "Remote")
 
     private let endpoint: RemoteEndpoint
     private let password: String?
@@ -1972,7 +1972,7 @@ private struct SSHExecutionResult {
 }
 
 private enum RemoteSSHCommandRunner {
-    private static let logger = Logger(subsystem: "com.wudanwu.pingisland", category: "RemoteSSH")
+    private static let logger = AppLogger.logger(category: "RemoteSSH")
 
     static func probe(target: String, port: Int, password: String?) async throws -> RemoteHostProbe {
         let command = #"printf "%s\n" "$USER" "$HOSTNAME" "$HOME"; uname -s; uname -m; command -v claude >/dev/null 2>&1 && echo "__PING_ISLAND_HAS_CLAUDE__=1" || echo "__PING_ISLAND_HAS_CLAUDE__=0"; command -v tmux >/dev/null 2>&1 && echo "__PING_ISLAND_HAS_TMUX__=1" || echo "__PING_ISLAND_HAS_TMUX__=0""#

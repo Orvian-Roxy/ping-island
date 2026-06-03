@@ -10,7 +10,7 @@ import Foundation
 import os.log
 
 /// Logger for agent file watcher
-private let logger = Logger(subsystem: "com.wudanwu.pingisland", category: "AgentFileWatcher")
+private let logger = AppLogger.logger(category: "AgentFileWatcher")
 
 /// Protocol for receiving agent file update notifications
 @MainActor

@@ -187,7 +187,7 @@ enum TelemetryError: Error {
 actor TelemetryService {
     static let shared = TelemetryService()
 
-    private static let logger = Logger(subsystem: "com.wudanwu.pingisland", category: "Telemetry")
+    private static let logger = AppLogger.logger(category: "Telemetry")
 
     private let configuration: TelemetryConfiguration
     private let defaults: UserDefaults

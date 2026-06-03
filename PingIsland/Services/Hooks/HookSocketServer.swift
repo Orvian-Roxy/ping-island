@@ -9,7 +9,7 @@
 import Foundation
 import os.log
 
-private let logger = Logger(subsystem: "com.wudanwu.pingisland", category: "Hooks")
+private let logger = AppLogger.logger(category: "Hooks")
 
 private actor HermesHookDebugStore {
     static let shared = HermesHookDebugStore()
