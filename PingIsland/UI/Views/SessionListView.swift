@@ -649,8 +649,24 @@ struct InstanceRow: View {
 
     private let spinnerSymbols = ["·", "✢", "✳", "∗", "✻", "✽"]
 
-    /// 微调 badge 顶部偏移，使其与 title 文字视觉对齐（title 行高 > 字号，文字并非贴顶）
+    // MARK: - Layout Constants
+
+    /// avatar 与内容区的水平间距
+    private static let avatarSpacing: CGFloat = 12
+    /// 行间距：title ↔ preview ↔ status
+    private static let rowSpacing: CGFloat = 6
+    /// badge 之间的水平间距
+    private static let badgeSpacing: CGFloat = 4
+    /// title 与右侧 badges/actions 之间的最小间距
+    private static let trailingMinSpacing: CGFloat = 6
+    /// badge 顶部微调，与 title 文字视觉对齐
     private static let badgeTopAlignmentPadding: CGFloat = 2
+    /// 行水平内边距
+    private static let rowHorizontalPadding: CGFloat = 10
+    /// 行垂直内边距（紧凑模式）
+    private static let compactVerticalPadding: CGFloat = 4
+    /// 行垂直内边距（展开模式）
+    private static let expandedVerticalPadding: CGFloat = 6
 
     /// Whether we're showing the approval UI
     private var isWaitingForApproval: Bool {
@@ -730,45 +746,103 @@ struct InstanceRow: View {
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            leadingContent
+        HStack(alignment: .top, spacing: Self.avatarSpacing) {
+            avatarView
+                .frame(maxHeight: .infinity, alignment: .center)
 
             if isCodexSubagentCompactPresentation {
-                subagentCompactBadgeLine
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 0) {
+                        titleLine
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Spacer(minLength: Self.trailingMinSpacing)
+                        subagentCompactBadgeLine
+                    }
+                }
             } else if usesCodexSubagentTitleOnlyPresentation {
-                VStack(alignment: .trailing, spacing: 6) {
-                    subagentCompactBadgeLine
-
+                VStack(alignment: .leading, spacing: Self.rowSpacing) {
+                    HStack(spacing: 0) {
+                        titleLine
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Spacer(minLength: Self.trailingMinSpacing)
+                        subagentCompactBadgeLine
+                    }
                     trailingActions
                         .transition(.opacity.combined(with: .scale(scale: 0.9)))
                 }
             } else if isCollapsedCompactPresentation {
-                compactMetaLine
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 0) {
+                        titleLine
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Spacer(minLength: Self.trailingMinSpacing)
+                        compactMetaLine
+                    }
+                }
             } else {
-                VStack(alignment: .trailing, spacing: sessionTitleFontSize + 6 - 12 - Self.badgeTopAlignmentPadding) {
-                    HStack(spacing: 4) {
-                        metaBadge(providerLabel, tint: providerColor.opacity(0.2))
-                        if let primarySupplementaryBadge {
-                            supplementaryBadgeView(primarySupplementaryBadge)
-                        }
-                        metaBadge(
-                            timeLabel,
-                            tint: Color.white.opacity(0.1),
-                            foreground: .white.opacity(0.64),
-                            fontDesign: .monospaced
-                        )
+                VStack(alignment: .leading, spacing: Self.rowSpacing) {
+                    if shouldReserveIncomingPreviewLineHeight {
+                        reservedPreviewCenteringSpacer
                     }
 
-                    trailingActions
-                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                    // Row 1: title + badges
+                    HStack(spacing: 0) {
+                        titleLine
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Spacer(minLength: Self.trailingMinSpacing)
+                        HStack(spacing: Self.badgeSpacing) {
+                            metaBadge(providerLabel, tint: providerColor.opacity(0.2))
+                            if let primarySupplementaryBadge {
+                                supplementaryBadgeView(primarySupplementaryBadge)
+                            }
+                            metaBadge(
+                                timeLabel,
+                                tint: Color.white.opacity(0.1),
+                                foreground: .white.opacity(0.64),
+                                fontDesign: .monospaced
+                            )
+                        }
+                        .padding(.top, Self.badgeTopAlignmentPadding)
+                    }
+
+                    // Row 2: preview + trailing actions + status
+                    HStack(alignment: .top, spacing: 0) {
+                        VStack(alignment: .leading, spacing: Self.rowSpacing) {
+                            if shouldShowExpandedDetails {
+                                previewLinesView
+                            }
+                            statusLineView
+                        }
+                        Spacer(minLength: Self.trailingMinSpacing)
+                        trailingActions
+                            .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                    }
+
+                    if shouldReserveIncomingPreviewLineHeight {
+                        reservedPreviewCenteringSpacer
+                    }
                 }
-                .padding(.top, Self.badgeTopAlignmentPadding)
-                .frame(maxHeight: .infinity, alignment: .top)
             }
         }
-        .padding(.leading, 10)
-        .padding(.trailing, 10)
-        .padding(.vertical, usesSingleLineCompactLayout ? 4 : 6)
+        .padding(.horizontal, Self.rowHorizontalPadding)
+        .padding(.vertical, usesSingleLineCompactLayout ? Self.compactVerticalPadding : Self.expandedVerticalPadding)
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) {
+            onSelect()
+            onActivate()
+        }
+        .onTapGesture {
+            onSelect()
+            if isMinimalCompactPresentation {
+                onToggleExpanded()
+            } else {
+                onActivate()
+            }
+        }
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: session.phase)
         .animation(.spring(response: 0.28, dampingFraction: 0.82), value: isExpanded)
         .saturation(isCollapsedCompactPresentation ? 0 : 1)
@@ -912,7 +986,6 @@ struct InstanceRow: View {
                     .truncationMode(.tail)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 2)
         }
     }
 
