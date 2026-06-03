@@ -745,7 +745,7 @@ struct InstanceRow: View {
             } else if isCollapsedCompactPresentation {
                 compactMetaLine
             } else {
-                VStack(alignment: .trailing, spacing: sessionTitleFontSize + 6 - 12) {
+                VStack(alignment: .trailing, spacing: sessionTitleFontSize + 6 - 12 - Self.badgeTopAlignmentPadding) {
                     HStack(spacing: 4) {
                         metaBadge(providerLabel, tint: providerColor.opacity(0.2))
                         if let primarySupplementaryBadge {
