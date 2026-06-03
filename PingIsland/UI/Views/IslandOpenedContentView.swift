@@ -68,7 +68,7 @@ struct IslandOpenedContentView: View {
                 onHoverChanged: onCompletionNotificationHoverChanged,
                 onNavigate: { onNavigateCompletionNotification(notification.session) }
             )
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
             .contentShape(Rectangle())
             .onTapGesture {
                 onDismissCompletionNotification()

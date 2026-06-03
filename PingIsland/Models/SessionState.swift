@@ -44,7 +44,7 @@ struct SessionState: Equatable, Identifiable, Sendable {
         static let openCodeChildSessionHideWindow: TimeInterval = 120
         static let recentActivityGap: TimeInterval = 120
         static let maxFirstPromptLength = 200
-        static let maxLatestMessageLength = 80
+        static let maxLatestMessageLength = 2000
     }
 
     // MARK: - Identity

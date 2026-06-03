@@ -206,6 +206,7 @@ struct SessionCompletionNotificationView: View {
 
     @ObservedObject private var settings = AppSettings.shared
     @State private var measuredAssistantContentHeight: CGFloat = 0
+    @State private var isHovered = false
 
     init(
         notification: SessionCompletionNotification,
@@ -364,10 +365,10 @@ struct SessionCompletionNotificationView: View {
             content
                 .background(
                     RoundedRectangle(cornerRadius: containerCornerRadius, style: .continuous)
-                        .fill(Color.white.opacity(0.055))
+                        .fill(Color.white.opacity(isHovered ? 0.08 : 0.055))
                         .overlay(
                             RoundedRectangle(cornerRadius: containerCornerRadius, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.06), lineWidth: 1)
+                                .strokeBorder(Color.white.opacity(isHovered ? 0.12 : 0.06), lineWidth: 1)
                         )
                 )
         case .bubble:
@@ -420,9 +421,11 @@ struct SessionCompletionNotificationView: View {
             measuredAssistantContentHeight = height
         }
         .onHover { hovering in
+            isHovered = hovering
             onHoverChanged(hovering)
         }
         .onDisappear {
+            isHovered = false
             onHoverChanged(false)
         }
         .onTapGesture {
