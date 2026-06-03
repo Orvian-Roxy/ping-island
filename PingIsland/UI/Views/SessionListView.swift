@@ -649,6 +649,9 @@ struct InstanceRow: View {
 
     private let spinnerSymbols = ["·", "✢", "✳", "∗", "✻", "✽"]
 
+    /// 微调 badge 顶部偏移，使其与 title 文字视觉对齐（title 行高 > 字号，文字并非贴顶）
+    private static let badgeTopAlignmentPadding: CGFloat = 2
+
     /// Whether we're showing the approval UI
     private var isWaitingForApproval: Bool {
         session.needsApprovalResponse
@@ -742,7 +745,7 @@ struct InstanceRow: View {
             } else if isCollapsedCompactPresentation {
                 compactMetaLine
             } else {
-                VStack(alignment: .trailing, spacing: 6) {
+                VStack(alignment: .trailing, spacing: sessionTitleFontSize + 6 - 12) {
                     HStack(spacing: 4) {
                         metaBadge(providerLabel, tint: providerColor.opacity(0.2))
                         if let primarySupplementaryBadge {
@@ -759,6 +762,8 @@ struct InstanceRow: View {
                     trailingActions
                         .transition(.opacity.combined(with: .scale(scale: 0.9)))
                 }
+                .padding(.top, Self.badgeTopAlignmentPadding)
+                .frame(maxHeight: .infinity, alignment: .top)
             }
         }
         .padding(.leading, 10)

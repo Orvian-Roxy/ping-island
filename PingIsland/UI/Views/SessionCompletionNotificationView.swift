@@ -198,6 +198,8 @@ struct SessionCompletionNotificationView: View {
     static let minimumContentHeight: CGFloat = 172
     static let maximumAssistantContentHeight: CGFloat = 300
     static let bubbleAssistantLineLimit = 9
+    /// 统一 prefix 列宽度，确保 "你：" 和 "Claude：" 等冒号右对齐
+    static let prefixColumnWidth: CGFloat = 52
 
     let notification: SessionCompletionNotification
     let presentationStyle: SessionCompletionNotificationPresentationStyle
@@ -322,6 +324,8 @@ struct SessionCompletionNotificationView: View {
             Text(assistantLabelText)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(assistantPrefixColor)
+                .textSelection(.disabled)
+                .frame(width: Self.prefixColumnWidth, alignment: .trailing)
 
             assistantMessageView
         }
@@ -338,6 +342,7 @@ struct SessionCompletionNotificationView: View {
                 Text(appLocalized: "你：")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundColor(.white.opacity(0.48))
+                    .frame(width: Self.prefixColumnWidth, alignment: .trailing)
 
                 Text(userText ?? session.titleOnlySubagentDisplayTitle)
                     .font(.system(size: bodyFontSize, weight: .semibold))
@@ -411,6 +416,7 @@ struct SessionCompletionNotificationView: View {
         .padding(.top, outerTopPadding)
         .padding(.bottom, outerBottomPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .textSelection(.disabled)
         .contentShape(
             presentationStyle == .bubble
                 ? AnyShape(Rectangle())
