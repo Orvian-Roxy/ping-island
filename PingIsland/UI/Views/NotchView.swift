@@ -106,22 +106,11 @@ struct NotchView: View {
     }
 
     private var closedTrailingUsageWindow: UsageSummaryWindow? {
-        guard let providerID = settings.closedNotchTrailingContentMode.usageProviderID else {
-            return nil
-        }
-
-        return UsageSummaryPresenter.sevenDayWindow(
-            forProviderID: providerID,
-            in: usageSummaryProviders
-        )
+        nil
     }
 
     private var closedTrailingUsageProviderTitle: String? {
-        guard let providerID = settings.closedNotchTrailingContentMode.usageProviderID else {
-            return nil
-        }
-
-        return usageSummaryProviders.first { $0.id == providerID }?.title
+        nil
     }
 
     private var openedHeaderUsageValueMode: UsageValueMode {
@@ -650,17 +639,11 @@ struct NotchView: View {
                         closedCenterContent
                     }
 
-                    // Right side - in the closed state show session count by default,
-                    // or the selected 7d usage remainder when available. Attention still wins.
+                    // Right side - always show active session count
                     if viewModel.status != .opened {
                         ZStack {
                             if hasManualAttentionIndicator {
                                 BellIndicatorIcon(size: 12, color: closedIndicatorTone.emphasisColor)
-                            } else if let usageWindow = closedTrailingUsageWindow {
-                                ClosedNotchUsageRemainingIndicator(
-                                    providerTitle: closedTrailingUsageProviderTitle,
-                                    window: usageWindow
-                                )
                             } else if activeSessionCount > 0 {
                                 SessionCountIndicator(count: activeSessionCount)
                             }
@@ -682,10 +665,7 @@ struct NotchView: View {
     }
 
     private var closedTrailingWidth: CGFloat {
-        if closedTrailingUsageWindow != nil {
-            return max(sideWidth, 34)
-        }
-        return sideWidth
+        sideWidth
     }
 
     private var closedCenterWidth: CGFloat {

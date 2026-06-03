@@ -559,42 +559,8 @@ private struct SettingsPanelContentView: View {
 
             SettingsSectionCard(title: "面板") {
                 IslandSurfaceModeSelector(mode: $settings.surfaceMode)
-                SettingsLineDivider()
-
-                SettingsInfoLine(
-                    title: "默认宠物形象",
-                    subtitle: "设置展示模式示意图。"
-                ) {
-                    // Mascot folder is configured in 宠物 tab
-                }
 
                 if settings.surfaceMode == .notch {
-                    SettingsLineDivider()
-                    SettingsInfoLine(
-                        title: "刘海拖拽引导",
-                        subtitle: "重新演示老用户首次打开新版本时看到的刘海拖拽提示。"
-                    ) {
-                        HookManagementButton(
-                            title: "重新演示",
-                            tint: SettingsCategory.display.tint,
-                            action: replayNotchDetachmentHint
-                        )
-                    }
-                    SettingsLineDivider()
-                    NotchDisplayModeSelector(mode: $settings.notchDisplayMode)
-                    SettingsLineDivider()
-                    SettingsInfoLine(
-                        title: "右侧展示内容",
-                        subtitle: "默认显示会话数量；检测到 Claude Code 或 Codex 的 7d 用量后，可改为展示其中一个客户端的 Token 剩余额度。"
-                    ) {
-                        ClosedNotchTrailingContentPicker(
-                            mode: Binding(
-                                get: { settings.closedNotchTrailingContentMode },
-                                set: { settings.closedNotchTrailingContentMode = $0 }
-                            ),
-                            availability: viewModel.closedNotchUsageAvailability
-                        )
-                    }
                 } else {
                     SettingsLineDivider()
                     FloatingPetPlacementInfoCard()
@@ -661,7 +627,7 @@ private struct SettingsPanelContentView: View {
 
                 SettingsSliderLine(
                     title: "最大面板高度",
-                    subtitle: "控制聊天面板和 hover 预览的最大展开高度",
+                    subtitle: "控制展开面板的最大高度",
                     value: $settings.maxPanelHeight,
                     range: 480...700,
                     step: 10,
