@@ -72,7 +72,7 @@ class NotchWindowController: NSWindowController {
             }
             .store(in: &cancellables)
 
-        viewModel.$isFullscreenEdgeRevealActive
+        viewModel.fullscreenTracker.$isEdgeRevealActive
             .receive(on: DispatchQueue.main)
             .sink { [weak self, weak notchWindow, weak viewModel] _ in
                 guard let self, let notchWindow, let viewModel else { return }
@@ -80,7 +80,7 @@ class NotchWindowController: NSWindowController {
             }
             .store(in: &cancellables)
 
-        viewModel.$isFullscreenBrowserHiddenActive
+        viewModel.fullscreenTracker.$isBrowserHiddenActive
             .receive(on: DispatchQueue.main)
             .sink { [weak self, weak notchWindow, weak viewModel] _ in
                 guard let self, let notchWindow, let viewModel else { return }
@@ -88,7 +88,7 @@ class NotchWindowController: NSWindowController {
             }
             .store(in: &cancellables)
 
-        viewModel.$isIdleAutoHiddenActive
+        viewModel.fullscreenTracker.$isIdleAutoHiddenActive
             .receive(on: DispatchQueue.main)
             .sink { [weak self, weak notchWindow, weak viewModel] _ in
                 guard let self, let notchWindow, let viewModel else { return }

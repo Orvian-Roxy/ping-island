@@ -45,10 +45,12 @@ class NotchViewModel: ObservableObject {
     @Published var contentType: NotchContentType = .instances
     @Published var isHovering: Bool = false
     @Published private(set) var openedMeasuredHeight: CGFloat?
-    @Published private(set) var isFullscreenEdgeRevealActive = false
-    @Published private(set) var isFullscreenPhysicalNotchCompactActive = false
-    @Published private(set) var isFullscreenBrowserHiddenActive = false
-    @Published private(set) var isIdleAutoHiddenActive = false
+    let fullscreenTracker: FullscreenStateTracker
+
+    var isFullscreenEdgeRevealActive: Bool { fullscreenTracker.isEdgeRevealActive }
+    var isFullscreenPhysicalNotchCompactActive: Bool { fullscreenTracker.isPhysicalNotchCompactActive }
+    var isFullscreenBrowserHiddenActive: Bool { fullscreenTracker.isBrowserHiddenActive }
+    var isIdleAutoHiddenActive: Bool { fullscreenTracker.isIdleAutoHiddenActive }
     @Published private(set) var isSettingsPopoverPresented = false
     @Published private(set) var isInlineTextInputActive = false
 
@@ -246,14 +248,8 @@ class NotchViewModel: ObservableObject {
 
     private var cancellables = Set<AnyCancellable>()
     private let events: EventMonitors?
-    private let fullscreenActivityProvider: @MainActor (CGRect) -> Bool
-    private let fullscreenBrowserHiddenProvider: @MainActor (CGRect) -> Bool
-    private let hideInFullscreenProvider: @MainActor () -> Bool
-    private let autoHideWhenIdleProvider: @MainActor () -> Bool
     private let fullscreenRevealZoneHeight: CGFloat = 8
     private let fullscreenRevealZoneHorizontalInset: CGFloat = 36
-    private let fullscreenStateSettleDelay: TimeInterval
-    private var fullscreenPhysicalNotchCollapseWorkItem: DispatchWorkItem?
     private let detachmentLongPressDuration = IslandDetachmentGestureGate.defaultLongPressDuration
     private let detachmentLongPressNarrowAnimationDuration =
         IslandDetachmentGestureGate.defaultLongPressDuration * 20
@@ -302,11 +298,13 @@ class NotchViewModel: ObservableObject {
             hasPhysicalNotch: hasPhysicalNotch
         )
         self.events = enableEventMonitoring ? EventMonitors.shared : nil
-        self.fullscreenActivityProvider = fullscreenActivityProvider
-        self.fullscreenBrowserHiddenProvider = fullscreenBrowserHiddenProvider
-        self.hideInFullscreenProvider = hideInFullscreenProvider
-        self.autoHideWhenIdleProvider = autoHideWhenIdleProvider
-        self.fullscreenStateSettleDelay = fullscreenStateSettleDelay
+        self.fullscreenTracker = FullscreenStateTracker(
+            fullscreenActivityProvider: fullscreenActivityProvider,
+            fullscreenBrowserHiddenProvider: fullscreenBrowserHiddenProvider,
+            hideInFullscreenProvider: hideInFullscreenProvider,
+            autoHideWhenIdleProvider: autoHideWhenIdleProvider,
+            fullscreenStateSettleDelay: fullscreenStateSettleDelay
+        )
         if enableEventMonitoring {
             setupEventHandlers()
         }
@@ -344,27 +342,11 @@ class NotchViewModel: ObservableObject {
     }
 
     private func observeEnvironment() {
-        let workspaceCenter = NSWorkspace.shared.notificationCenter
+        fullscreenTracker.observeEnvironment()
 
-        workspaceCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)
-            .sink { [weak self] _ in
-                self?.refreshFullscreenPresentationState()
-            }
-            .store(in: &cancellables)
-
-        workspaceCenter.publisher(for: NSWorkspace.activeSpaceDidChangeNotification)
-            .sink { [weak self] _ in
-                self?.refreshFullscreenPresentationState()
-            }
-            .store(in: &cancellables)
-
-        AppSettings.shared.$hideInFullscreen
-            .sink { [weak self] _ in
-                self?.refreshFullscreenPresentationState()
-            }
-            .store(in: &cancellables)
-
-        AppSettings.shared.$autoHideWhenIdle
+        // Forward fullscreen tracker changes to NotchViewModel's objectWillChange
+        // so views observing the view model still update.
+        fullscreenTracker.objectWillChange
             .sink { [weak self] _ in
                 self?.objectWillChange.send()
             }
@@ -378,28 +360,12 @@ class NotchViewModel: ObservableObject {
     }
 
     private func refreshFullscreenPresentationState() {
-        let isFullscreenActive = fullscreenActivityProvider(screenRect)
-        let shouldHideForFullscreenBrowser = fullscreenBrowserHiddenProvider(screenRect)
-        let shouldUseEdgeReveal = shouldUseFullscreenEdgeReveal(isFullscreenActive: isFullscreenActive)
-        let shouldUsePhysicalNotchCompact = shouldUsePhysicalNotchCompact(isFullscreenActive: isFullscreenActive)
-
-        if shouldHideForFullscreenBrowser != isFullscreenBrowserHiddenActive {
-            isFullscreenBrowserHiddenActive = shouldHideForFullscreenBrowser
-        }
-
-        applyPhysicalNotchFullscreenState(shouldUsePhysicalNotchCompact)
-
-        guard shouldUseEdgeReveal != isFullscreenEdgeRevealActive else { return }
-        isFullscreenEdgeRevealActive = shouldUseEdgeReveal
-
-        if shouldUseEdgeReveal {
-            isHovering = false
-            if status == .opened {
-                notchClose()
-            }
-        }
-
-        if shouldHideForFullscreenBrowser {
+        let shouldClose = fullscreenTracker.refresh(
+            screenRect: screenRect,
+            hasPhysicalNotch: hasPhysicalNotch,
+            status: status
+        )
+        if shouldClose {
             isHovering = false
             if status == .opened {
                 notchClose()
@@ -409,44 +375,6 @@ class NotchViewModel: ObservableObject {
 
     func refreshFullscreenPresentationStateForTesting() {
         refreshFullscreenPresentationState()
-    }
-
-    private func applyPhysicalNotchFullscreenState(_ shouldUsePhysicalNotchCompact: Bool) {
-        if shouldUsePhysicalNotchCompact {
-            fullscreenPhysicalNotchCollapseWorkItem?.cancel()
-            fullscreenPhysicalNotchCollapseWorkItem = nil
-            if !isFullscreenPhysicalNotchCompactActive {
-                isFullscreenPhysicalNotchCompactActive = true
-            }
-            return
-        }
-
-        guard isFullscreenPhysicalNotchCompactActive else { return }
-
-        fullscreenPhysicalNotchCollapseWorkItem?.cancel()
-        let workItem = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            self.fullscreenPhysicalNotchCollapseWorkItem = nil
-            let isFullscreenActive = self.fullscreenActivityProvider(self.screenRect)
-            if self.shouldUsePhysicalNotchCompact(isFullscreenActive: isFullscreenActive) {
-                self.isFullscreenPhysicalNotchCompactActive = true
-            } else {
-                self.isFullscreenPhysicalNotchCompactActive = false
-            }
-        }
-        fullscreenPhysicalNotchCollapseWorkItem = workItem
-        DispatchQueue.main.asyncAfter(deadline: .now() + fullscreenStateSettleDelay, execute: workItem)
-    }
-
-    private func shouldUseFullscreenEdgeReveal(isFullscreenActive: Bool) -> Bool {
-        hideInFullscreenProvider() && !hasPhysicalNotch && isFullscreenActive
-    }
-
-    private func shouldUsePhysicalNotchCompact(isFullscreenActive: Bool) -> Bool {
-        hideInFullscreenProvider()
-            && hasPhysicalNotch
-            && isFullscreenActive
-            && !isFullscreenBrowserHiddenActive
     }
 
     // MARK: - Event Handling
@@ -675,10 +603,7 @@ class NotchViewModel: ObservableObject {
     }
 
     func updateIdleAutoHiddenState(hasVisibleSessionActivity: Bool) {
-        let shouldHide = autoHideWhenIdleProvider() && !hasVisibleSessionActivity
-        if shouldHide != isIdleAutoHiddenActive {
-            isIdleAutoHiddenActive = shouldHide
-        }
+        fullscreenTracker.updateIdleAutoHidden(hasVisibleSessionActivity: hasVisibleSessionActivity)
     }
 
     private var fullscreenRevealTriggerRect: CGRect {

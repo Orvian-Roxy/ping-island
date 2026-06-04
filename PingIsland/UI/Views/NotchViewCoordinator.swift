@@ -63,7 +63,7 @@ final class NotchViewCoordinator: ObservableObject {
             }
             .store(in: &cancellables)
 
-        viewModel.$isFullscreenEdgeRevealActive
+        viewModel.fullscreenTracker.$isEdgeRevealActive
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
             .dropFirst()
@@ -72,7 +72,7 @@ final class NotchViewCoordinator: ObservableObject {
             }
             .store(in: &cancellables)
 
-        viewModel.$isFullscreenBrowserHiddenActive
+        viewModel.fullscreenTracker.$isBrowserHiddenActive
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
             .dropFirst()
@@ -81,7 +81,7 @@ final class NotchViewCoordinator: ObservableObject {
             }
             .store(in: &cancellables)
 
-        viewModel.$isIdleAutoHiddenActive
+        viewModel.fullscreenTracker.$isIdleAutoHiddenActive
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
             .dropFirst()
@@ -100,7 +100,7 @@ final class NotchViewCoordinator: ObservableObject {
             }
             .store(in: &cancellables)
 
-        viewModel.$isFullscreenPhysicalNotchCompactActive
+        viewModel.fullscreenTracker.$isPhysicalNotchCompactActive
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
             .dropFirst()
