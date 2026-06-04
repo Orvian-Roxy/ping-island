@@ -1104,18 +1104,7 @@ final class DetachedIslandWindowController: NSWindowController, NSWindowDelegate
         } else {
             targetRect = viewModel.closedScreenRect.insetBy(dx: -30, dy: -30)
         }
-        let result = targetRect.contains(petAnchor)
-        // DEBUG: write to file
-        let msg = "anchor=\(Int(petAnchor.x)),\(Int(petAnchor.y)) target=\(Int(targetRect.minX)),\(Int(targetRect.minY)),\(Int(targetRect.width)),\(Int(targetRect.height)) result=\(result)\n"
-        let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Desktop/redock_log.txt")
-        if let handle = try? FileHandle(forWritingTo: url) {
-            handle.seekToEndOfFile()
-            handle.write(msg.data(using: .utf8) ?? Data())
-            handle.closeFile()
-        } else {
-            try? msg.write(to: url, atomically: true, encoding: .utf8)
-        }
-        return result
+        return targetRect.contains(petAnchor)
     }
 
     private func screenPoint(for event: NSEvent) -> CGPoint {

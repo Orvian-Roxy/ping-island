@@ -72,10 +72,12 @@ final class SettingsPanelWindow: NSWindow {
 
 @MainActor
 final class SettingsWindowController: NSWindowController, NSWindowDelegate {
-    /// Weak reference to the current settings controller. Creates a new one on each access.
-    private static weak var current: SettingsWindowController?
+    private static var current: SettingsWindowController?
 
     static var shared: SettingsWindowController {
+        if let existing = current {
+            return existing
+        }
         let controller = SettingsWindowController()
         current = controller
         return controller
@@ -161,7 +163,6 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         window?.contentView = nil
         // Step 5: Release hosting controller
         hostingController = nil
-        AppLogger.logMemoryUsage(label: "settings.dismiss.after")
     }
 
     required init?(coder: NSCoder) {
@@ -170,7 +171,6 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     func present() {
         guard let window else { return }
-        AppLogger.logMemoryUsage(label: "settings.present.before")
 
         installSettingsContentIfNeeded()
         window.minSize = minimumContentSize
