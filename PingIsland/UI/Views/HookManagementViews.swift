@@ -143,7 +143,7 @@ struct CustomHookInstallationLine: View {
                         .frame(width: 34, height: 34)
                         .background(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(Color.white.opacity(0.08))
+                                .fill(IslandTheme.surfaceHover)
                         )
                 }
 
@@ -522,18 +522,18 @@ struct HookInstallOptionsSheet: View {
 
                 if category != profile.availableEventCategories.last {
                     Divider()
-                        .overlay(Color.white.opacity(0.08))
+                        .overlay(IslandTheme.surfaceHover)
                         .padding(.horizontal, 14)
                 }
             }
         }
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.white.opacity(0.04))
+                .fill(IslandTheme.surfaceSubtle)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+                .strokeBorder(IslandTheme.surfaceHover, lineWidth: 1)
         )
     }
 
@@ -567,7 +567,7 @@ struct HookInstallOptionsSheet: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.06), lineWidth: 1)
+                    .strokeBorder(IslandTheme.surfaceLight, lineWidth: 1)
             )
         } label: {
             Text(appLocalized: "高级 — 按事件单独配置")

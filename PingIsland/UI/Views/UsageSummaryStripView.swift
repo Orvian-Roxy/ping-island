@@ -54,7 +54,7 @@ struct UsageSummaryStripView: View {
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.06), lineWidth: 1)
+                        .strokeBorder(IslandTheme.surfaceLight, lineWidth: 1)
                 )
             }
         }
@@ -155,7 +155,7 @@ struct UsageSummaryStripView: View {
         .padding(.vertical, 4)
         .background(
             Capsule(style: .continuous)
-                .fill(Color.white.opacity(0.04))
+                .fill(IslandTheme.surfaceSubtle)
         )
         .overlay(alignment: batteryPopoverAlignment) {
             if hoveredBatteryProviderID == hoverID(provider: provider, window: window) {
@@ -291,7 +291,7 @@ private struct UsageBatteryCurrentWindowPopover: View {
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.16), lineWidth: 1)
+                    .strokeBorder(IslandTheme.surfacePressedStrong, lineWidth: 1)
             )
             .compositingGroup()
             .shadow(color: Color.black.opacity(0.42), radius: 12, y: 6)
@@ -333,7 +333,7 @@ private struct UsageBatteryDetailPopover: View {
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.16), lineWidth: 1)
+                    .strokeBorder(IslandTheme.surfacePressedStrong, lineWidth: 1)
             )
             .compositingGroup()
             .shadow(color: Color.black.opacity(0.42), radius: 12, y: 6)
@@ -361,14 +361,14 @@ private struct UsageBatteryDetailPopover: View {
                                     .frame(width: 42, alignment: .trailing)
                             }
                             .font(.system(size: 13, weight: .bold, design: .rounded))
-                            .foregroundStyle(Color.white.opacity(0.78))
+                            .foregroundStyle(IslandTheme.textSecondary)
                         }
                     }
                 }
 
                 if index < providers.count - 1 {
                     Rectangle()
-                        .fill(Color.white.opacity(0.10))
+                        .fill(IslandTheme.surfaceHoverStrong)
                         .frame(height: 1)
                 }
             }
@@ -474,7 +474,7 @@ private struct BatteryQuotaIndicator: View {
                         .stroke(Color.white.opacity(0.26), lineWidth: 1)
                         .background(
                             RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                .fill(Color.white.opacity(0.04))
+                                .fill(IslandTheme.surfaceSubtle)
                         )
 
                     let fillWidth = max(0, (proxy.size.width - 4) * fillLevel)
