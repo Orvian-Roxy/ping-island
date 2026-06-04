@@ -1399,6 +1399,105 @@ final class DetachedIslandWindowControllerTests: XCTestCase {
         wait(for: [bubbleDismissed], timeout: timeout + 0.25)
     }
 
+    // MARK: - Redock Feature Tests
+
+    func testRedockCallbackFiredWhenPetDraggedIntoNotchZone() throws {
+        let screenRect = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let viewModel = makeViewModel(screenRect: screenRect)
+        let sessionMonitor = makeSessionMonitor()
+        sessionMonitor.instances = []
+
+        let redockExpectation = expectation(description: "onRedockRequested fired")
+        let controller = DetachedIslandWindowController(
+            viewModel: viewModel,
+            sessionMonitor: sessionMonitor,
+            onClose: {}
+        )
+        controller.onRedockRequested = {
+            redockExpectation.fulfill()
+        }
+        defer { controller.dismiss() }
+
+        // Present the floating pet at a position away from the notch
+        controller.present(at: CGPoint(x: 100, y: 100))
+        controller.activateInteraction()
+
+        // Simulate dragging the pet into the notch zone (top center of screen)
+        let notchCenter = CGPoint(x: screenRect.midX, y: screenRect.maxY - 20)
+        controller.updateFloatingDrag(translation: CGSize(
+            width: notchCenter.x - 100,
+            height: notchCenter.y - 100
+        ))
+        controller.endFloatingDrag()
+
+        wait(for: [redockExpectation], timeout: 1.0)
+    }
+
+    func testRedockCallbackNotFiredWhenPetDraggedOutsideNotchZone() throws {
+        let screenRect = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let viewModel = makeViewModel(screenRect: screenRect)
+        let sessionMonitor = makeSessionMonitor()
+        sessionMonitor.instances = []
+
+        var redockCalled = false
+        let controller = DetachedIslandWindowController(
+            viewModel: viewModel,
+            sessionMonitor: sessionMonitor,
+            onClose: {}
+        )
+        controller.onRedockRequested = {
+            redockCalled = true
+        }
+        defer { controller.dismiss() }
+
+        // Present the floating pet at a position away from the notch
+        controller.present(at: CGPoint(x: 100, y: 100))
+        controller.activateInteraction()
+
+        // Drag to a position far from the notch
+        controller.updateFloatingDrag(translation: CGSize(width: 50, height: 50))
+        controller.endFloatingDrag()
+
+        // Give a brief moment for any async callbacks
+        let noRedock = expectation(description: "no redock")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            noRedock.fulfill()
+        }
+        wait(for: [noRedock], timeout: 1.0)
+        XCTAssertFalse(redockCalled, "Redock should not be triggered when pet is outside notch zone")
+    }
+
+    func testEndWindowDragRedocksWhenPetInNotchZone() throws {
+        let screenRect = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let viewModel = makeViewModel(screenRect: screenRect)
+        let sessionMonitor = makeSessionMonitor()
+        sessionMonitor.instances = []
+
+        let redockExpectation = expectation(description: "endWindowDrag triggers redock")
+        let controller = DetachedIslandWindowController(
+            viewModel: viewModel,
+            sessionMonitor: sessionMonitor,
+            onClose: {}
+        )
+        controller.onRedockRequested = {
+            redockExpectation.fulfill()
+        }
+        defer { controller.dismiss() }
+
+        // Present near the notch zone
+        controller.present(at: CGPoint(x: screenRect.midX - 50, y: screenRect.maxY - 80))
+        controller.activateInteraction()
+
+        // Simulate window drag that places pet in notch zone
+        controller.updateDragPosition(
+            cursorLocation: CGPoint(x: screenRect.midX, y: screenRect.maxY - 20),
+            cursorWindowOffset: CGPoint(x: 50, y: 50)
+        )
+        controller.endWindowDrag()
+
+        wait(for: [redockExpectation], timeout: 1.0)
+    }
+
     private func makeViewModel(
         screenRect: CGRect = CGRect(x: 0, y: 0, width: 1440, height: 900)
     ) -> NotchViewModel {

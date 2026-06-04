@@ -160,6 +160,7 @@ final class DetachedIslandWindowController: NSWindowController, NSWindowDelegate
     private let sessionMonitor: SessionMonitor
     private let onClose: () -> Void
     private let onPetAnchorChanged: (CGPoint) -> Void
+    var onRedockRequested: (() -> Void)?
     private let interactionModel = DetachedIslandInteractionModel()
     private let bubbleViewState = DetachedIslandBubbleViewState()
     private var manualAttentionTracker = SessionManualAttentionTracker()
@@ -179,6 +180,7 @@ final class DetachedIslandWindowController: NSWindowController, NSWindowDelegate
     private var petMouseDownPoint: CGPoint?
     private var petMouseDownScreenPoint: CGPoint?
     private var isPetDragActive = false
+    private var isPetInNotchZone = false
     private var isPetSecondaryClickArmed = false
     private var previousCompletionNotificationPhases: [String: SessionPhase] = [:]
     private var completionNotificationQueue: [SessionCompletionNotification] = []
@@ -437,6 +439,7 @@ final class DetachedIslandWindowController: NSWindowController, NSWindowDelegate
         )
         window.setFrameOrigin(origin)
         updateBubblePlacementForCurrentWindow()
+        isPetInNotchZone = isPetAnchorInNotchZone()
     }
 
     func beginFloatingDrag() {
@@ -462,13 +465,33 @@ final class DetachedIslandWindowController: NSWindowController, NSWindowDelegate
         )
         window.setFrameOrigin(origin)
         updateBubblePlacementForCurrentWindow()
+        isPetInNotchZone = isPetAnchorInNotchZone()
     }
 
     func endFloatingDrag() {
         floatingDragStartOrigin = nil
         interactionModel.setPetDragging(false)
+        if isPetInNotchZone {
+            isPetInNotchZone = false
+            // Defer redock to avoid re-entrancy (self may be deallocated by redockDetached)
+            DispatchQueue.main.async { [onRedockRequested] in
+                onRedockRequested?()
+            }
+            return
+        }
         if let currentPetAnchor {
             onPetAnchorChanged(currentPetAnchor)
+        }
+        activateInteraction()
+    }
+
+    func endWindowDrag() {
+        if isPetInNotchZone {
+            isPetInNotchZone = false
+            DispatchQueue.main.async { [onRedockRequested] in
+                onRedockRequested?()
+            }
+            return
         }
         activateInteraction()
     }
@@ -1065,6 +1088,34 @@ final class DetachedIslandWindowController: NSWindowController, NSWindowDelegate
 
     private func isPointInsidePet(_ point: CGPoint) -> Bool {
         Self.petInteractionFrame(for: lastAppliedLayout).contains(point)
+    }
+
+    private func isPetAnchorInNotchZone() -> Bool {
+        guard let petAnchor = currentPetAnchor else { return false }
+        let targetRect: CGRect
+        if viewModel.shouldHideWindowPresentation {
+            let screenRect = viewModel.screenRect
+            targetRect = CGRect(
+                x: screenRect.midX - 80,
+                y: screenRect.maxY - 60,
+                width: 160,
+                height: 60
+            )
+        } else {
+            targetRect = viewModel.closedScreenRect.insetBy(dx: -30, dy: -30)
+        }
+        let result = targetRect.contains(petAnchor)
+        // DEBUG: write to file
+        let msg = "anchor=\(Int(petAnchor.x)),\(Int(petAnchor.y)) target=\(Int(targetRect.minX)),\(Int(targetRect.minY)),\(Int(targetRect.width)),\(Int(targetRect.height)) result=\(result)\n"
+        let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Desktop/redock_log.txt")
+        if let handle = try? FileHandle(forWritingTo: url) {
+            handle.seekToEndOfFile()
+            handle.write(msg.data(using: .utf8) ?? Data())
+            handle.closeFile()
+        } else {
+            try? msg.write(to: url, atomically: true, encoding: .utf8)
+        }
+        return result
     }
 
     private func screenPoint(for event: NSEvent) -> CGPoint {

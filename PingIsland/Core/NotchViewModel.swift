@@ -60,10 +60,13 @@ class NotchViewModel: ObservableObject {
 
     private static let defaultClosedHeight = ScreenNotchMetrics.fallbackClosedHeight
     private static let defaultClosedWidth: CGFloat = 205
+    /// Wider closed width for built-in displays with physical notch, so pet content
+    /// extends beyond the camera housing instead of sitting under it.
+    private static let builtinNotchClosedWidth: CGFloat = 245
     // Preserve the visible side rails that the default closed island has beyond
     // the physical camera housing, so mascot/count content never sits under it.
     private static let physicalNotchContentAllowance: CGFloat =
-        defaultClosedWidth - ScreenNotchMetrics.fallbackNotchWidth
+        builtinNotchClosedWidth - ScreenNotchMetrics.fallbackNotchWidth
     private static let detachmentLongPressNarrowedWidthScale: CGFloat = 0.82
     private static let detachmentLongPressMaximumShrink: CGFloat = 56
     @Published private(set) var closedWidth: CGFloat

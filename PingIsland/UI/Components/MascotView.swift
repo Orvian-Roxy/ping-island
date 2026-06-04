@@ -186,9 +186,10 @@ struct MascotView: View {
 
     var body: some View {
         let isIdleProtectionActive = settings.idleAutoRoutePromptsToTerminalActive
+        let gifURL = settings.gifURL(for: status, provider: provider)
 
         ZStack {
-            if let gifURL = settings.gifURL(for: status, provider: provider) {
+            if let gifURL {
                 gifScene(fileURL: gifURL)
             } else {
                 // No custom folder selected — show placeholder

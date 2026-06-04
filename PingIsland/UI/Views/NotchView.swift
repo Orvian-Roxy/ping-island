@@ -28,30 +28,15 @@ struct OpenedPanelContentHeightPreferenceKey: PreferenceKey {
 }
 
 struct NotchView: View {
-    private static let temporaryReminderMuteDuration: TimeInterval = 10 * 60
-    private static let startupDetachmentHintDelay: TimeInterval = 1.8
-    private static let detachmentHintRetryDelay: TimeInterval = 0.75
-
     @ObservedObject var viewModel: NotchViewModel
     @ObservedObject var sessionMonitor: SessionMonitor
+    @StateObject private var coordinator = NotchViewCoordinator()
     @ObservedObject private var activityCoordinator = NotchActivityCoordinator.shared
     @ObservedObject private var updateManager = UpdateManager.shared
     @ObservedObject private var settings = AppSettings.shared
     @ObservedObject private var screenSelector = ScreenSelector.shared
-    @State private var previousPendingIds: Set<String> = []
-    @State private var manualAttentionTracker = SessionManualAttentionTracker()
-    @State private var previousWaitingForInputIds: Set<String> = []
-    @State private var waitingForInputTimestamps: [String: Date] = [:]  // sessionId -> when it entered waitingForInput
-    @State private var isVisible: Bool = false
     @State private var isHovering: Bool = false
-    @State private var isBouncing: Bool = false
-    @State private var previousCompletionNotificationPhases: [String: SessionPhase] = [:]
-    @State private var completionNotificationQueue: [SessionCompletionNotification] = []
-    @State private var activeCompletionNotification: SessionCompletionNotification?
     @State private var hasMaskExpanded: Bool = false
-    @State private var isShowingDetachmentHint: Bool = false
-    @State private var detachmentHintDismissWorkItem: DispatchWorkItem?
-    @State private var detachmentHintPresentationWorkItem: DispatchWorkItem?
 
     @Namespace private var activityNamespace
 
@@ -131,7 +116,7 @@ struct NotchView: View {
             trigger: triggerForCurrentPresentation,
             contentType: viewModel.contentType,
             sessions: sessionMonitor.instances,
-            activeCompletionNotification: activeCompletionNotification
+            activeCompletionNotification: coordinator.activeCompletionNotification
         )
 
         return UsageSummaryPresenter.shouldShowSummary(
@@ -147,7 +132,7 @@ struct NotchView: View {
             && !hasPendingPermission
             && !hasHumanIntervention
             && !hasCompletedReadyState
-            && activeCompletionNotification == nil
+            && coordinator.activeCompletionNotification == nil
     }
 
     /// Most recently active live session that has a hook message we can surface in the compact notch.
@@ -162,17 +147,7 @@ struct NotchView: View {
 
     /// Whether any tracked session completed and is ready for the user to continue.
     private var hasCompletedReadyState: Bool {
-        let now = Date()
-        let displayDuration: TimeInterval = 30  // Show checkmark for 30 seconds
-
-        return sessionMonitor.instances.contains { session in
-            guard SessionCompletionStateEvaluator.isCompletedReadySession(session) else { return false }
-            // Only show if within the 30-second display window
-            if let enteredAt = waitingForInputTimestamps[session.stableId] {
-                return now.timeIntervalSince(enteredAt) < displayDuration
-            }
-            return false
-        }
+        coordinator.hasCompletedReadyState(sessionMonitor: sessionMonitor)
     }
 
     private var closedIndicatorTone: NotchIndicatorTone {
@@ -309,156 +284,25 @@ struct NotchView: View {
     // MARK: - Body
 
     var body: some View {
-        instrumentedBody
-    }
-
-    private var presentedBody: some View {
         bodyContent
             .offset(y: viewModel.closedPresentationOffsetY)
-            .opacity(isVisible ? 1 : 0)
+            .opacity(coordinator.isVisible ? 1 : 0)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .preferredColorScheme(.dark)
-    }
-
-    private var lifecycleBody: some View {
-        presentedBody
             .onAppear {
-                if !SessionMonitor.isRunningUnderXCTest {
-                    sessionMonitor.startMonitoring()
-                }
-                viewModel.updateIdleAutoHiddenState(hasVisibleSessionActivity: !shouldHideForIdleState)
-                isVisible = !viewModel.shouldHideWindowPresentation
-                viewModel.setManualAttentionActive(hasManualAttentionIndicator)
-                handleProcessingChange()
-                primeStartupPresentationState(sessionMonitor.instances)
-                scheduleDetachmentHintPresentationIfNeeded(delay: Self.startupDetachmentHintDelay)
+                coordinator.bind(viewModel: viewModel, sessionMonitor: sessionMonitor, settings: settings)
+                coordinator.onAppear()
             }
             .onDisappear {
-                cancelScheduledDetachmentHintPresentation()
-            }
-            .onChange(of: viewModel.status) { oldStatus, newStatus in
-                handleStatusChange(from: oldStatus, to: newStatus)
-            }
-    }
-
-    private var settingsAwareBody: some View {
-        lifecycleBody
-            .onChange(of: settings.autoOpenCompletionPanel) { _, isEnabled in
-                if !isEnabled {
-                    removeCompletionNotifications(
-                        matching: { $0 == .completed || $0 == .ended },
-                        keepPanelOpen: true
-                    )
-                } else {
-                    maybePresentNextCompletionNotification()
-                }
-            }
-            .onChange(of: settings.autoOpenCompactedNotificationPanel) { _, isEnabled in
-                if !isEnabled {
-                    removeCompletionNotifications(
-                        matching: { $0 == .compacted },
-                        keepPanelOpen: true
-                    )
-                } else {
-                    maybePresentNextCompletionNotification()
-                }
-            }
-            .onChange(of: settings.temporarilyMuteNotificationsUntil) { _, mutedUntil in
-                guard AppSettings.isNotificationMuteActive(until: mutedUntil) else { return }
-                clearCompletionNotifications(keepPanelOpen: true)
-                if viewModel.openReason == .notification {
-                    viewModel.exitChat()
-                }
-            }
-            .onChange(of: settings.autoHideWhenIdle) { _, _ in
-                handleProcessingChange()
-            }
-    }
-
-    private var contentTypeAwareBody: some View {
-        settingsAwareBody
-            .onChange(of: viewModel.contentType.id) { _, _ in
-                maybePresentNextCompletionNotification()
-            }
-            .onReceive(sessionMonitor.$pendingInstances) { sessions in
-                handlePendingSessionsChange(sessions)
-            }
-            .onReceive(sessionMonitor.$instances) { instances in
-                viewModel.setManualAttentionActive(
-                    instances.contains { $0.needsApprovalResponse || $0.intervention != nil }
-                )
-                handleProcessingChange()
-                handleManualAttentionChange(instances)
-                handleWaitingForInputChange(instances)
-                handleCompletionNotificationChange(instances)
-            }
-    }
-
-    private var visibilityAwareBody: some View {
-        contentTypeAwareBody
-            .onChange(of: viewModel.isFullscreenEdgeRevealActive) { _, isActive in
-                if isActive && viewModel.status != .opened {
-                    isVisible = false
-                } else {
-                    handleProcessingChange()
-                    scheduleDetachmentHintPresentationIfNeeded(delay: Self.detachmentHintRetryDelay)
-                }
-            }
-            .onChange(of: viewModel.isFullscreenBrowserHiddenActive) { _, isActive in
-                if isActive {
-                    isVisible = false
-                } else {
-                    handleProcessingChange()
-                    scheduleDetachmentHintPresentationIfNeeded(delay: Self.detachmentHintRetryDelay)
-                }
-            }
-            .onChange(of: viewModel.isIdleAutoHiddenActive) { _, isHidden in
-                if isHidden && viewModel.status != .opened {
-                    isVisible = false
-                } else {
-                    handleProcessingChange()
-                    scheduleDetachmentHintPresentationIfNeeded(delay: Self.detachmentHintRetryDelay)
-                }
-            }
-            .onChange(of: viewModel.presentationMode) { _, _ in
-                scheduleDetachmentHintPresentationIfNeeded(delay: Self.detachmentHintRetryDelay)
-            }
-            .onChange(of: viewModel.isFullscreenPhysicalNotchCompactActive) { _, isActive in
-                if !isActive {
-                    scheduleDetachmentHintPresentationIfNeeded(delay: Self.detachmentHintRetryDelay)
-                }
-            }
-            .onChange(of: settings.surfaceMode) { _, _ in
-                scheduleDetachmentHintPresentationIfNeeded(delay: Self.detachmentHintRetryDelay)
-            }
-            .onChange(of: settings.notchDetachmentHintPending) { _, isPending in
-                if isPending {
-                    scheduleDetachmentHintPresentationIfNeeded(delay: Self.detachmentHintRetryDelay)
-                } else {
-                    cancelScheduledDetachmentHintPresentation()
-                }
-            }
-    }
-
-    private var shortcutAwareBody: some View {
-        visibilityAwareBody
-            .onReceive(NotificationCenter.default.publisher(for: .pingIslandOpenSessionListShortcut)) { _ in
-                handleOpenSessionListShortcut()
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .pingIslandPresentNotchDetachmentHint)) { _ in
-                presentDetachmentHintIfNeeded(force: true)
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .pingIslandHookWalkthroughDemoShouldCloseNotch)) { _ in
-                closeDockedNotchForHookWalkthroughDemo()
+                coordinator.onDisappear()
             }
             .onPreferenceChange(OpenedPanelContentHeightPreferenceKey.self) { height in
                 guard viewModel.status == .opened else {
                     viewModel.updateOpenedMeasuredHeight(nil)
                     return
                 }
-
                 if case .instances = viewModel.contentType {
-                    let effectiveHeight = activeCompletionNotification == nil
+                    let effectiveHeight = coordinator.activeCompletionNotification == nil
                         ? height
                         : max(height, SessionCompletionNotificationView.minimumContentHeight)
                     let measuredHeight = height > 0
@@ -471,20 +315,6 @@ struct NotchView: View {
             }
     }
 
-    private func closeDockedNotchForHookWalkthroughDemo() {
-        guard settings.surfaceMode == .notch else { return }
-        guard viewModel.presentationMode == .docked else { return }
-        guard viewModel.status == .opened else { return }
-
-        withAnimation(viewModel.animation) {
-            viewModel.notchClose()
-        }
-    }
-
-    private var instrumentedBody: some View {
-        shortcutAwareBody
-    }
-
     private var bodyContent: some View {
         ZStack(alignment: .top) {
             // Outer container does NOT receive hits - only the notch content does
@@ -492,7 +322,7 @@ struct NotchView: View {
                 styledNotchLayout
             }
 
-            if isShowingDetachmentHint {
+            if coordinator.isShowingDetachmentHint {
                 NotchDetachmentHintView()
                     .offset(x: -22, y: 28)
                     .transition(
@@ -538,7 +368,7 @@ struct NotchView: View {
             .animation(.smooth, value: hasPendingPermission)
             .animation(.smooth, value: hasHumanIntervention)
             .animation(.smooth, value: hasCompletedReadyState)
-            .animation(.spring(response: 0.3, dampingFraction: 0.5), value: isBouncing)
+            .animation(.spring(response: 0.3, dampingFraction: 0.5), value: coordinator.isBouncing)
             .contentShape(Rectangle())
             .onAppear {
                 withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
@@ -669,7 +499,7 @@ struct NotchView: View {
     }
 
     private var closedCenterWidth: CGFloat {
-        max(0, closedInnerWidth - closedLeadingWidth - closedTrailingWidth + (isBouncing ? 16 : 0))
+        max(0, closedInnerWidth - closedLeadingWidth - closedTrailingWidth + (coordinator.isBouncing ? 16 : 0))
     }
 
     private var compactCenterContentWidth: CGFloat {
@@ -706,10 +536,10 @@ struct NotchView: View {
     private var openedHeaderContent: some View {
         HStack(spacing: 8) {
             if viewModel.openReason == .notification,
-               activeCompletionNotification != nil {
+               coordinator.activeCompletionNotification != nil {
                 MascotView(
                     status: .idle,
-                    provider: activeCompletionNotification?.session.provider,
+                    provider: coordinator.activeCompletionNotification?.session.provider,
                     size: openedPetIconSize
                 )
                 .padding(.leading, 14)
@@ -722,7 +552,7 @@ struct NotchView: View {
                     displayStyle: openedHeaderUsageDisplayStyle,
                     locale: settings.locale
                 )
-                .padding(.leading, viewModel.openReason == .notification && activeCompletionNotification != nil ? 6 : 4)
+                .padding(.leading, viewModel.openReason == .notification && coordinator.activeCompletionNotification != nil ? 6 : 4)
                 .layoutPriority(1)
                 .zIndex(200)
             }
@@ -731,13 +561,13 @@ struct NotchView: View {
 
             NotchTemporaryMuteButton(
                 isActive: areReminderNotificationsSuppressed,
-                action: activateTemporaryReminderMute,
+                action: { coordinator.activateTemporaryReminderMute(viewModel: viewModel, settings: settings) },
                 helpText: temporaryMuteButtonHelpText
             )
 
             NotchSettingsButton(
                 hasUnseenUpdate: updateManager.hasUnseenUpdate,
-                action: openSettingsWindow
+                action: { coordinator.openSettingsWindow() }
             )
         }
         .padding(.trailing, 12)
@@ -754,17 +584,17 @@ struct NotchView: View {
             surface: .docked,
             trigger: triggerForCurrentPresentation,
             style: .docked,
-            activeCompletionNotification: activeCompletionNotification,
+            activeCompletionNotification: coordinator.activeCompletionNotification,
             onAttentionActionCompleted: {},
-            onCompletionNotificationHoverChanged: handleCompletionNotificationHover,
+            onCompletionNotificationHoverChanged: { _ in },
             onNavigateCompletionNotification: { session in
-                clearCompletionNotifications(keepPanelOpen: false)
+                coordinator.clearCompletionNotifications(keepPanelOpen: false)
                 Task {
                     _ = await SessionLauncher.shared.activate(session)
                 }
             },
             onDismissCompletionNotification: {
-                clearCompletionNotifications(keepPanelOpen: true)
+                coordinator.clearCompletionNotifications(keepPanelOpen: true)
             }
         )
         .frame(width: notchSize.width - 24) // Fixed width to prevent text reflow
@@ -777,511 +607,6 @@ struct NotchView: View {
             return .notification
         case .click, .boot, .unknown:
             return .click
-        }
-    }
-
-    // MARK: - Event Handlers
-
-    private func handleProcessingChange() {
-        viewModel.updateIdleAutoHiddenState(hasVisibleSessionActivity: !shouldHideForIdleState)
-
-        if viewModel.shouldHideWindowPresentation {
-            isVisible = false
-            return
-        }
-
-        if isAnyProcessing || hasPendingPermission {
-            // Show claude activity when processing or waiting for permission
-            activityCoordinator.showActivity(type: .claude)
-            isVisible = true
-        } else if hasHumanIntervention || hasCompletedReadyState {
-            // Keep visible for attention/completion states but stop the active processing animation.
-            activityCoordinator.hideActivity()
-            isVisible = true
-        } else {
-            // Hide activity when done
-            activityCoordinator.hideActivity()
-            isVisible = true
-        }
-    }
-
-    private func handleStatusChange(from oldStatus: NotchStatus, to newStatus: NotchStatus) {
-        switch newStatus {
-        case .opened, .popping:
-            isVisible = true
-            cancelScheduledDetachmentHintPresentation()
-            dismissDetachmentHint()
-            if oldStatus != .opened, newStatus == .opened {
-                recordIslandOpened()
-            }
-            // Clear waiting-for-input timestamps only when manually opened (user acknowledged)
-            if viewModel.openReason == .click {
-                waitingForInputTimestamps.removeAll()
-                clearCompletionNotifications(keepPanelOpen: true)
-            }
-        case .closed:
-            if oldStatus == .opened {
-                recordIslandClosed()
-            }
-            isVisible = !viewModel.shouldHideWindowPresentation
-            maybePresentNextCompletionNotification()
-            scheduleDetachmentHintPresentationIfNeeded(delay: Self.detachmentHintRetryDelay)
-        }
-    }
-
-    private func recordIslandOpened() {
-        let openSource = telemetryOpenSource(for: viewModel.openReason)
-        let contentRoute = telemetryContentRoute(for: viewModel.contentType)
-        let presentation = telemetryPresentationMode
-        Task {
-            await TelemetryService.shared.recordIslandOpened(
-                openSource: openSource,
-                contentRoute: contentRoute,
-                presentation: presentation
-            )
-        }
-    }
-
-    private func recordIslandClosed() {
-        let openSource = telemetryOpenSource(for: viewModel.openReason)
-        let contentRoute = telemetryContentRoute(for: viewModel.contentType)
-        let presentation = telemetryPresentationMode
-        Task {
-            await TelemetryService.shared.recordIslandClosed(
-                openSource: openSource,
-                contentRoute: contentRoute,
-                presentation: presentation
-            )
-        }
-    }
-
-    private var telemetryPresentationMode: String {
-        switch viewModel.presentationMode {
-        case .docked:
-            return "docked"
-        case .detached:
-            return "detached"
-        }
-    }
-
-    private func telemetryOpenSource(for reason: NotchOpenReason) -> String {
-        switch reason {
-        case .click:
-            return "click"
-        case .notification:
-            return "notification"
-        case .boot:
-            return "boot"
-        case .unknown:
-            return "unknown"
-        }
-    }
-
-    private func telemetryContentRoute(for contentType: NotchContentType) -> String {
-        if activeCompletionNotification != nil {
-            return "completion_notification"
-        }
-        if hasPendingPermission {
-            return "approval"
-        }
-        if hasHumanIntervention {
-            return "question"
-        }
-
-        switch contentType {
-        case .instances:
-            return "session_list"
-        case .chat:
-            return "session_detail"
-        }
-    }
-
-    private func scheduleDetachmentHintPresentationIfNeeded(force: Bool = false, delay: TimeInterval) {
-        guard force || settings.notchDetachmentHintPending else {
-            cancelScheduledDetachmentHintPresentation()
-            return
-        }
-
-        detachmentHintPresentationWorkItem?.cancel()
-
-        let workItem = DispatchWorkItem { [force] in
-            detachmentHintPresentationWorkItem = nil
-            presentDetachmentHintIfNeeded(force: force)
-        }
-        detachmentHintPresentationWorkItem = workItem
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)
-    }
-
-    private func cancelScheduledDetachmentHintPresentation() {
-        detachmentHintPresentationWorkItem?.cancel()
-        detachmentHintPresentationWorkItem = nil
-    }
-
-    private func handlePendingSessionsChange(_ sessions: [SessionState]) {
-        let currentIds = Set(sessions.map { $0.stableId })
-        let newPendingIds = currentIds.subtracting(previousPendingIds)
-
-        if areReminderNotificationsSuppressed {
-            previousPendingIds = currentIds
-            return
-        }
-
-        let shouldSuppressAutoOpen = settings.smartSuppression &&
-            TerminalVisibilityDetector.isTerminalVisibleOnCurrentSpace()
-
-        if viewModel.shouldSuppressAutomaticPresentation {
-            previousPendingIds = currentIds
-            return
-        }
-
-        if !newPendingIds.isEmpty &&
-           viewModel.status == .closed &&
-           !shouldSuppressAutoOpen {
-            viewModel.notchOpen(reason: .notification)
-        }
-
-        previousPendingIds = currentIds
-    }
-
-    private func primeStartupPresentationState(_ instances: [SessionState]) {
-        previousPendingIds = Set(instances.filter(\.needsAttention).map(\.stableId))
-        previousWaitingForInputIds = Set(
-            instances
-                .filter { $0.phase == .waitingForInput }
-                .map(\.stableId)
-        )
-        _ = manualAttentionTracker.consumeNewAttentionSession(from: instances)
-        primeCompletionNotificationTracking(instances)
-    }
-
-    private func presentDetachmentHintIfNeeded(force: Bool = false) {
-        guard force || settings.notchDetachmentHintPending else { return }
-        guard settings.surfaceMode == .notch else { return }
-        guard viewModel.presentationMode == .docked else { return }
-        guard viewModel.status == .closed else { return }
-        guard !shouldHideClosedContent else { return }
-
-        cancelScheduledDetachmentHintPresentation()
-        settings.notchDetachmentHintPending = false
-        detachmentHintDismissWorkItem?.cancel()
-
-        if !isShowingDetachmentHint {
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
-                isShowingDetachmentHint = true
-            }
-        }
-
-        let workItem = DispatchWorkItem {
-            withAnimation(.easeOut(duration: 0.18)) {
-                isShowingDetachmentHint = false
-            }
-        }
-        detachmentHintDismissWorkItem = workItem
-        DispatchQueue.main.asyncAfter(deadline: .now() + 6, execute: workItem)
-    }
-
-    private func dismissDetachmentHint() {
-        detachmentHintDismissWorkItem?.cancel()
-        detachmentHintDismissWorkItem = nil
-        guard isShowingDetachmentHint else { return }
-        withAnimation(.easeOut(duration: 0.18)) {
-            isShowingDetachmentHint = false
-        }
-    }
-
-    private func handleManualAttentionChange(_ instances: [SessionState]) {
-        guard let targetSession = manualAttentionTracker.consumeNewAttentionSession(from: instances) else {
-            return
-        }
-
-        if areReminderNotificationsSuppressed {
-            return
-        }
-
-        clearCompletionNotifications(keepPanelOpen: true)
-
-        if viewModel.shouldSuppressAutomaticPresentation {
-            return
-        }
-
-        if targetSession.needsApprovalResponse || targetSession.needsQuestionResponse {
-            viewModel.presentNotificationAttention()
-            return
-        }
-
-        // Chat view removed — just show attention if needed
-        viewModel.presentNotificationAttention()
-    }
-
-    private func handleWaitingForInputChange(_ instances: [SessionState]) {
-        let allWaitingIds = Set(
-            instances
-                .filter { $0.phase == .waitingForInput }
-                .map(\.stableId)
-        )
-        let newWaitingIds = allWaitingIds.subtracting(previousWaitingForInputIds)
-
-        // Only completed sessions without intervention should get the temporary green checkmark.
-        let completedSessions = instances.filter { SessionCompletionStateEvaluator.isCompletedReadySession($0) }
-        let completedIds = Set(completedSessions.map(\.stableId))
-
-        // Track timestamps for newly waiting sessions
-        let now = Date()
-        for session in completedSessions where newWaitingIds.contains(session.stableId) {
-            waitingForInputTimestamps[session.stableId] = now
-        }
-
-        // Clean up timestamps for sessions no longer waiting
-        let staleIds = Set(waitingForInputTimestamps.keys).subtracting(completedIds)
-        for staleId in staleIds {
-            waitingForInputTimestamps.removeValue(forKey: staleId)
-        }
-
-        // Bounce the notch when a session newly enters waitingForInput state
-        if !newWaitingIds.isEmpty {
-            // Trigger bounce animation to get user's attention
-            DispatchQueue.main.async {
-                isBouncing = true
-                // Bounce back after a short delay
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                    isBouncing = false
-                }
-            }
-
-            // Schedule hiding the checkmark after 30 seconds
-            DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [self] in
-                // Trigger a UI update to re-evaluate the temporary completion badge.
-                handleProcessingChange()
-            }
-        }
-
-        previousWaitingForInputIds = allWaitingIds
-    }
-
-    private func primeCompletionNotificationTracking(_ instances: [SessionState]) {
-        previousCompletionNotificationPhases = Dictionary(
-            uniqueKeysWithValues: instances.map { ($0.stableId, $0.phase) }
-        )
-        synchronizeCompletionNotifications(with: instances)
-    }
-
-    private func handleCompletionNotificationChange(_ instances: [SessionState]) {
-        synchronizeCompletionNotifications(with: instances)
-
-        if areReminderNotificationsSuppressed {
-            if activeCompletionNotification != nil || !completionNotificationQueue.isEmpty {
-                clearCompletionNotifications(keepPanelOpen: true)
-            }
-
-            previousCompletionNotificationPhases = Dictionary(
-                uniqueKeysWithValues: instances.map { ($0.stableId, $0.phase) }
-            )
-            return
-        }
-
-        let currentPhases = Dictionary(
-            uniqueKeysWithValues: instances.map { ($0.stableId, $0.phase) }
-        )
-
-        // Ambient popups are one-shot notifications. If the notch is already expanded for
-        // some other reason, drop new ones instead of queueing them to appear later on
-        // top of the normal expanded UI.
-        if viewModel.status == .opened && activeCompletionNotification == nil {
-            previousCompletionNotificationPhases = currentPhases
-            completionNotificationQueue.removeAll()
-            return
-        }
-
-        let newNotifications = instances
-            .compactMap { session -> SessionCompletionNotification? in
-                let previousPhase = previousCompletionNotificationPhases[session.stableId]
-
-                if shouldQueueCompactedNotification(for: session, previousPhase: previousPhase) {
-                    return SessionCompletionNotification(session: session, kind: .compacted)
-                }
-
-                if shouldQueueCompletedNotification(for: session, previousPhase: previousPhase) {
-                    return SessionCompletionNotification(session: session, kind: .completed)
-                }
-
-                if shouldQueueEndedNotification(for: session, previousPhase: previousPhase) {
-                    return SessionCompletionNotification(session: session, kind: .ended)
-                }
-
-                return nil
-            }
-            .sorted { $0.session.lastActivity < $1.session.lastActivity }
-
-        for notification in newNotifications {
-            enqueueCompletionNotification(notification)
-        }
-
-        previousCompletionNotificationPhases = currentPhases
-        maybePresentNextCompletionNotification()
-    }
-
-    private func shouldQueueCompletedNotification(
-        for session: SessionState,
-        previousPhase: SessionPhase?
-    ) -> Bool {
-        SessionCompletionNotificationPolicy.shouldQueueCompletedNotification(
-            for: session,
-            previousPhase: previousPhase,
-            isEnabled: settings.autoOpenCompletionPanel
-        )
-    }
-
-    private func shouldQueueEndedNotification(
-        for session: SessionState,
-        previousPhase: SessionPhase?
-    ) -> Bool {
-        SessionCompletionNotificationPolicy.shouldQueueEndedNotification(
-            for: session,
-            previousPhase: previousPhase,
-            isEnabled: settings.autoOpenCompletionPanel
-        )
-    }
-
-    private func shouldQueueCompactedNotification(
-        for session: SessionState,
-        previousPhase: SessionPhase?
-    ) -> Bool {
-        SessionCompletionNotificationPolicy.shouldQueueCompactedNotification(
-            for: session,
-            previousPhase: previousPhase,
-            isEnabled: settings.autoOpenCompactedNotificationPanel
-        )
-    }
-
-    private func synchronizeCompletionNotifications(with instances: [SessionState]) {
-        let sessionsById = Dictionary(uniqueKeysWithValues: instances.map { ($0.stableId, $0) })
-
-        if let active = activeCompletionNotification {
-            if let latest = sessionsById[active.session.stableId] {
-                activeCompletionNotification?.session = latest
-            } else {
-                dismissActiveCompletionNotification(closePanel: false, advanceQueue: true)
-            }
-        }
-
-        completionNotificationQueue = completionNotificationQueue.compactMap { notification in
-            guard let latest = sessionsById[notification.session.stableId] else { return nil }
-            var updated = notification
-            updated.session = latest
-            return updated
-        }
-    }
-
-    private func enqueueCompletionNotification(_ notification: SessionCompletionNotification) {
-        if let active = activeCompletionNotification,
-           active.session.stableId == notification.session.stableId {
-            activeCompletionNotification?.session = notification.session
-            return
-        }
-
-        if let queuedIndex = completionNotificationQueue.firstIndex(where: {
-            $0.session.stableId == notification.session.stableId
-        }) {
-            var updated = completionNotificationQueue[queuedIndex]
-            updated.session = notification.session
-            completionNotificationQueue[queuedIndex] = updated
-            return
-        }
-
-        completionNotificationQueue.append(notification)
-    }
-
-    private func maybePresentNextCompletionNotification() {
-        guard !areReminderNotificationsSuppressed else { return }
-        guard activeCompletionNotification == nil else { return }
-        guard !completionNotificationQueue.isEmpty else { return }
-        guard !viewModel.shouldSuppressAutomaticPresentation else { return }
-        guard !hasPendingPermission && !hasHumanIntervention else { return }
-        guard case .instances = viewModel.contentType else { return }
-
-        if viewModel.status == .opened && viewModel.openReason != .notification {
-            return
-        }
-
-        let nextNotification = completionNotificationQueue.removeFirst()
-        activeCompletionNotification = nextNotification
-
-        if viewModel.status != .opened || viewModel.openReason != .notification {
-            viewModel.notchOpen(reason: .notification)
-        }
-
-    }
-
-    private func clearCompletionNotifications(keepPanelOpen: Bool) {
-        removeCompletionNotifications(matching: { _ in true }, keepPanelOpen: keepPanelOpen)
-    }
-
-    private func removeCompletionNotifications(
-        matching shouldRemove: (SessionCompletionNotification.Kind) -> Bool,
-        keepPanelOpen: Bool
-    ) {
-        completionNotificationQueue.removeAll { shouldRemove($0.kind) }
-
-        if let activeCompletionNotification, shouldRemove(activeCompletionNotification.kind) {
-            dismissActiveCompletionNotification(closePanel: !keepPanelOpen, advanceQueue: true)
-        }
-    }
-
-    private func handleCompletionNotificationHover(_ isHovering: Bool) {
-        // No auto-dismiss timer — popup stays until user clicks or session state changes
-    }
-
-    private func dismissActiveCompletionNotification(
-        closePanel: Bool,
-        advanceQueue: Bool
-    ) {
-
-        guard activeCompletionNotification != nil else {
-            if advanceQueue {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                    maybePresentNextCompletionNotification()
-                }
-            }
-            return
-        }
-
-        activeCompletionNotification = nil
-
-        if closePanel,
-           viewModel.status == .opened,
-           viewModel.openReason == .notification,
-           !hasPendingPermission,
-           !hasHumanIntervention {
-            viewModel.notchClose()
-        }
-
-        if advanceQueue {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                maybePresentNextCompletionNotification()
-            }
-        }
-    }
-
-    private func openSettingsWindow() {
-        updateManager.markUpdateSeen()
-        SettingsWindowController.shared.present()
-    }
-
-    private func handleOpenSessionListShortcut() {
-        NSApp.activate(ignoringOtherApps: true)
-        viewModel.toggleSessionList(reason: .click)
-    }
-
-    private func activateTemporaryReminderMute() {
-        if areReminderNotificationsSuppressed {
-            AppSettings.clearReminderNotificationMute()
-        } else {
-            AppSettings.muteReminderNotifications(for: Self.temporaryReminderMuteDuration)
-            clearCompletionNotifications(keepPanelOpen: true)
-
-            if viewModel.openReason == .notification {
-                viewModel.exitChat()
-            }
         }
     }
 

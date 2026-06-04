@@ -90,7 +90,7 @@ final class IslandPresentationCoordinator {
         }
 
         DispatchQueue.main.async { [weak self] in
-            self?.detachedWindowController?.activateInteraction()
+            self?.detachedWindowController?.endWindowDrag()
             self?.persistCurrentFloatingPetAnchor()
         }
     }
@@ -117,7 +117,9 @@ final class IslandPresentationCoordinator {
         activeDetachmentPayload = nil
 
         viewModel.redockAfterDetached()
-        recreateDockedWindow(performBootAnimation: false)
+        AppSettings.surfaceMode = .notch
+        // The settings observer calls applySurfaceMode(.notch) → showDockedIsland()
+        // which handles recreating the docked window.
     }
 
     func invalidate() {
@@ -222,6 +224,9 @@ final class IslandPresentationCoordinator {
                 self?.persistFloatingPetAnchor(petAnchor)
             }
         )
+        detachedWindowController.onRedockRequested = { [weak self] in
+            self?.redockDetached()
+        }
         self.detachedWindowController = detachedWindowController
         return detachedWindowController
     }

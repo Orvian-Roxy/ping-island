@@ -1186,8 +1186,6 @@ private struct DetachedFloatingMascotView: View {
             width: petMetrics.mascotDisplaySize,
             height: petMetrics.mascotDisplaySize
         )
-        .compositingGroup()
-        .drawingGroup(opaque: false, colorMode: .linear)
         .allowsHitTesting(false)
     }
 }
