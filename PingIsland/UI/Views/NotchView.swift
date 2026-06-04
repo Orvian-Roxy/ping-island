@@ -277,10 +277,6 @@ struct NotchView: View {
         )
     }
 
-    // Animation springs
-    private let openAnimation = Animation.spring(response: 0.42, dampingFraction: 0.8, blendDuration: 0)
-    private let closeAnimation = Animation.spring(response: 0.45, dampingFraction: 1.0, blendDuration: 0)
-
     // MARK: - Body
 
     var body: some View {
@@ -341,7 +337,6 @@ struct NotchView: View {
         let horizontalInset = isOpened
             ? cornerRadiusInsets.opened.top
             : cornerRadiusInsets.closed.bottom
-        let shadowColor = (isOpened || isHovering) ? Color.black.opacity(0.7) : .clear
 
         return notchLayout
             .frame(maxWidth: isOpened ? notchSize.width : nil, alignment: .top)
@@ -355,19 +350,15 @@ struct NotchView: View {
                     .frame(height: 1)
                     .padding(.horizontal, topCornerRadius)
             }
-            .shadow(color: shadowColor, radius: 6)
+            .shadow(color: Color.black.opacity(0.7), radius: 5)
             .frame(
                 maxWidth: isOpened ? notchSize.width : nil,
                 maxHeight: isOpened ? notchSize.height : nil,
                 alignment: .top
             )
             .scaleEffect(x: hasMaskExpanded ? 1 : 0.333, y: 1, anchor: .center)
-            .animation(isOpened ? openAnimation : closeAnimation, value: viewModel.status)
             .animation(viewModel.closedNotchResizeAnimation, value: notchSize)
-            .animation(.smooth, value: activityCoordinator.expandingActivity)
-            .animation(.smooth, value: hasPendingPermission)
-            .animation(.smooth, value: hasHumanIntervention)
-            .animation(.smooth, value: hasCompletedReadyState)
+            .animation(.smooth, value: showClosedActivity)
             .animation(.spring(response: 0.3, dampingFraction: 0.5), value: coordinator.isBouncing)
             .contentShape(Rectangle())
             .onAppear {

@@ -225,10 +225,6 @@ class NotchViewModel: ObservableObject {
 
     // MARK: - Animation
 
-    var animation: Animation {
-        .easeOut(duration: 0.25)
-    }
-
     var closedNotchResizeAnimation: Animation {
         if isDetachmentNarrowingClosedNotch {
             return .linear(duration: detachmentLongPressNarrowAnimationDuration)
@@ -628,14 +624,18 @@ class NotchViewModel: ObservableObject {
         }
 
         openReason = reason
-        status = .opened
+        withAnimation(.spring(response: 0.42, dampingFraction: 0.8, blendDuration: 0)) {
+            status = .opened
+        }
         if case .instances = contentType {
             openedMeasuredHeight = nil
         }
     }
 
     func notchClose() {
-        status = .closed
+        withAnimation(.spring(response: 0.45, dampingFraction: 1.0, blendDuration: 0)) {
+            status = .closed
+        }
         contentType = .instances
         openedMeasuredHeight = nil
         isInlineTextInputActive = false

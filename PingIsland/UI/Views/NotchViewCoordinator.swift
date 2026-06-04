@@ -716,9 +716,7 @@ final class NotchViewCoordinator: ObservableObject {
         guard viewModel.presentationMode == .docked else { return }
         guard viewModel.status == .opened else { return }
 
-        withAnimation(viewModel.animation) {
-            viewModel.notchClose()
-        }
+        viewModel.notchClose()
     }
 
     // MARK: - Telemetry
