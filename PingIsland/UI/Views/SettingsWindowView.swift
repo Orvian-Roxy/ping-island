@@ -352,29 +352,26 @@ private struct SettingsPanelContentView: View {
 
                 if loadingCategory == currentCategory {
                     SettingsCategoryLoadingView(category: currentCategory)
-                } else {
-                    switch currentCategory {
-                    case .general:
-                        generalContent
-                    case .shortcuts:
-                        shortcutsContent
-                    case .display:
-                        displayContent
-                    case .mascot:
-                        mascotContent
-                    case .sound:
-                        soundContent
-                    case .analytics:
-                        analyticsContent
-                    case .integration:
-                        integrationContent
-                    case .remote:
-                        remoteContent
-                    case .labs:
-                        labsContent
-                    case .about:
-                        aboutContent
-                    }
+                } else if currentCategory == .general {
+                    generalContent
+                } else if currentCategory == .shortcuts {
+                    shortcutsContent
+                } else if currentCategory == .display {
+                    displayContent
+                } else if currentCategory == .mascot {
+                    mascotContent
+                } else if currentCategory == .sound {
+                    soundContent
+                } else if currentCategory == .analytics {
+                    analyticsContent
+                } else if currentCategory == .integration {
+                    integrationContent
+                } else if currentCategory == .remote {
+                    remoteContent
+                } else if currentCategory == .labs {
+                    labsContent
+                } else if currentCategory == .about {
+                    aboutContent
                 }
             }
             .padding(.horizontal, 20)
@@ -665,7 +662,7 @@ private struct SettingsPanelContentView: View {
     }
 
     private func replayFirstRunOnboardingDemo() {
-        SettingsWindowController.shared.dismiss()
+        SettingsWindowController.dismissCurrent()
         AppSettings.notchDetachmentHintPending = false
         AppSettings.floatingPetSettingsHintPending = false
 
@@ -917,7 +914,7 @@ private struct SettingsPanelContentView: View {
                     title: "体验 Hooks 演示",
                     subtitle: "启动一轮可交互案例：干净桌面背景、审批提交、处理完成、完成提醒。顶部 Island 与独立悬浮宠物都支持。"
                 ) {
-                    SettingsWindowController.shared.dismiss()
+                    SettingsWindowController.dismissCurrent()
                     HookWalkthroughDemoRunner.shared.start()
                 } accessory: {
                     Image(systemName: "play.circle.fill")

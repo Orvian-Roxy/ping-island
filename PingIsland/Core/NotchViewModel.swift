@@ -700,6 +700,7 @@ class NotchViewModel: ObservableObject {
         }
 
         openReason = reason
+        AppLogger.logMemoryUsage(label: "notch.open")
         status = .opened
         if case .instances = contentType {
             openedMeasuredHeight = nil
@@ -707,6 +708,7 @@ class NotchViewModel: ObservableObject {
     }
 
     func notchClose() {
+        AppLogger.logMemoryUsage(label: "notch.close")
         status = .closed
         contentType = .instances
         openedMeasuredHeight = nil

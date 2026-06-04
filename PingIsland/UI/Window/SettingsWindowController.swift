@@ -72,7 +72,15 @@ final class SettingsPanelWindow: NSWindow {
 
 @MainActor
 final class SettingsWindowController: NSWindowController, NSWindowDelegate {
-    static let shared = SettingsWindowController()
+    /// Weak reference to the current settings controller. Creates a new one on each access.
+    private static weak var current: SettingsWindowController?
+
+    static var shared: SettingsWindowController {
+        let controller = SettingsWindowController()
+        current = controller
+        return controller
+    }
+
     private var hostingController: NSHostingController<AnyView>?
     private var isSettingsContentInstalled = false
     private let defaultContentSize = NSSize(
@@ -138,6 +146,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     private func unloadSettingsContent() {
         guard isSettingsContentInstalled else { return }
+        isSettingsContentInstalled = false
+
         // Step 1: Replace SwiftUI root with empty view to trigger view hierarchy teardown
         hostingController?.rootView = AnyView(EmptyView())
         // Step 2: Force layout pass so SwiftUI processes the EmptyView
@@ -151,7 +161,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         window?.contentView = nil
         // Step 5: Release hosting controller
         hostingController = nil
-        isSettingsContentInstalled = false
+        AppLogger.logMemoryUsage(label: "settings.dismiss.after")
     }
 
     required init?(coder: NSCoder) {
@@ -160,6 +170,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     func present() {
         guard let window else { return }
+        AppLogger.logMemoryUsage(label: "settings.present.before")
 
         installSettingsContentIfNeeded()
         window.minSize = minimumContentSize
@@ -190,6 +201,14 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         window?.orderOut(nil)
         publishVisibilityDidChange(isVisible: false)
         unloadSettingsContent()
+        if Self.current === self {
+            Self.current = nil
+        }
+    }
+
+    /// Dismiss the currently visible settings window, if any.
+    static func dismissCurrent() {
+        current?.dismiss()
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
