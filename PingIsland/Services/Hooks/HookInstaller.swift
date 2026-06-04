@@ -100,7 +100,7 @@ struct HookInstaller {
                 UserDefaults.standard.set(true, forKey: AppSettingsDefaultKeys.hookInstallOnboardingPending)
             }
         }
-        updateVersionMetadata()
+        HookVersionMetadata.updateVersionMetadata()
         return
 #else
         let qoderCLISupportsClaudeHooks = qoderCLIUsesClaudeCompatibleHooks()
@@ -122,7 +122,7 @@ struct HookInstaller {
             } else {
                 UserDefaults.standard.set(true, forKey: AppSettingsDefaultKeys.hookInstallOnboardingPending)
             }
-            updateVersionMetadata()
+            HookVersionMetadata.updateVersionMetadata()
             return
         }
 
@@ -137,7 +137,7 @@ struct HookInstaller {
         }
 
         // Update version metadata after installation
-        updateVersionMetadata()
+        HookVersionMetadata.updateVersionMetadata()
 #endif
     }
 
@@ -384,76 +384,22 @@ struct HookInstaller {
         defaults: UserDefaults = .standard,
         markPresentationOnboardingPending: (() -> Void)? = nil
     ) -> Bool {
-
-        // Check if we've already recorded a version
-        if defaults.string(forKey: installedVersionDefaultsKey) != nil {
-            return false
-        }
-
-        // First launch - mark it
-        defaults.set(true, forKey: firstLaunchDefaultsKey)
-        if let markPresentationOnboardingPending {
-            markPresentationOnboardingPending()
-        } else {
-            defaults.set(true, forKey: AppSettingsDefaultKeys.presentationModeOnboardingPending)
-        }
-        return true
-    }
-
-    /// Update version metadata for tracking updates
-    private static func updateVersionMetadata() {
-        let defaults = UserDefaults.standard
-        let currentVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
-        let currentBuild = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
-
-        let versionMetadata = VersionMetadata(
-            version: currentVersion,
-            build: currentBuild,
-            installedAt: ISO8601DateFormatter().string(from: Date()),
-            previousVersion: defaults.string(forKey: installedVersionDefaultsKey) ?? ""
+        return HookVersionMetadata.checkAndMarkFirstLaunch(
+            defaults: defaults,
+            markPresentationOnboardingPending: markPresentationOnboardingPending
         )
-
-        defaults.set(currentVersion, forKey: installedVersionDefaultsKey)
-        persistValue(versionMetadata, defaults: defaults, key: versionMetadataDefaultsKey)
     }
 
-    /// Get the installed version metadata
     static func getVersionMetadata() -> [String: Any]? {
-        let defaults = UserDefaults.standard
-
-        if let metadata = decodeValue(VersionMetadata.self, from: defaults, key: versionMetadataDefaultsKey) {
-            return metadata.dictionaryValue
-        }
-
-        guard let legacyMetadata = defaults.dictionary(forKey: versionMetadataDefaultsKey) else {
-            return nil
-        }
-
-        guard let version = legacyMetadata["version"] as? String,
-              let build = legacyMetadata["build"] as? String,
-              let installedAt = legacyMetadata["installedAt"] as? String,
-              let previousVersion = legacyMetadata["previousVersion"] as? String else {
-            return legacyMetadata
-        }
-
-        let metadata = VersionMetadata(
-            version: version,
-            build: build,
-            installedAt: installedAt,
-            previousVersion: previousVersion
-        )
-        persistValue(metadata, defaults: defaults, key: versionMetadataDefaultsKey)
-        return metadata.dictionaryValue
+        return HookVersionMetadata.getVersionMetadata()
     }
 
-    /// Check if this is a fresh install (never installed before)
     static func isFreshInstall() -> Bool {
-        return UserDefaults.standard.string(forKey: installedVersionDefaultsKey) == nil
+        return HookVersionMetadata.isFreshInstall()
     }
 
-    /// Get the current installed version
     static func getInstalledVersion() -> String? {
-        return UserDefaults.standard.string(forKey: installedVersionDefaultsKey)
+        return HookVersionMetadata.getInstalledVersion()
     }
 
     static func install(_ profile: ManagedHookClientProfile) {
@@ -826,7 +772,7 @@ struct HookInstaller {
         }
     }
 
-    private static func setInternalHookEnabled(_ enabled: Bool, for profile: ManagedHookClientProfile, customConfigURL: URL? = nil) {
+    static func setInternalHookEnabled(_ enabled: Bool, for profile: ManagedHookClientProfile, customConfigURL: URL? = nil) {
         guard let entryName = profile.activationEntryName else {
             return
         }
@@ -845,7 +791,7 @@ struct HookInstaller {
         writeData(data, to: url)
     }
 
-    private static func setManagedPluginEnabled(
+    static func setManagedPluginEnabled(
         _ enabled: Bool,
         for profile: ManagedHookClientProfile,
         customConfigURL: URL? = nil,
@@ -912,7 +858,7 @@ struct HookInstaller {
         }
     }
 
-    private static func removeManagedHooks(at url: URL, profile: ManagedHookClientProfile? = nil) {
+    static func removeManagedHooks(at url: URL, profile: ManagedHookClientProfile? = nil) {
         guard let data = try? Data(contentsOf: url),
               var json = HookConfigParser.parseJSONObject(from: data),
               var hooks = json["hooks"] as? [String: Any] else {
@@ -945,14 +891,14 @@ struct HookInstaller {
         writeJSONObject(json, to: url)
     }
 
-    private static func containsManagedTOMLHooks(at url: URL) -> Bool {
+    static func containsManagedTOMLHooks(at url: URL) -> Bool {
         guard let content = try? String(contentsOf: url, encoding: .utf8) else {
             return false
         }
         return TOMLHookConfigParser.containsManagedHooks(content)
     }
 
-    private static func updateTOMLHooks(at url: URL, profile: ManagedHookClientProfile) {
+    static func updateTOMLHooks(at url: URL, profile: ManagedHookClientProfile) {
         let command = bridgeCommand(source: profile.bridgeSource, extraArguments: profile.bridgeExtraArguments)
         let existingContent = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
         let segments = TOMLHookConfigParser.parse(existingContent)
@@ -975,7 +921,7 @@ struct HookInstaller {
         try? updatedContent.write(to: url, atomically: true, encoding: .utf8)
     }
 
-    private static func removeManagedTOMLHooks(at url: URL) {
+    static func removeManagedTOMLHooks(at url: URL) {
         guard let existingContent = try? String(contentsOf: url, encoding: .utf8) else {
             return
         }
@@ -984,7 +930,7 @@ struct HookInstaller {
         try? updatedContent.write(to: url, atomically: true, encoding: .utf8)
     }
 
-    private static func installBridgeLauncherIfNeeded() {
+    static func installBridgeLauncherIfNeeded() {
         let binDirectory = islandSupportDirectory()
             .appendingPathComponent("bin", isDirectory: true)
         let launcherURL = binDirectory.appendingPathComponent(bridgeLauncherName)
@@ -1347,7 +1293,7 @@ struct HookInstaller {
         return updated
     }
 
-    private static func updateHooks(at url: URL, profile: ManagedHookClientProfile) {
+    static func updateHooks(at url: URL, profile: ManagedHookClientProfile) {
         var json: [String: Any] = [:]
         if let data = try? Data(contentsOf: url),
            let existing = HookConfigParser.parseJSONObject(from: data) {
@@ -1434,7 +1380,7 @@ struct HookInstaller {
             || command.contains("/.ping-island/bin/\(statusLineScriptName)")
     }
 
-    private static func writeManagedPlugin(at url: URL, profile: ManagedHookClientProfile) {
+    static func writeManagedPlugin(at url: URL, profile: ManagedHookClientProfile) {
         let content = managedPluginSource(for: profile)
         guard !content.isEmpty else { return }
 
@@ -1446,7 +1392,7 @@ struct HookInstaller {
         try? Data(content.utf8).write(to: url, options: .atomic)
     }
 
-    private static func removeManagedPlugin(at url: URL, profile: ManagedHookClientProfile) {
+    static func removeManagedPlugin(at url: URL, profile: ManagedHookClientProfile) {
         guard containsManagedPlugin(at: url, profile: profile) else {
             return
         }
@@ -1454,7 +1400,7 @@ struct HookInstaller {
         try? FileManager.default.removeItem(at: url)
     }
 
-    private static func containsManagedPlugin(at url: URL, profile: ManagedHookClientProfile) -> Bool {
+    static func containsManagedPlugin(at url: URL, profile: ManagedHookClientProfile) -> Bool {
         guard let content = try? String(contentsOf: url, encoding: .utf8) else {
             return false
         }
@@ -1462,7 +1408,7 @@ struct HookInstaller {
         return content.contains(managedMarker(for: profile))
     }
 
-    private static func writeManagedPluginDirectory(at url: URL, profile: ManagedHookClientProfile) {
+    static func writeManagedPluginDirectory(at url: URL, profile: ManagedHookClientProfile) {
         let files = managedPluginDirectoryFiles(for: profile)
         guard !files.isEmpty else { return }
 
@@ -1473,7 +1419,7 @@ struct HookInstaller {
         }
     }
 
-    private static func removeManagedPluginDirectory(at url: URL, profile: ManagedHookClientProfile) {
+    static func removeManagedPluginDirectory(at url: URL, profile: ManagedHookClientProfile) {
         guard containsManagedPluginDirectory(at: url, profile: profile) else {
             return
         }
@@ -1481,7 +1427,7 @@ struct HookInstaller {
         try? FileManager.default.removeItem(at: url)
     }
 
-    private static func containsManagedPluginDirectory(at url: URL, profile: ManagedHookClientProfile) -> Bool {
+    static func containsManagedPluginDirectory(at url: URL, profile: ManagedHookClientProfile) -> Bool {
         let fileManager = FileManager.default
         guard fileManager.fileExists(atPath: url.path) else {
             return false
@@ -1501,7 +1447,7 @@ struct HookInstaller {
         }
     }
 
-    private static func writeManagedHookDirectory(at url: URL, profile: ManagedHookClientProfile) {
+    static func writeManagedHookDirectory(at url: URL, profile: ManagedHookClientProfile) {
         let files = managedHookDirectoryFiles(for: profile)
         guard !files.isEmpty else { return }
 
@@ -1512,7 +1458,7 @@ struct HookInstaller {
         }
     }
 
-    private static func removeManagedHookDirectory(at url: URL, profile: ManagedHookClientProfile) {
+    static func removeManagedHookDirectory(at url: URL, profile: ManagedHookClientProfile) {
         guard containsManagedHookDirectory(at: url, profile: profile) else {
             return
         }
@@ -1520,7 +1466,7 @@ struct HookInstaller {
         try? FileManager.default.removeItem(at: url)
     }
 
-    private static func containsManagedHookDirectory(at url: URL, profile: ManagedHookClientProfile) -> Bool {
+    static func containsManagedHookDirectory(at url: URL, profile: ManagedHookClientProfile) -> Bool {
         let fileManager = FileManager.default
         guard fileManager.fileExists(atPath: url.path) else {
             return false
@@ -1601,7 +1547,7 @@ struct HookInstaller {
             .joined(separator: " ")
     }
 
-    private static func containsManagedHooks(at url: URL, profile: ManagedHookClientProfile? = nil) -> Bool {
+    static func containsManagedHooks(at url: URL, profile: ManagedHookClientProfile? = nil) -> Bool {
         guard let data = try? Data(contentsOf: url),
               let json = HookConfigParser.parseJSONObject(from: data),
               let hooks = json["hooks"] as? [String: Any] else {
@@ -1694,106 +1640,19 @@ struct HookInstaller {
     }
 
     static func customInstallations() -> [CustomHookInstallation] {
-        guard let data = UserDefaults.standard.data(forKey: customInstallationsDefaultsKey),
-              let installations = try? JSONDecoder().decode([CustomHookInstallation].self, from: data) else {
-            return []
-        }
-        return installations
+        return HookCustomInstallation.customInstallations()
     }
 
     static func installCustom(profileID: String, directoryPath: String) {
-        guard let profile = ClientProfileRegistry.managedHookProfile(id: profileID) else {
-            return
-        }
-
-        let directoryURL = URL(fileURLWithPath: directoryPath)
-        let url = customInstallationURL(for: profile, baseDirectory: directoryURL)
-        let activationConfigURL = customActivationConfigurationURL(for: profile, baseDirectory: directoryURL)
-
-        installBridgeLauncherIfNeeded()
-        switch profile.installationKind {
-        case .jsonHooks:
-            updateHooks(at: url, profile: profile)
-        case .pluginFile:
-            writeManagedPlugin(at: url, profile: profile)
-            setManagedPluginEnabled(true, for: profile, customConfigURL: activationConfigURL, pluginURL: url)
-        case .pluginDirectory:
-            writeManagedPluginDirectory(at: url, profile: profile)
-        case .hookDirectory:
-            writeManagedHookDirectory(at: url, profile: profile)
-            setInternalHookEnabled(true, for: profile, customConfigURL: activationConfigURL)
-        case .tomlHooks:
-            updateTOMLHooks(at: url, profile: profile)
-        }
-
-        let installation = CustomHookInstallation(
-            id: UUID().uuidString,
-            profileID: profileID,
-            customPath: url.path,
-            installedAt: Date()
-        )
-        var existing = customInstallations()
-        existing.append(installation)
-        persistCustomInstallations(existing)
+        HookCustomInstallation.installCustom(profileID: profileID, directoryPath: directoryPath)
     }
 
     static func uninstallCustom(id: String) {
-        var installations = customInstallations()
-        guard let index = installations.firstIndex(where: { $0.id == id }) else {
-            return
-        }
-
-        let installation = installations[index]
-        let url = installation.customURL
-
-        if let profile = ClientProfileRegistry.managedHookProfile(id: installation.profileID) {
-            let activationConfigURL = customActivationConfigurationURL(for: profile, installedURL: url)
-            switch profile.installationKind {
-            case .jsonHooks:
-                removeManagedHooks(at: url)
-            case .pluginFile:
-                removeManagedPlugin(at: url, profile: profile)
-                setManagedPluginEnabled(false, for: profile, customConfigURL: activationConfigURL, pluginURL: url)
-            case .pluginDirectory:
-                removeManagedPluginDirectory(at: url, profile: profile)
-            case .hookDirectory:
-                removeManagedHookDirectory(at: url, profile: profile)
-                setInternalHookEnabled(false, for: profile, customConfigURL: activationConfigURL)
-            case .tomlHooks:
-                removeManagedTOMLHooks(at: url)
-            }
-        }
-
-        installations.remove(at: index)
-        persistCustomInstallations(installations)
+        HookCustomInstallation.uninstallCustom(id: id)
     }
 
     static func isCustomInstalled(_ installation: CustomHookInstallation) -> Bool {
-        guard let profile = ClientProfileRegistry.managedHookProfile(id: installation.profileID) else {
-            return false
-        }
-        let url = installation.customURL
-        switch profile.installationKind {
-        case .jsonHooks:
-            return containsManagedHooks(at: url)
-        case .pluginFile:
-            return containsManagedPlugin(at: url, profile: profile)
-        case .pluginDirectory:
-            return containsManagedPluginDirectory(at: url, profile: profile)
-        case .hookDirectory:
-            let activationConfigURL = customActivationConfigurationURL(for: profile, installedURL: url)
-            return containsManagedHookDirectory(at: url, profile: profile)
-                && isInternalHookEnabled(at: activationConfigURL, for: profile)
-        case .tomlHooks:
-            return containsManagedTOMLHooks(at: url)
-        }
-    }
-
-    private static func persistCustomInstallations(_ installations: [CustomHookInstallation]) {
-        guard let data = try? JSONEncoder().encode(installations) else {
-            return
-        }
-        UserDefaults.standard.set(data, forKey: customInstallationsDefaultsKey)
+        return HookCustomInstallation.isCustomInstalled(installation)
     }
 
     // MARK: - JSON Utilities
@@ -2070,7 +1929,7 @@ struct HookInstaller {
         return profile.activationConfigurationURL
     }
 
-    private static func isInternalHookEnabled(at url: URL?, for profile: ManagedHookClientProfile) -> Bool {
+    static func isInternalHookEnabled(at url: URL?, for profile: ManagedHookClientProfile) -> Bool {
         guard let url,
               let entryName = profile.activationEntryName,
               let data = try? Data(contentsOf: url) else {
