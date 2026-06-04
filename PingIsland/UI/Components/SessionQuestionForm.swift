@@ -373,7 +373,7 @@ struct SessionQuestionForm: View {
                                 .strokeBorder(
                                     isSelected(option.title, for: question)
                                         ? TerminalColors.blue.opacity(0.72)
-                                        : Color.white.opacity(0.14),
+                                        : IslandTheme.surfacePressedStrong,
                                     lineWidth: 1
                                 )
                         )
@@ -403,7 +403,7 @@ struct SessionQuestionForm: View {
             .disabled(!isEditable)
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
+                    .strokeBorder(IslandTheme.surfacePressedStrong, lineWidth: 1)
             )
         } else {
             TextField("Answer", text: Binding(
@@ -420,7 +420,7 @@ struct SessionQuestionForm: View {
             .disabled(!isEditable)
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
+                    .strokeBorder(IslandTheme.surfacePressedStrong, lineWidth: 1)
             )
         }
     }
@@ -455,12 +455,12 @@ struct SessionQuestionForm: View {
     private func customAnswerFocusOutline(isFocused: Bool) -> some View {
         ZStack {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
+                .strokeBorder(IslandTheme.surfacePressedStrong, lineWidth: 1)
                 .blur(radius: 1.2)
                 .opacity(isFocused ? 1 : 0)
 
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
+                .strokeBorder(IslandTheme.surfacePressedStrong, lineWidth: 1)
                 .opacity(isFocused ? 0.72 : 0)
         }
         .animation(.easeOut(duration: 0.16), value: isFocused)

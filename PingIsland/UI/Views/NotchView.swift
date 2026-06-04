@@ -764,14 +764,14 @@ private struct NotchTemporaryMuteButton: View {
 
     private var backgroundFillColor: Color {
         if isActive {
-            return Color.white.opacity(isHovering ? 0.12 : 0.06)
+            return isHovering ? IslandTheme.surfacePressed : IslandTheme.surfaceLight
         }
         return isHovering ? Color.white.opacity(0.95) : Color.white.opacity(0.1)
     }
 
     private var borderColor: Color {
         if isActive {
-            return Color.white.opacity(isHovering ? 0.22 : 0.12)
+            return isHovering ? IslandTheme.surfaceVeryHigh : IslandTheme.surfacePressed
         }
         return .clear
     }

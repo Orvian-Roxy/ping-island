@@ -970,7 +970,7 @@ func ideTint(_ profileID: String) -> Color {
     case "qoder-extension":
         return Color(red: 0.12, green: 0.88, blue: 0.56)
     default:
-        return Color.white.opacity(0.72)
+        return IslandTheme.textSecondary
     }
 }
 

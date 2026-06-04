@@ -220,7 +220,7 @@ struct IslandSurfaceModePreviewScene: View {
             VStack(alignment: .trailing, spacing: 4) {
                 HStack(spacing: 8) {
                     RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                        .fill(Color.white.opacity(0.16))
+                        .fill(IslandTheme.surfaceHigh)
                         .frame(width: min(24, size.width * 0.10), height: 2)
 
                     RoundedRectangle(cornerRadius: 1.5, style: .continuous)

@@ -528,10 +528,10 @@ private struct SubagentAttachmentRow: View {
 
     private var rowFill: Color {
         if isSelected {
-            return Color.white.opacity(isHovered ? 0.11 : 0.08)
+            return isHovered ? IslandTheme.surfaceWarm : IslandTheme.surfaceHover
         }
         if isHighlighted {
-            return Color.white.opacity(isHovered ? 0.09 : 0.06)
+            return isHovered ? IslandTheme.surfaceMedium : IslandTheme.surfaceLight
         }
         return isHovered ? IslandTheme.surfaceLight : Color.clear
     }
@@ -1044,7 +1044,7 @@ struct InstanceRow: View {
                 .frame(width: 10, height: 10)
                 .overlay(
                     Circle()
-                        .strokeBorder(Color.black.opacity(0.8), lineWidth: 2)
+                        .strokeBorder(IslandTheme.overlayStrong, lineWidth: 2)
                 )
         case .idle, .ended:
             EmptyView()
@@ -1175,7 +1175,7 @@ struct InstanceRow: View {
             if isWaitingForApproval {
                 return TerminalColors.amber.opacity(isHovered ? 0.22 : 0.17)
             }
-            return Color.white.opacity(isHovered ? 0.14 : 0.11)
+            return isHovered ? IslandTheme.surfacePressedStrong : IslandTheme.surfaceWarm
         }
         if isHighlighted {
             if session.needsQuestionResponse {
@@ -1184,7 +1184,7 @@ struct InstanceRow: View {
             if isWaitingForApproval {
                 return TerminalColors.amber.opacity(isHovered ? 0.2 : 0.15)
             }
-            return Color.white.opacity(isHovered ? 0.11 : 0.08)
+            return isHovered ? IslandTheme.surfaceWarm : IslandTheme.surfaceHover
         }
         if isExpanded {
             if session.needsQuestionResponse {
@@ -1193,7 +1193,7 @@ struct InstanceRow: View {
             if isWaitingForApproval {
                 return TerminalColors.amber.opacity(isHovered ? 0.18 : 0.13)
             }
-            return Color.white.opacity(isHovered ? 0.1 : 0.07)
+            return isHovered ? IslandTheme.surfaceHoverStrong : IslandTheme.surfaceMild
         }
         if session.needsQuestionResponse {
             return TerminalColors.blue.opacity(isHovered ? 0.16 : 0.11)
@@ -1202,7 +1202,7 @@ struct InstanceRow: View {
             return TerminalColors.amber.opacity(isHovered ? 0.15 : 0.09)
         }
         if session.phase.isActive {
-            return Color.white.opacity(isHovered ? 0.08 : 0.04)
+            return isHovered ? IslandTheme.surfaceHover : IslandTheme.surfaceSubtle
         }
         return isHovered ? IslandTheme.surfaceLight : Color.clear
     }
@@ -1224,7 +1224,7 @@ struct InstanceRow: View {
             if isWaitingForApproval {
                 return TerminalColors.amber.opacity(0.3)
             }
-            return Color.white.opacity(isHovered ? 0.2 : 0.16)
+            return isHovered ? IslandTheme.surfaceVeryHigh : IslandTheme.surfaceHigh
         }
         if isExpanded {
             if session.needsQuestionResponse {
@@ -1233,7 +1233,7 @@ struct InstanceRow: View {
             if isWaitingForApproval {
                 return TerminalColors.amber.opacity(0.26)
             }
-            return Color.white.opacity(isHovered ? 0.16 : 0.12)
+            return isHovered ? IslandTheme.surfaceHigh : IslandTheme.surfacePressed
         }
         if session.needsQuestionResponse {
             return TerminalColors.blue.opacity(0.16)
@@ -1241,7 +1241,7 @@ struct InstanceRow: View {
         if isWaitingForApproval {
             return TerminalColors.amber.opacity(0.16)
         }
-        return Color.white.opacity(isHovered ? 0.08 : 0.04)
+        return isHovered ? IslandTheme.surfaceHover : IslandTheme.surfaceSubtle
     }
 
     private var shouldShowExpandedDetails: Bool {
@@ -1735,7 +1735,7 @@ struct CompactTerminalButton: View {
             .foregroundColor(isEnabled ? .white.opacity(0.9) : .white.opacity(0.3))
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background(isEnabled ? Color.white.opacity(0.15) : Color.white.opacity(0.05))
+            .background(isEnabled ? Color.white.opacity(0.15) : IslandTheme.surfaceMicro)
             .clipShape(Capsule())
         }
         .buttonStyle(.plain)

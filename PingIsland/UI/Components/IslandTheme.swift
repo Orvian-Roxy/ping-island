@@ -25,8 +25,29 @@ enum IslandTheme {
     /// Even stronger pressed state.
     static let surfacePressedStrong = Color.white.opacity(0.14)
 
+    /// High emphasis surface (e.g. strong hover on selected rows).
+    static let surfaceHigh = Color.white.opacity(0.16)
+
+    /// Very high emphasis surface (e.g. active drag targets).
+    static let surfaceVeryHigh = Color.white.opacity(0.20)
+
     /// Background tint for pill-shaped controls.
     static let surfaceTint = Color.white.opacity(0.10)
+
+    /// Very subtle fill (between surfaceSubtle and surfaceLight).
+    static let surfaceMicro = Color.white.opacity(0.05)
+
+    /// Fill between surfaceLight and surfaceHover.
+    static let surfaceMild = Color.white.opacity(0.07)
+
+    /// Fill between surfaceHover and surfaceHoverStrong.
+    static let surfaceMedium = Color.white.opacity(0.09)
+
+    /// Fill between surfaceHoverStrong and surfacePressed.
+    static let surfaceWarm = Color.white.opacity(0.11)
+
+    /// Strong overlay for borders on dark content.
+    static let overlayStrong = Color.black.opacity(0.80)
 
     // MARK: - Stroke / Divider
 
