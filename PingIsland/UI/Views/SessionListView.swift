@@ -533,7 +533,7 @@ private struct SubagentAttachmentRow: View {
         if isHighlighted {
             return Color.white.opacity(isHovered ? 0.09 : 0.06)
         }
-        return isHovered ? Color.white.opacity(0.055) : Color.clear
+        return isHovered ? IslandTheme.surfaceLight : Color.clear
     }
 
     var body: some View {
@@ -571,7 +571,7 @@ private struct SubagentAttachmentRow: View {
                     .foregroundColor(.white.opacity(0.9))
                     .padding(.horizontal, 5)
                     .padding(.vertical, 1)
-                    .background(Color.white.opacity(0.1))
+                    .background(IslandTheme.surfaceHoverStrong)
                     .clipShape(Capsule())
             }
             .padding(.top, 1)
@@ -801,7 +801,7 @@ struct InstanceRow: View {
                             }
                             metaBadge(
                                 timeLabel,
-                                tint: Color.white.opacity(0.1),
+                                tint: IslandTheme.surfaceHoverStrong,
                                 foreground: .white.opacity(0.64),
                                 fontDesign: .monospaced
                             )
@@ -1019,7 +1019,7 @@ struct InstanceRow: View {
     private var avatarView: some View {
         ZStack(alignment: .bottomTrailing) {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.white.opacity(0.04))
+                .fill(IslandTheme.surfaceSubtle)
 
             MascotView(
                 status: MascotStatus(session: session),
@@ -1068,7 +1068,7 @@ struct InstanceRow: View {
             .font(.system(size: 8, weight: .black))
             .foregroundColor(statusAccentColor)
             .frame(width: 14, height: 14)
-            .background(Color.black.opacity(0.92))
+            .background(IslandTheme.overlayDark)
             .clipShape(Circle())
             .overlay(
                 Circle()
@@ -1102,7 +1102,7 @@ struct InstanceRow: View {
         case .waitingForInput:
             return TerminalColors.green
         case .idle, .ended:
-            return Color.white.opacity(0.28)
+            return IslandTheme.textPlaceholder
         case .waitingForApproval:
             return TerminalColors.amber
         }
@@ -1116,11 +1116,11 @@ struct InstanceRow: View {
         if session.ideHostBadgeLabel?.contains("Qoder") == true {
             return Color(red: 0.12, green: 0.88, blue: 0.56).opacity(0.2)
         }
-        return Color.white.opacity(0.1)
+        return IslandTheme.surfaceHoverStrong
     }
 
     private var terminalBadgeTint: Color {
-        Color.white.opacity(0.1)
+        IslandTheme.surfaceHoverStrong
     }
 
     private enum SupplementaryBadge {
@@ -1132,7 +1132,7 @@ struct InstanceRow: View {
         if showsNativeRuntimeBadge {
             return .text(
                 "NATIVE",
-                tint: Color.white.opacity(0.12),
+                tint: IslandTheme.surfacePressed,
                 foreground: .white.opacity(0.92),
                 fontDesign: .monospaced
             )
@@ -1140,7 +1140,7 @@ struct InstanceRow: View {
         if let codexSubagentBadgeText = session.codexSubagentBadgeText {
             return .text(
                 codexSubagentBadgeText,
-                tint: Color.white.opacity(0.12),
+                tint: IslandTheme.surfacePressed,
                 foreground: .white.opacity(0.9),
                 fontDesign: .monospaced
             )
@@ -1204,7 +1204,7 @@ struct InstanceRow: View {
         if session.phase.isActive {
             return Color.white.opacity(isHovered ? 0.08 : 0.04)
         }
-        return isHovered ? Color.white.opacity(0.06) : Color.clear
+        return isHovered ? IslandTheme.surfaceLight : Color.clear
     }
 
     private var rowBorderColor: Color {
@@ -1253,7 +1253,7 @@ struct InstanceRow: View {
         HStack(spacing: 5) {
             metaBadge(
                 timeLabel,
-                tint: Color.white.opacity(0.08),
+                tint: IslandTheme.surfaceHover,
                 foreground: .white.opacity(0.6),
                 fontDesign: .monospaced,
                 compact: true
@@ -1286,7 +1286,7 @@ struct InstanceRow: View {
             if let codexSubagentBadgeText = session.codexSubagentBadgeText {
                 metaBadge(
                     codexSubagentBadgeText,
-                    tint: Color.white.opacity(0.12),
+                    tint: IslandTheme.surfacePressed,
                     foreground: .white.opacity(0.9),
                     fontDesign: .monospaced,
                     compact: true
@@ -1471,7 +1471,7 @@ struct InstanceRow: View {
                             .foregroundColor(.black)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
-                            .background(Color.white.opacity(0.9))
+                            .background(IslandTheme.textPrimary)
                             .clipShape(Capsule())
                     }
                     .buttonStyle(.plain)
@@ -1539,7 +1539,7 @@ struct InstanceRow: View {
             .clipShape(Circle())
             .overlay(
                 Circle()
-                    .strokeBorder(Color.white.opacity(0.12), lineWidth: 1)
+                    .strokeBorder(IslandTheme.surfacePressed, lineWidth: 1)
             )
             .help(AppLocalization.string("远程连接"))
     }
@@ -1635,7 +1635,7 @@ struct InlineApprovalButtons: View {
                     .foregroundColor(.white.opacity(0.6))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
-                    .background(Color.white.opacity(0.1))
+                    .background(IslandTheme.surfaceHoverStrong)
                     .clipShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -1667,7 +1667,7 @@ struct InlineApprovalButtons: View {
                     .foregroundColor(.black)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
-                    .background(Color.white.opacity(0.9))
+                    .background(IslandTheme.textPrimary)
                     .clipShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -1706,7 +1706,7 @@ struct IconButton: View {
                 .frame(width: 22, height: 22)
                 .background(
                     RoundedRectangle(cornerRadius: 6)
-                        .fill(isHovered ? Color.white.opacity(0.1) : Color.clear)
+                        .fill(isHovered ? IslandTheme.surfaceHoverStrong : Color.clear)
                 )
         }
         .buttonStyle(.plain)
@@ -1763,7 +1763,7 @@ struct TerminalButton: View {
             .foregroundColor(isEnabled ? .black : .white.opacity(0.4))
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(isEnabled ? Color.white.opacity(0.95) : Color.white.opacity(0.1))
+            .background(isEnabled ? Color.white.opacity(0.95) : IslandTheme.surfaceHoverStrong)
             .clipShape(Capsule())
         }
         .buttonStyle(.plain)

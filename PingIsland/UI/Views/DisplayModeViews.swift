@@ -104,7 +104,7 @@ struct IslandSurfaceModeCard: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(isSelected ? accentColor.opacity(0.56) : Color.white.opacity(0.08), lineWidth: 1)
+                    .strokeBorder(isSelected ? accentColor.opacity(0.56) : IslandTheme.surfaceHover, lineWidth: 1)
             )
             .shadow(color: isSelected ? accentColor.opacity(0.18) : .clear, radius: 16, y: 8)
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -145,7 +145,7 @@ struct IslandSurfaceModeCard: View {
     }
 
     private var previewBorder: Color {
-        isSelected ? accentColor.opacity(0.42) : Color.white.opacity(0.10)
+        isSelected ? accentColor.opacity(0.42) : IslandTheme.surfaceHoverStrong
     }
 }
 
@@ -224,7 +224,7 @@ struct IslandSurfaceModePreviewScene: View {
                         .frame(width: min(24, size.width * 0.10), height: 2)
 
                     RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                        .fill(Color.white.opacity(0.10))
+                        .fill(IslandTheme.surfaceHoverStrong)
                         .frame(width: min(12, size.width * 0.05), height: 2)
                 }
 
@@ -302,7 +302,7 @@ struct NotchDisplayPreviewMock: View {
             HStack {
                 if mode == .detailed {
                     Capsule(style: .continuous)
-                        .fill(Color.white.opacity(0.12))
+                        .fill(IslandTheme.surfacePressed)
                         .frame(height: 14)
                         .overlay(alignment: .leading) {
                             RoundedRectangle(cornerRadius: 3, style: .continuous)
@@ -320,7 +320,7 @@ struct NotchDisplayPreviewMock: View {
 
             HStack {
                 Capsule(style: .continuous)
-                    .fill(Color.white.opacity(0.12))
+                    .fill(IslandTheme.surfacePressed)
                     .frame(width: 18, height: 14)
                     .overlay(
                         Text("3")
@@ -337,9 +337,9 @@ struct NotchDisplayPreviewMock: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: height / 2, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.06), lineWidth: 1)
+                .strokeBorder(IslandTheme.surfaceLight, lineWidth: 1)
         )
-        .shadow(color: Color.black.opacity(0.35), radius: 10, y: 5)
+        .shadow(color: IslandTheme.overlaySubtle, radius: 10, y: 5)
     }
 }
 
@@ -435,7 +435,7 @@ struct NotchDisplayModeCard: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(isSelected ? accentColor.opacity(0.56) : Color.white.opacity(0.08), lineWidth: 1)
+                    .strokeBorder(isSelected ? accentColor.opacity(0.56) : IslandTheme.surfaceHover, lineWidth: 1)
             )
             .shadow(color: isSelected ? accentColor.opacity(0.18) : .clear, radius: 16, y: 8)
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -476,7 +476,7 @@ struct NotchDisplayModeCard: View {
     }
 
     private var previewBorder: Color {
-        isSelected ? accentColor.opacity(0.42) : Color.white.opacity(0.10)
+        isSelected ? accentColor.opacity(0.42) : IslandTheme.surfaceHoverStrong
     }
 
     @ViewBuilder
@@ -487,7 +487,7 @@ struct NotchDisplayModeCard: View {
                     .fill(
                         LinearGradient(
                             colors: [
-                                Color.white.opacity(0.08),
+                                IslandTheme.surfaceHover,
                                 Color.white.opacity(0.02)
                             ],
                             startPoint: .top,

@@ -490,10 +490,10 @@ private struct HookInstallWelcomeView: View {
             )
 
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(Color.white.opacity(0.04))
+                .fill(IslandTheme.surfaceSubtle)
                 .overlay(
                     RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
+                        .strokeBorder(IslandTheme.surfaceHoverStrong, lineWidth: 1)
                 )
                 .padding(14)
 
@@ -561,7 +561,7 @@ private struct HookInstallWelcomeView: View {
                 .frame(width: 24, height: 24)
                 .background(
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(Color.white.opacity(0.08))
+                        .fill(IslandTheme.surfaceHover)
                 )
 
             VStack(alignment: .leading, spacing: 4) {
@@ -619,7 +619,7 @@ private struct HookInstallWelcomeView: View {
                 .padding(.vertical, 10)
 
                 if profile.id != profiles.last?.id {
-                    Divider().overlay(Color.white.opacity(0.08))
+                    Divider().overlay(IslandTheme.surfaceHover)
                         .padding(.horizontal, 14)
                 }
             }
@@ -633,11 +633,11 @@ private struct HookInstallWelcomeView: View {
         }
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.white.opacity(0.04))
+                .fill(IslandTheme.surfaceSubtle)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+                .strokeBorder(IslandTheme.surfaceHover, lineWidth: 1)
         )
     }
 
@@ -653,7 +653,7 @@ private struct HookInstallWelcomeView: View {
                     .padding(.vertical, 11)
                     .background(
                         Capsule(style: .continuous)
-                            .fill(Color.white.opacity(0.92))
+                            .fill(IslandTheme.textPrimary)
                     )
             }
             .buttonStyle(.plain)
@@ -670,7 +670,7 @@ private struct HookInstallWelcomeView: View {
                         .padding(.vertical, 9)
                         .background(
                             Capsule(style: .continuous)
-                                .fill(Color.white.opacity(0.10))
+                                .fill(IslandTheme.surfaceHoverStrong)
                         )
                         .overlay(
                             Capsule(style: .continuous)
@@ -690,11 +690,11 @@ private struct HookInstallWelcomeView: View {
                         .padding(.vertical, 9)
                         .background(
                             Capsule(style: .continuous)
-                                .fill(Color.white.opacity(0.04))
+                                .fill(IslandTheme.surfaceSubtle)
                         )
                         .overlay(
                             Capsule(style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
+                                .strokeBorder(IslandTheme.surfaceHoverStrong, lineWidth: 1)
                         )
                 }
                 .buttonStyle(.plain)
@@ -746,10 +746,10 @@ private struct PresentationModeWelcomeView: View {
             )
 
             RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .fill(Color.white.opacity(0.04))
+                .fill(IslandTheme.surfaceSubtle)
                 .overlay(
                     RoundedRectangle(cornerRadius: 28, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
+                        .strokeBorder(IslandTheme.surfaceHoverStrong, lineWidth: 1)
                 )
                 .padding(16)
 
@@ -807,7 +807,7 @@ private struct PresentationModeWelcomeView: View {
                             .padding(.vertical, 10)
                             .background(
                                 Capsule(style: .continuous)
-                                    .fill(Color.white.opacity(0.92))
+                                    .fill(IslandTheme.textPrimary)
                             )
                     }
                     .buttonStyle(.plain)

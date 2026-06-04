@@ -504,7 +504,7 @@ private struct HoverApprovalCard: View {
                     sessionMonitor.approvePermission(sessionId: session.sessionId)
                     onActionCompleted()
                 }
-                .buttonStyle(HoverApprovalButtonStyle(background: Color.white.opacity(0.92), foreground: .black))
+                .buttonStyle(HoverApprovalButtonStyle(background: IslandTheme.textPrimary, foreground: .black))
             }
         }
         .padding(.top, 12)
@@ -568,7 +568,7 @@ private struct HoverQuestionInterventionCard: View {
                 label: {
                     Text(verbatim: AppLocalization.format("打开 %@", session.interactionDisplayName))
                 }
-                .buttonStyle(HoverApprovalButtonStyle(background: Color.white.opacity(0.9), foreground: .black))
+                .buttonStyle(HoverApprovalButtonStyle(background: IslandTheme.textPrimary, foreground: .black))
             } else if intervention.supportsInlineResponse {
                 let secondaryActionTitle: String? = if session.clientInfo.prefersAnsweredQuestionFollowupAction {
                     AppLocalization.format("打开 %@", session.interactionDisplayName)
@@ -617,7 +617,7 @@ private struct HoverQuestionInterventionCard: View {
                 label: {
                     Text(verbatim: AppLocalization.format("打开 %@ 回答", session.interactionDisplayName))
                 }
-                .buttonStyle(HoverApprovalButtonStyle(background: Color.white.opacity(0.9), foreground: .black))
+                .buttonStyle(HoverApprovalButtonStyle(background: IslandTheme.textPrimary, foreground: .black))
             }
         }
         .padding(.top, 12)
@@ -814,7 +814,7 @@ private struct HoverSessionBadges: View {
             .background(tint)
             .overlay(
                 Capsule()
-                    .strokeBorder(Color.white.opacity(0.04), lineWidth: 1)
+                    .strokeBorder(IslandTheme.surfaceSubtle, lineWidth: 1)
             )
             .clipShape(Capsule())
     }
@@ -827,7 +827,7 @@ private struct HoverSessionBadges: View {
             .background(Color(red: 0.42, green: 0.70, blue: 0.98).opacity(0.26))
             .overlay(
                 Circle()
-                    .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+                    .strokeBorder(IslandTheme.surfaceHover, lineWidth: 1)
             )
             .clipShape(Circle())
             .help(AppLocalization.string("远程连接"))
@@ -889,7 +889,7 @@ private struct HoverSubagentBadges: View {
             .background(tint)
             .overlay(
                 Capsule()
-                    .strokeBorder(Color.white.opacity(0.04), lineWidth: 1)
+                    .strokeBorder(IslandTheme.surfaceSubtle, lineWidth: 1)
             )
             .clipShape(Capsule())
     }
@@ -917,7 +917,7 @@ private struct HoverProviderGlyph: View {
                 size: 34
             )
             .frame(width: HoverSessionLayout.glyphSize, height: HoverSessionLayout.glyphSize)
-            .background(attentionTone == nil ? Color.white.opacity(0.04) : Color.clear)
+            .background(attentionTone == nil ? IslandTheme.surfaceSubtle : Color.clear)
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 
             if let attentionTone {
@@ -971,9 +971,9 @@ private struct HoverPreviewRowBackground: View {
             return accentColor.opacity(isHovered ? 0.24 : 0.18)
         }
         if isHovered {
-            return Color.white.opacity(0.08)
+            return IslandTheme.surfaceHover
         }
-        return Color.white.opacity(0.04)
+        return IslandTheme.surfaceSubtle
     }
 
     private var borderColor: Color {
@@ -981,7 +981,7 @@ private struct HoverPreviewRowBackground: View {
             return accentColor.opacity(isHovered ? 0.34 : 0.26)
         }
         if isHovered {
-            return Color.white.opacity(0.12)
+            return IslandTheme.surfacePressed
         }
         return Color.white.opacity(0.05)
     }
@@ -1380,7 +1380,7 @@ private struct HoverEmptyFooterNote: View {
 private struct HoverEmptyDividerLine: View {
     var body: some View {
         Rectangle()
-            .fill(Color.white.opacity(0.10))
+            .fill(IslandTheme.surfaceHoverStrong)
             .frame(height: 1)
     }
 }

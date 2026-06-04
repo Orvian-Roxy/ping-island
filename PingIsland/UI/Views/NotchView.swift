@@ -647,7 +647,7 @@ private struct NotchDetachmentHintView: View {
                         .fill(Color.black.opacity(0.88))
                         .overlay(
                             Capsule(style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.10), lineWidth: 1)
+                                .strokeBorder(IslandTheme.surfaceHoverStrong, lineWidth: 1)
                         )
                 )
                 .offset(y: 62)
@@ -759,7 +759,7 @@ private struct NotchTemporaryMuteButton: View {
         if isActive {
             return AnyShapeStyle(Color.white.opacity(isHovering ? 0.8 : 0.6))
         }
-        return AnyShapeStyle(isHovering ? Color.black : Color.white.opacity(0.92))
+        return AnyShapeStyle(isHovering ? Color.black : IslandTheme.textPrimary)
     }
 
     private var backgroundFillColor: Color {
