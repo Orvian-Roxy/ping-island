@@ -329,7 +329,7 @@ struct SessionQuestionForm: View {
                                         .fill(
                                             isSelected(option.title, for: question)
                                                 ? TerminalColors.blue.opacity(0.16)
-                                                : Color.white.opacity(0.06)
+                                                : IslandTheme.surfaceLight
                                         )
                                 )
 
@@ -365,7 +365,7 @@ struct SessionQuestionForm: View {
                                 .fill(
                                     isSelected(option.title, for: question)
                                         ? TerminalColors.blue.opacity(0.12)
-                                        : Color.white.opacity(0.04)
+                                        : IslandTheme.surfaceSubtle
                                 )
                         )
                         .overlay(

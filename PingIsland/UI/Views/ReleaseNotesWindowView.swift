@@ -21,7 +21,7 @@ struct ReleaseNotesWindowView: View {
             .padding(.bottom, 14)
 
             Divider()
-                .overlay(Color.white.opacity(0.08))
+                .overlay(IslandTheme.surfaceHover)
 
             Button(action: onClose) {
                 Text("好")
@@ -31,7 +31,7 @@ struct ReleaseNotesWindowView: View {
                     .frame(height: 44)
                     .background(
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(Color.white.opacity(0.08))
+                            .fill(IslandTheme.surfaceHover)
                     )
             }
             .buttonStyle(.plain)
@@ -43,7 +43,7 @@ struct ReleaseNotesWindowView: View {
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .stroke(Color.white.opacity(0.08), lineWidth: 1)
+                .stroke(IslandTheme.surfaceHover, lineWidth: 1)
         )
         .overlay {
             EmojiBlastCelebrationOverlay(startedAt: celebrationStartedAt)
@@ -84,11 +84,11 @@ struct ReleaseNotesWindowView: View {
         .frame(height: 38)
         .background(
             Capsule(style: .continuous)
-                .fill(Color.white.opacity(0.06))
+                .fill(IslandTheme.surfaceLight)
         )
         .overlay(
             Capsule(style: .continuous)
-                .stroke(Color.white.opacity(0.08), lineWidth: 1)
+                .stroke(IslandTheme.surfaceHover, lineWidth: 1)
         )
     }
 
@@ -175,7 +175,7 @@ private struct ReleaseNotesSectionCard: View {
 
             if isExpanded {
                 Divider()
-                    .overlay(Color.white.opacity(0.08))
+                    .overlay(IslandTheme.surfaceHover)
                     .padding(.horizontal, 14)
 
                 MarkdownContentView(
@@ -194,7 +194,7 @@ private struct ReleaseNotesSectionCard: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(Color.white.opacity(0.08), lineWidth: 1)
+                .stroke(IslandTheme.surfaceHover, lineWidth: 1)
         )
         .animation(.easeOut(duration: 0.18), value: isExpanded)
     }

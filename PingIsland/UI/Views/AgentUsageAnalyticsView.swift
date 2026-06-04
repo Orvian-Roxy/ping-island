@@ -761,7 +761,7 @@ struct AgentUsageHeatmapView: View {
 
     private func color(forLevel level: Int) -> Color {
         switch level {
-        case 0: return Color.white.opacity(0.08)
+        case 0: return IslandTheme.surfaceHover
         case 1: return TerminalColors.green.opacity(0.28)
         case 2: return TerminalColors.green.opacity(0.46)
         case 3: return TerminalColors.green.opacity(0.66)
@@ -873,7 +873,7 @@ struct AgentUsageHeatmapView: View {
 struct AgentUsageInsetDivider: View {
     var body: some View {
         Divider()
-            .overlay(Color.white.opacity(0.10))
+            .overlay(IslandTheme.surfaceHoverStrong)
     }
 }
 
