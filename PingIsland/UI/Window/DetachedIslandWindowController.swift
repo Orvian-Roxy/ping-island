@@ -171,10 +171,10 @@ final class DetachedIslandWindowController: NSWindowController, NSWindowDelegate
     private var isWindowSizeUpdateScheduled = false
     private var isApplyingWindowSizeUpdate = false
     private var hasPendingWindowSizeUpdate = false
-    private var interactionActivationWorkItem: DispatchWorkItem?
-    private var bubbleVisibilityWorkItem: DispatchWorkItem?
-    private var bubbleHoverGraceWorkItem: DispatchWorkItem?
-    private var floatingSettingsHintDismissWorkItem: DispatchWorkItem?
+    private let interactionActivationDebounce = DebouncedWorkItem()
+    private let bubbleVisibilityDebounce = DebouncedWorkItem()
+    private let bubbleHoverGraceDebounce = DebouncedWorkItem()
+    private let floatingSettingsHintDebounce = DebouncedWorkItem()
     private var outsideClickMonitor: EventMonitor?
     private var floatingDragStartOrigin: CGPoint?
     private var petMouseDownPoint: CGPoint?
@@ -411,16 +411,10 @@ final class DetachedIslandWindowController: NSWindowController, NSWindowDelegate
     }
 
     func activateInteraction() {
-        interactionActivationWorkItem?.cancel()
-
-        let workItem = DispatchWorkItem { [weak self] in
+        interactionActivationDebounce.schedule(delay: 0.12) { [weak self] in
             guard let self, let window = self.window else { return }
-            self.interactionActivationWorkItem = nil
             window.ignoresMouseEvents = false
         }
-
-        interactionActivationWorkItem = workItem
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: workItem)
     }
 
     func updateDragPosition(
@@ -581,14 +575,10 @@ final class DetachedIslandWindowController: NSWindowController, NSWindowDelegate
     }
 
     func dismiss() {
-        interactionActivationWorkItem?.cancel()
-        interactionActivationWorkItem = nil
-        bubbleVisibilityWorkItem?.cancel()
-        bubbleVisibilityWorkItem = nil
-        bubbleHoverGraceWorkItem?.cancel()
-        bubbleHoverGraceWorkItem = nil
-        floatingSettingsHintDismissWorkItem?.cancel()
-        floatingSettingsHintDismissWorkItem = nil
+        interactionActivationDebounce.cancel()
+        bubbleVisibilityDebounce.cancel()
+        bubbleHoverGraceDebounce.cancel()
+        floatingSettingsHintDebounce.cancel()
         outsideClickMonitor?.stop()
         outsideClickMonitor = nil
         floatingDragStartOrigin = nil
@@ -1012,8 +1002,7 @@ final class DetachedIslandWindowController: NSWindowController, NSWindowDelegate
     }
 
     private func cancelInteractionActivation() {
-        interactionActivationWorkItem?.cancel()
-        interactionActivationWorkItem = nil
+        interactionActivationDebounce.cancel()
     }
 
     private func handlePetMouseDown(_ event: NSEvent) -> Bool {
@@ -1116,8 +1105,7 @@ final class DetachedIslandWindowController: NSWindowController, NSWindowDelegate
     }
 
     private func syncBubblePresentation(to targetState: DetachedIslandBubbleState) {
-        bubbleVisibilityWorkItem?.cancel()
-        bubbleVisibilityWorkItem = nil
+        bubbleVisibilityDebounce.cancel()
 
         switch targetState {
         case .hidden:
@@ -1137,8 +1125,7 @@ final class DetachedIslandWindowController: NSWindowController, NSWindowDelegate
     }
 
     private func hideBubbleRenderingImmediately() {
-        bubbleVisibilityWorkItem?.cancel()
-        bubbleVisibilityWorkItem = nil
+        bubbleVisibilityDebounce.cancel()
         cancelBubbleHoverGraceTimer()
         bubbleViewState.setBubbleVisible(false)
         applyWindowSizeUpdateImmediately(renderedBubbleState: .hidden)
@@ -1155,19 +1142,12 @@ final class DetachedIslandWindowController: NSWindowController, NSWindowDelegate
             bubbleViewState.setBubbleVisible(false)
         }
 
-        let workItem = DispatchWorkItem { [weak self] in
+        bubbleVisibilityDebounce.schedule(delay: bubbleViewState.bubbleFadeDuration) { [weak self] in
             guard let self else { return }
-            self.bubbleVisibilityWorkItem = nil
             guard self.interactionModel.bubbleState == .hidden else { return }
             self.applyWindowSizeUpdateImmediately(renderedBubbleState: .hidden)
             self.bubbleViewState.prepareLayout(for: .hidden)
         }
-
-        bubbleVisibilityWorkItem = workItem
-        DispatchQueue.main.asyncAfter(
-            deadline: .now() + bubbleViewState.bubbleFadeDuration,
-            execute: workItem
-        )
     }
 
     private func applyWindowSizeUpdateImmediately(
@@ -1420,47 +1400,34 @@ final class DetachedIslandWindowController: NSWindowController, NSWindowDelegate
     }
 
     private func scheduleBubbleHoverGraceTimer() {
-        cancelBubbleHoverGraceTimer()
-
-        let workItem = DispatchWorkItem { [weak self] in
+        bubbleHoverGraceDebounce.schedule(delay: bubbleHoverGraceDelay) { [weak self] in
             guard let self else { return }
-            self.bubbleHoverGraceWorkItem = nil
             guard self.interactionModel.bubbleState != .hidden else { return }
             self.applyBubbleStateChange {
                 self.interactionModel.hidePinnedBubble()
             }
         }
-
-        bubbleHoverGraceWorkItem = workItem
-        DispatchQueue.main.asyncAfter(
-            deadline: .now() + bubbleHoverGraceDelay,
-            execute: workItem
-        )
     }
 
     private func cancelBubbleHoverGraceTimer() {
-        bubbleHoverGraceWorkItem?.cancel()
-        bubbleHoverGraceWorkItem = nil
+        bubbleHoverGraceDebounce.cancel()
     }
 
     private func presentFloatingSettingsHintIfNeeded() {
         guard AppSettings.floatingPetSettingsHintPending else { return }
 
         AppSettings.floatingPetSettingsHintPending = false
-        floatingSettingsHintDismissWorkItem?.cancel()
+        floatingSettingsHintDebounce.cancel()
         interactionModel.setSettingsHintVisible(true)
         scheduleWindowSizeUpdate()
 
-        let workItem = DispatchWorkItem { [weak self] in
+        floatingSettingsHintDebounce.schedule(delay: 6) { [weak self] in
             self?.dismissFloatingSettingsHint()
         }
-        floatingSettingsHintDismissWorkItem = workItem
-        DispatchQueue.main.asyncAfter(deadline: .now() + 6, execute: workItem)
     }
 
     private func dismissFloatingSettingsHint() {
-        floatingSettingsHintDismissWorkItem?.cancel()
-        floatingSettingsHintDismissWorkItem = nil
+        floatingSettingsHintDebounce.cancel()
         guard interactionModel.isSettingsHintVisible else { return }
         interactionModel.setSettingsHintVisible(false)
         scheduleWindowSizeUpdate()
