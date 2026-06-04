@@ -645,9 +645,6 @@ struct InstanceRow: View {
 
     @State private var isHovered = false
     @ObservedObject private var settings = AppSettings.shared
-    @ObservedObject private var energyGovernor = EnergyGovernor.shared
-
-    private let spinnerSymbols = ["·", "✢", "✳", "∗", "✻", "✽"]
 
     // MARK: - Layout Constants
 
@@ -1015,97 +1012,12 @@ struct InstanceRow: View {
             .foregroundColor(.white)
     }
 
-    @ViewBuilder
     private var avatarView: some View {
-        ZStack(alignment: .bottomTrailing) {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(IslandTheme.surfaceSubtle)
-
-            MascotView(
-                status: MascotStatus(session: session),
-                provider: session.provider,
-                size: 45
-            )
-
-            avatarStatusBadge
-                .offset(x: 2, y: 2)
-        }
-        .frame(width: 45, height: 45)
-    }
-
-    @ViewBuilder
-    private var avatarStatusBadge: some View {
-        switch session.phase {
-        case .processing, .compacting, .waitingForApproval:
-            animatedStatusBadge
-        case .waitingForInput:
-            Circle()
-                .fill(statusAccentColor)
-                .frame(width: 10, height: 10)
-                .overlay(
-                    Circle()
-                        .strokeBorder(IslandTheme.overlayStrong, lineWidth: 2)
-                )
-        case .idle, .ended:
-            EmptyView()
-        }
-    }
-
-    @ViewBuilder
-    private var animatedStatusBadge: some View {
-        if energyGovernor.policy.animationLevel == .staticFrames {
-            statusBadge(symbol: spinnerSymbols[0])
-        } else {
-            TimelineView(.periodic(from: .now, by: statusBadgeInterval)) { context in
-                let phase = Int(context.date.timeIntervalSinceReferenceDate / statusBadgeInterval)
-                statusBadge(symbol: spinnerSymbols[phase % spinnerSymbols.count])
-            }
-        }
-    }
-
-    private func statusBadge(symbol: String) -> some View {
-        Text(symbol)
-            .font(.system(size: 8, weight: .black))
-            .foregroundColor(statusAccentColor)
-            .frame(width: 14, height: 14)
-            .background(IslandTheme.overlayDark)
-            .clipShape(Circle())
-            .overlay(
-                Circle()
-                    .strokeBorder(statusAccentColor.opacity(0.35), lineWidth: 1)
-            )
-    }
-
-    private var statusBadgeInterval: TimeInterval {
-        switch energyGovernor.policy.animationLevel {
-        case .full:
-            0.15
-        case .reduced:
-            0.375
-        case .staticFrames:
-            0.15
-        }
-    }
-
-    private var statusAccentColor: Color {
-        if session.needsQuestionResponse {
-            return TerminalColors.blue
-        }
-        if isWaitingForApproval {
-            return TerminalColors.amber
-        }
-        switch session.phase {
-        case .processing:
-            return providerColor
-        case .compacting:
-            return TerminalColors.magenta
-        case .waitingForInput:
-            return TerminalColors.green
-        case .idle, .ended:
-            return IslandTheme.textPlaceholder
-        case .waitingForApproval:
-            return TerminalColors.amber
-        }
+        SessionAvatarView(
+            session: session,
+            providerColor: providerColor,
+            isWaitingForApproval: isWaitingForApproval
+        )
     }
 
     private var timeLabel: String {
@@ -1458,59 +1370,20 @@ struct InstanceRow: View {
         return compactDetailSummary
     }
 
-    @ViewBuilder
     private var trailingActions: some View {
-        if session.needsQuestionResponse {
-            HStack(spacing: 6) {
-                if session.clientInfo.prefersAnsweredQuestionFollowupAction {
-                    Button {
-                        onOpenClient()
-                    } label: {
-                        Text(verbatim: AppLocalization.format("打开 %@", interactionLabel))
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundColor(.black)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(IslandTheme.textPrimary)
-                            .clipShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
-
-                if session.isInTmux && isYabaiAvailable {
-                    IconButton(icon: "terminal") {
-                        onFocus()
-                    }
-                }
-            }
-        } else if isWaitingForApproval {
-            InlineApprovalButtons(
-                sessionAction: session.scopedApprovalAction,
-                onApprove: onApprove,
-                onApproveForSession: onApproveForSession,
-                onReject: onReject
-            )
-        } else {
-            HStack(spacing: 6) {
-                if session.isInTmux && isYabaiAvailable {
-                    IconButton(icon: "eye") {
-                        onFocus()
-                    }
-                }
-
-                if session.shouldShowTerminateActionInPrimaryUI {
-                    IconButton(icon: "stop.circle") {
-                        onTerminate()
-                    }
-                }
-
-                if session.shouldShowArchiveActionInPrimaryUI {
-                    IconButton(icon: "archivebox") {
-                        onArchive()
-                    }
-                }
-            }
-        }
+        SessionTrailingActions(
+            session: session,
+            isWaitingForApproval: isWaitingForApproval,
+            isYabaiAvailable: isYabaiAvailable,
+            interactionLabel: interactionLabel,
+            onOpenClient: onOpenClient,
+            onFocus: onFocus,
+            onArchive: onArchive,
+            onTerminate: onTerminate,
+            onApprove: onApprove,
+            onApproveForSession: onApproveForSession,
+            onReject: onReject
+        )
     }
 
     private func metaBadge(
@@ -1520,28 +1393,17 @@ struct InstanceRow: View {
         fontDesign: Font.Design = .default,
         compact: Bool = false
     ) -> some View {
-        Text(text)
-            .font(.system(size: compact ? 7 : 8, weight: .medium, design: fontDesign))
-            .monospacedDigit()
-            .foregroundColor(foreground)
-            .padding(.horizontal, compact ? 4 : 5)
-            .padding(.vertical, compact ? 1 : 2)
-            .background(tint)
-            .clipShape(Capsule())
+        SessionBadgeViews.metaBadge(
+            text,
+            tint: tint,
+            foreground: foreground,
+            fontDesign: fontDesign,
+            compact: compact
+        )
     }
 
     private func remoteSessionBadge(compact: Bool = false) -> some View {
-        Image(systemName: "cloud.fill")
-            .font(.system(size: compact ? 8 : 9, weight: .semibold))
-            .foregroundColor(.white.opacity(0.9))
-            .frame(width: compact ? 18 : 20, height: compact ? 18 : 20)
-            .background(Color(red: 0.42, green: 0.70, blue: 0.98).opacity(compact ? 0.22 : 0.26))
-            .clipShape(Circle())
-            .overlay(
-                Circle()
-                    .strokeBorder(IslandTheme.surfacePressed, lineWidth: 1)
-            )
-            .help(AppLocalization.string("远程连接"))
+        SessionBadgeViews.remoteSessionBadge(compact: compact)
     }
 
     @ViewBuilder
