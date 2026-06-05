@@ -14,7 +14,7 @@ import os.log
 final class NotificationSoundService {
     static let shared = NotificationSoundService()
 
-    private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "PingIsland", category: "SoundService")
+    private let logger = AppLogger.logger(category: "SoundService")
     private let debounceInterval: TimeInterval = 2.0
     private var lastSoundPlayTime: Date = .distantPast
 
