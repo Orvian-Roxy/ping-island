@@ -52,6 +52,7 @@ actor CodexAppServerMonitor {
     private var resolvedClientBundleIdentifier: String?
     private var resolvedClientName: String?
     private var lastThreadDiagnostics: [ThreadDiagnosticsSnapshot] = []
+    private static let maxThreadDiagnosticsCount = 50
 
     private init() {}
 
@@ -912,6 +913,9 @@ actor CodexAppServerMonitor {
             lastThreadDiagnostics[existingIndex] = snapshot
         } else {
             lastThreadDiagnostics.insert(snapshot, at: 0)
+            if lastThreadDiagnostics.count > Self.maxThreadDiagnosticsCount {
+                lastThreadDiagnostics.removeLast(lastThreadDiagnostics.count - Self.maxThreadDiagnosticsCount)
+            }
         }
     }
 

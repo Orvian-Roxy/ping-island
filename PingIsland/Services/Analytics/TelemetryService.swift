@@ -226,9 +226,10 @@ actor TelemetryService {
     func start() {
         guard isTelemetryActive else { return }
         guard flushLoop == nil else { return }
-        flushLoop = Task { [flushIntervalNs] in
+        flushLoop = Task { [flushIntervalNs, weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: flushIntervalNs)
+                guard let self else { return }
                 await self.uploadPendingDailyUsageSnapshots()
                 await self.flush()
             }

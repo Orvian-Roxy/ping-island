@@ -1361,6 +1361,7 @@ final class AppSettingsStore: ObservableObject {
 enum AppSettings {
     static var shared: AppSettingsStore { AppSettingsStore.shared }
     private static var bundledSoundCache: [String: NSSound] = [:]
+    private static let maxBundledSoundCacheSize = 20
     nonisolated static let defaultSettingsWindowSize = CGSize(width: 620, height: 680)
     nonisolated static let minimumSettingsWindowSize = CGSize(width: 620, height: 680)
     nonisolated static let maximumSettingsWindowSize = CGSize(width: 620, height: 680)
@@ -1688,6 +1689,12 @@ enum AppSettings {
         }
 
         bundledSoundCache[resourceName] = sound
+        if bundledSoundCache.count > maxBundledSoundCacheSize {
+            let excess = bundledSoundCache.count - maxBundledSoundCacheSize
+            for key in bundledSoundCache.keys.prefix(excess) {
+                bundledSoundCache.removeValue(forKey: key)
+            }
+        }
         if sound.isPlaying {
             sound.stop()
         }
