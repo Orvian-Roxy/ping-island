@@ -716,7 +716,7 @@ private final class RemoteAgentService: @unchecked Sendable {
     }
 
     private func startServers() throws {
-        hookServerSocket = try makeListeningSocket(path: hookSocketPath)
+        hookServerSocket = try makeListeningSocket(path: hookSocketPath, permissions: 0o777)
         controlServerSocket = try makeListeningSocket(path: controlSocketPath)
 
         hookAcceptSource = DispatchSource.makeReadSource(fileDescriptor: hookServerSocket, queue: queue)
@@ -734,7 +734,7 @@ private final class RemoteAgentService: @unchecked Sendable {
         startCodexStatePolling()
     }
 
-    private func makeListeningSocket(path: String) throws -> Int32 {
+    private func makeListeningSocket(path: String, permissions: mode_t = 0o700) throws -> Int32 {
         unlink(path)
         let fd = socket(AF_UNIX, islandStreamSocketType, 0)
         guard fd >= 0 else {
@@ -761,7 +761,7 @@ private final class RemoteAgentService: @unchecked Sendable {
             throw BridgeError.connectionFailed
         }
 
-        chmod(path, 0o700)
+        chmod(path, permissions)
         guard listen(fd, 10) == 0 else {
             close(fd)
             throw BridgeError.connectionFailed

@@ -1481,6 +1481,7 @@ final class RemoteConnectorManager: ObservableObject {
         return """
         mkdir -p \(shellQuote("\(installRoot)/run")) \(shellQuote("\(installRoot)/logs"))
         if [ -S \(shellQuote(controlSocketPath)) ] && pgrep -f \(shellQuote(servicePattern)) >/dev/null 2>&1; then
+          chmod 777 \(shellQuote(hookSocketPath)) 2>/dev/null || true
           exit 0
         fi
         if [ ! -x \(shellQuote("\(installRoot)/bin/ping-island-bridge")) ] || [ ! -x \(shellQuote("\(installRoot)/bin/PingIslandBridge")) ]; then
@@ -1492,6 +1493,7 @@ final class RemoteConnectorManager: ObservableObject {
         nohup \(shellQuote("\(installRoot)/bin/ping-island-bridge")) --mode remote-agent-service --hook-socket \(shellQuote(hookSocketPath)) --control-socket \(shellQuote(controlSocketPath)) > \(shellQuote("\(installRoot)/logs/remote-agent.log")) 2>&1 &
         sleep 1
         if [ -S \(shellQuote(controlSocketPath)) ] && pgrep -f \(shellQuote(servicePattern)) >/dev/null 2>&1; then
+          chmod 777 \(shellQuote(hookSocketPath)) 2>/dev/null || true
           exit 0
         fi
         echo "Ping Island remote bridge failed to start" >&2
