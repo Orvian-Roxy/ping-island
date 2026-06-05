@@ -675,7 +675,13 @@ actor TelemetryService {
     private func recordUniqueTmuxSession(_ sessionID: String) -> Bool {
         guard insertDailyUniqueValue(sessionID, namespace: "telemetryDailyTmuxSessionIDs") else { return false }
         recordedTmuxSessionIDs.insert(sessionID)
+        trimTmuxSessionIDsIfNeeded()
         return true
+    }
+
+    private func trimTmuxSessionIDsIfNeeded() {
+        guard recordedTmuxSessionIDs.count > 500 else { return }
+        recordedTmuxSessionIDs.removeAll()
     }
 
     private func insertDailyUniqueValue(_ value: String, namespace: String) -> Bool {

@@ -36,6 +36,7 @@ actor CodexAppServerMonitor {
         let kind: PendingRequestKind
         let intervention: SessionIntervention
         let requestedPermissions: [String: Any]?
+        let createdAt: Date = Date()
     }
 
     private let logger = AppLogger.logger(category: "Codex")
@@ -851,10 +852,29 @@ actor CodexAppServerMonitor {
         }
     }
 
+    private static let pendingRequestTTL: TimeInterval = 5 * 60
+
+    private func pruneStalePendingRequests(now: Date = Date()) {
+        let staleThreadIds = pendingRequestsByThread.filter { now.timeIntervalSince($0.value.createdAt) > Self.pendingRequestTTL }.map(\.key)
+        for threadId in staleThreadIds {
+            logger.warning("Pruning stale Codex pending request thread=\(threadId, privacy: .public)")
+            pendingRequestsByThread.removeValue(forKey: threadId)
+        }
+    }
+
     private func ingestThreadList(_ response: [String: Any]) async {
         guard let data = response["data"] as? [[String: Any]] else { return }
         lastThreadDiagnostics = data.map(Self.makeThreadDiagnosticsSnapshot(from:))
         logger.info("Codex thread list received count=\(data.count, privacy: .public)")
+
+        pruneStalePendingRequests()
+
+        let activeThreadIds = Set(data.compactMap { $0["id"] as? String })
+        let staleApprovalModes = threadApprovalModes.keys.filter { !activeThreadIds.contains($0) }
+        for threadId in staleApprovalModes {
+            threadApprovalModes.removeValue(forKey: threadId)
+        }
+
         for thread in data {
             await ingestThread(thread)
         }

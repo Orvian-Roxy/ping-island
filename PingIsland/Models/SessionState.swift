@@ -1477,35 +1477,15 @@ struct SubagentState: Equatable, Sendable {
         }
     }
 
-    /// Add a subagent tool to a specific Task by ID
-    nonisolated mutating func addSubagentToolToTask(_ tool: SubagentToolCall, taskId: String) {
-        activeTasks[taskId]?.subagentTools.append(tool)
-    }
+    /// No-op: subagent tool tracking data is not consumed by any UI or logic.
+    /// Tool information is already available via session.chatItems.
+    nonisolated mutating func addSubagentToolToTask(_ tool: SubagentToolCall, taskId: String) {}
 
-    /// Set all subagent tools for a specific Task (used when updating from agent file)
-    nonisolated mutating func setSubagentTools(_ tools: [SubagentToolCall], for taskId: String) {
-        activeTasks[taskId]?.subagentTools = tools
-    }
+    nonisolated mutating func setSubagentTools(_ tools: [SubagentToolCall], for taskId: String) {}
 
-    /// Add a subagent tool to the most recent active Task
-    nonisolated mutating func addSubagentTool(_ tool: SubagentToolCall) {
-        // Find most recent active task (for parallel Task support)
-        guard let mostRecentTaskId = activeTasks.keys.max(by: {
-            (activeTasks[$0]?.startTime ?? .distantPast) < (activeTasks[$1]?.startTime ?? .distantPast)
-        }) else { return }
+    nonisolated mutating func addSubagentTool(_ tool: SubagentToolCall) {}
 
-        activeTasks[mostRecentTaskId]?.subagentTools.append(tool)
-    }
-
-    /// Update the status of a subagent tool across all active Tasks
-    nonisolated mutating func updateSubagentToolStatus(toolId: String, status: ToolStatus) {
-        for taskId in activeTasks.keys {
-            if let index = activeTasks[taskId]?.subagentTools.firstIndex(where: { $0.id == toolId }) {
-                activeTasks[taskId]?.subagentTools[index].status = status
-                return
-            }
-        }
-    }
+    nonisolated mutating func updateSubagentToolStatus(toolId: String, status: ToolStatus) {}
 }
 
 /// Context for an active Task tool
