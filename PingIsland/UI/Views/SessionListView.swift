@@ -110,7 +110,7 @@ struct SessionListView: View {
     }
 
     private var listContent: some View {
-        LazyVStack(spacing: 4) {
+        VStack(spacing: 4) {
             ForEach(sessionGroups) { group in
                 VStack(spacing: 0) {
                     InstanceRow(
@@ -252,12 +252,16 @@ struct SessionListView: View {
 
     private func archiveSession(_ session: SessionState) {
         selectSession(session)
-        sessionMonitor.archiveSession(sessionId: session.sessionId)
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+            sessionMonitor.archiveSession(sessionId: session.sessionId)
+        }
     }
 
     private func terminateSession(_ session: SessionState) {
         selectSession(session)
-        sessionMonitor.terminateNativeSession(sessionId: session.sessionId)
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+            sessionMonitor.terminateNativeSession(sessionId: session.sessionId)
+        }
     }
 
     private func selectSession(_ session: SessionState) {
@@ -745,7 +749,7 @@ struct InstanceRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: Self.avatarSpacing) {
             avatarView
-                .frame(maxHeight: .infinity, alignment: .center)
+                .padding(.top, Self.expandedVerticalPadding + 1)
 
             if isCodexSubagentCompactPresentation {
                 VStack(alignment: .leading, spacing: 0) {
