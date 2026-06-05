@@ -108,10 +108,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
         window.title = "Ping Island Settings"
         window.titleVisibility = .hidden
-        window.titlebarAppearsTransparent = false
+        window.titlebarAppearsTransparent = true
         window.isMovableByWindowBackground = false
         window.isOpaque = true
-        window.backgroundColor = .windowBackgroundColor
+        window.backgroundColor = NSColor(SettingsPanelTheme.sidebarBackground)
         window.hasShadow = true
         window.minSize = minimumContentSize
         window.maxSize = maximumContentSize

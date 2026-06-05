@@ -38,6 +38,7 @@ private struct SettingsPanelContentView: View {
 
                 detail
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .background(SettingsPanelTheme.contentBackground)
             }
             .padding(.top, contentTopInset)
             .padding(.horizontal, SettingsPanelMetrics.outerPadding)
@@ -52,7 +53,6 @@ private struct SettingsPanelContentView: View {
                 alignment: .topLeading
             )
         }
-        .background(panelBackgroundColor)
         .preferredColorScheme(.light)
         .environment(\.mascotAnimationsEnabled, arePreviewAnimationsActive)
         .onAppear {
@@ -340,7 +340,7 @@ private struct SettingsPanelContentView: View {
                 topTrailingRadius: 0,
                 style: .continuous
             )
-                .fill(SettingsPanelTheme.sidebarBackground)
+            .fill(SettingsPanelTheme.sidebarBackground)
         )
     }
 

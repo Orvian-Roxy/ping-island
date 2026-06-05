@@ -13,10 +13,10 @@ enum SettingsPanelTheme {
 
         static let headerWeight: Font.Weight = .medium
         static let sectionTitleWeight: Font.Weight = .medium
-        static let rowTitleWeight: Font.Weight = .medium
+        static let rowTitleWeight: Font.Weight = .regular
         static let rowSubtitleWeight: Font.Weight = .regular
-        static let controlWeight: Font.Weight = .medium
-        static let valueWeight: Font.Weight = .medium
+        static let controlWeight: Font.Weight = .regular
+        static let valueWeight: Font.Weight = .regular
     }
 
     enum Metrics {

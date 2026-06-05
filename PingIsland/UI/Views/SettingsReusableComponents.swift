@@ -62,11 +62,17 @@ struct SettingsCategoryLoadingView: View {
                     .tint(.white.opacity(0.82))
 
                 Text(verbatim: loadingTitle)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(
+                        size: SettingsPanelTheme.Typography.sectionTitleSize,
+                        weight: SettingsPanelTheme.Typography.sectionTitleWeight
+                    ))
                     .foregroundColor(SettingsPanelTheme.secondaryText)
 
                 Text(verbatim: loadingSubtitle)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(
+                        size: SettingsPanelTheme.Typography.rowTitleSize,
+                        weight: SettingsPanelTheme.Typography.rowTitleWeight
+                    ))
                     .foregroundColor(SettingsPanelTheme.secondaryText)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -463,7 +469,10 @@ struct SettingsStatusLine: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .center, spacing: 16) {
                     Text(appLocalized: title)
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(
+                            size: SettingsPanelTheme.Typography.rowTitleSize,
+                            weight: SettingsPanelTheme.Typography.rowTitleWeight
+                        ))
                         .foregroundColor(SettingsPanelTheme.primaryText)
 
                     Spacer(minLength: 12)
