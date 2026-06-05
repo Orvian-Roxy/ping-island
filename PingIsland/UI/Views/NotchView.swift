@@ -350,7 +350,7 @@ struct NotchView: View {
                     .frame(height: 1)
                     .padding(.horizontal, topCornerRadius)
             }
-            .shadow(color: Color.black.opacity(0.7), radius: 5)
+            .shadow(color: (isOpened || isHovering) ? Color.black.opacity(0.7) : .clear, radius: 5)
             .frame(
                 maxWidth: isOpened ? notchSize.width : nil,
                 maxHeight: isOpened ? notchSize.height : nil,

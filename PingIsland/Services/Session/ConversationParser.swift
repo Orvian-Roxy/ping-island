@@ -82,18 +82,18 @@ actor ConversationParser {
             return cached.info
         }
 
-        guard let data = fileManager.contents(atPath: sessionFile),
-              let content = String(data: data, encoding: .utf8) else {
-            return ConversationInfo(summary: nil, lastMessage: nil, lastMessageRole: nil, lastToolName: nil, firstUserMessage: nil, latestUserMessage: nil, lastUserMessageDate: nil)
-        }
-
-        let info = switch transcriptFormat {
+        let info: ConversationInfo
+        switch transcriptFormat {
         case .claudeLike:
-            parseContent(content)
+            info = parseContent(sessionFile)
         case .openClaw:
-            parseOpenClawContent(content)
+            guard let data = fileManager.contents(atPath: sessionFile),
+                  let content = String(data: data, encoding: .utf8) else {
+                return ConversationInfo(summary: nil, lastMessage: nil, lastMessageRole: nil, lastToolName: nil, firstUserMessage: nil, latestUserMessage: nil, lastUserMessageDate: nil)
+            }
+            info = parseOpenClawContent(content)
         case .codeBuddyHistory:
-            parseCodeBuddyHistory(filePath: sessionFile)
+            info = parseCodeBuddyHistory(filePath: sessionFile)
         }
         cache[sessionFile] = CachedInfo(modificationDate: modDate, info: info)
         evictCacheIfNeeded()
@@ -101,51 +101,56 @@ actor ConversationParser {
         return info
     }
 
-    /// Parse JSONL content
-    private func parseContent(_ content: String) -> ConversationInfo {
-        let lines = content.components(separatedBy: "\n").filter { !$0.isEmpty }
+    /// Parse JSONL content using streaming line-by-line reading.
+    /// Avoids loading the entire file into memory (was ~3x file size peak).
+    private func parseContent(_ filePath: String) -> ConversationInfo {
+        guard let handle = FileHandle(forReadingAtPath: filePath) else {
+            return ConversationInfo(summary: nil, lastMessage: nil, lastMessageRole: nil, lastToolName: nil, firstUserMessage: nil, latestUserMessage: nil, lastUserMessageDate: nil)
+        }
+        defer { try? handle.close() }
 
         var summary: String?
         var lastMessage: String?
         var lastMessageRole: String?
         var lastToolName: String?
         var firstUserMessage: String?
+        var latestUserMessage: String?
         var lastUserMessageDate: Date?
 
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
 
-        for line in lines {
-            guard let lineData = line.data(using: .utf8),
-                  let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] else {
-                continue
-            }
+        var remainder = Data()
+        let newline = Data([UInt8(ascii: "\n")])
 
-            let type = json["type"] as? String
-            let isMeta = json["isMeta"] as? Bool ?? false
+        while autoreleasepool(invoking: { () -> Bool in
+            let chunk = handle.readData(ofLength: 64 * 1024)
+            guard !chunk.isEmpty else { return false }
+            remainder.append(chunk)
 
-            if type == "user" && !isMeta {
-                if let message = json["message"] as? [String: Any],
-                   let msgContent = Self.firstDisplayText(in: message) {
-                    firstUserMessage = Self.truncateMessage(msgContent, maxLength: SessionState.Constants.maxFirstPromptLength)
-                    break
+            while let nlPos = remainder.range(of: newline) {
+                let lineData = remainder[remainder.startIndex ..< nlPos.lowerBound]
+                remainder = remainder.suffix(from: nlPos.upperBound)
+
+                guard !lineData.isEmpty,
+                      let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] else {
+                    continue
                 }
-            }
-        }
 
-        var foundLastUserMessage = false
-        for line in lines.reversed() {
-            guard let lineData = line.data(using: .utf8),
-                  let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any] else {
-                continue
-            }
+                let type = json["type"] as? String
+                let isMeta = json["isMeta"] as? Bool ?? false
 
-            let type = json["type"] as? String
+                // Forward scan: first user message
+                if firstUserMessage == nil && type == "user" && !isMeta {
+                    if let message = json["message"] as? [String: Any],
+                       let msgContent = Self.firstDisplayText(in: message) {
+                        firstUserMessage = Self.truncateMessage(msgContent, maxLength: SessionState.Constants.maxFirstPromptLength)
+                    }
+                }
 
-            if lastMessage == nil {
-                if type == "user" || type == "assistant" {
-                    let isMeta = json["isMeta"] as? Bool ?? false
-                    if !isMeta, let message = json["message"] as? [String: Any] {
+                // Overwrite strategy: last matching value wins
+                if !isMeta && (type == "user" || type == "assistant") {
+                    if let message = json["message"] as? [String: Any] {
                         for block in Self.contentBlocks(in: message).reversed() {
                             let blockType = block["type"] as? String
                             if blockType == "tool_use" {
@@ -167,43 +172,23 @@ actor ConversationParser {
                         }
                     }
                 }
-            }
 
-            if !foundLastUserMessage && type == "user" {
-                let isMeta = json["isMeta"] as? Bool ?? false
-                if !isMeta, let message = json["message"] as? [String: Any] {
-                    if Self.firstDisplayText(in: message) != nil {
+                if type == "user" && !isMeta {
+                    if let message = json["message"] as? [String: Any],
+                       let msgContent = Self.firstDisplayText(in: message) {
+                        latestUserMessage = Self.truncateMessage(msgContent, maxLength: SessionState.Constants.maxLatestMessageLength)
                         if let timestampStr = json["timestamp"] as? String {
                             lastUserMessageDate = formatter.date(from: timestampStr)
                         }
-                        foundLastUserMessage = true
                     }
                 }
-            }
 
-            if summary == nil, type == "summary", let summaryText = json["summary"] as? String {
-                summary = summaryText
+                if type == "summary", let summaryText = json["summary"] as? String {
+                    summary = summaryText
+                }
             }
-
-            if summary != nil && lastMessage != nil && foundLastUserMessage {
-                break
-            }
-        }
-
-        // Also extract latest user message from full parse
-        var latestUserMessage: String?
-        for line in lines.reversed() {
-            guard let lineData = line.data(using: .utf8),
-                  let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
-                  json["type"] as? String == "user",
-                  json["isMeta"] as? Bool != true,
-                  let message = json["message"] as? [String: Any],
-                  let msgContent = Self.firstDisplayText(in: message) else {
-                continue
-            }
-            latestUserMessage = Self.truncateMessage(msgContent, maxLength: SessionState.Constants.maxLatestMessageLength)
-            break
-        }
+            return true
+        }) {}
 
         return ConversationInfo(
             summary: summary,

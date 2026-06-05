@@ -1205,6 +1205,7 @@ class HookSocketServer {
 
     private var toolUseIdCache: [String: [String]] = [:]
     private let cacheLock = NSLock()
+    private static let maxCacheEntries = 200
     private var codexAuxiliaryHookFilter = CodexAuxiliaryHookFilter()
 
     private init() {}
@@ -1395,6 +1396,23 @@ class HookSocketServer {
         }
     }
 
+    private static let pendingPermissionTTL: TimeInterval = 5 * 60
+
+    private func pruneStalePendingPermissions(now: Date = Date()) {
+        permissionsLock.lock()
+        let stale = pendingPermissions.filter { _, pendings in
+            pendings.contains { now.timeIntervalSince($0.receivedAt) > Self.pendingPermissionTTL }
+        }
+        for (toolUseId, pendings) in stale {
+            for pending in pendings where now.timeIntervalSince(pending.receivedAt) > Self.pendingPermissionTTL {
+                logger.warning("Pruning stale permission for \(pending.sessionId.prefix(8), privacy: .public) tool:\(toolUseId.prefix(12), privacy: .public) age=\(Int(now.timeIntervalSince(pending.receivedAt)), privacy: .public)s")
+                close(pending.clientSocket)
+            }
+            pendingPermissions.removeValue(forKey: toolUseId)
+        }
+        permissionsLock.unlock()
+    }
+
     private func cleanupPendingPermissions(sessionId: String) {
         permissionsLock.lock()
         let matching = pendingPermissions.filter { _, pendings in
@@ -1495,6 +1513,9 @@ class HookSocketServer {
 
         cacheLock.lock()
         if toolUseIdCache[key] == nil {
+            if toolUseIdCache.count >= Self.maxCacheEntries {
+                evictOldestCacheEntries(keeping: 1)
+            }
             toolUseIdCache[key] = []
         }
         toolUseIdCache[key]?.append(toolUseId)
@@ -1523,6 +1544,25 @@ class HookSocketServer {
 
         logger.debug("Retrieved cached tool_use_id for \(event.sessionId.prefix(8), privacy: .public) tool:\(event.tool ?? "?", privacy: .public) id:\(toolUseId.prefix(12), privacy: .public)")
         return toolUseId
+    }
+
+    /// Evict oldest cache entries, keeping the most recent `keepCount` sessions.
+    private func evictOldestCacheEntries(keeping keepCount: Int) {
+        var sessions: [String: Date] = [:]
+        for key in toolUseIdCache.keys {
+            let sessionId = String(key.prefix(while: { $0 != ":" }))
+            if sessions[sessionId] == nil {
+                sessions[sessionId] = Date.distantPast
+            }
+        }
+        let sorted = sessions.keys.sorted()
+        let toRemove = sorted.dropLast(keepCount)
+        for sessionId in toRemove {
+            let keysToRemove = toolUseIdCache.keys.filter { $0.hasPrefix("\(sessionId):") }
+            for key in keysToRemove {
+                toolUseIdCache.removeValue(forKey: key)
+            }
+        }
     }
 
     private func cleanupCache(sessionId: String) {
@@ -1671,6 +1711,7 @@ class HookSocketServer {
 
         if event.event == "SessionEnd" {
             cleanupCache(sessionId: event.sessionId)
+            pruneStalePendingPermissions()
         }
 
         if expectsResponse {

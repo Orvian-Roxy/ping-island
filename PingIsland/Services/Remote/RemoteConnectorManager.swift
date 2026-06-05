@@ -632,6 +632,7 @@ final class RemoteConnectorManager: ObservableObject {
             )
 
             if payload.expectsResponse, let toolUseID = resolvedToolUseID {
+                pendingRequests.pruneStale()
                 pendingRequests.append(PendingRemoteRequest(
                     endpointID: endpointID,
                     requestID: payload.requestID,
@@ -1648,10 +1649,19 @@ struct PendingRemoteRequest: Equatable {
     let endpointID: UUID
     let requestID: UUID
     let sessionID: String
+    let createdAt: Date
+
+    init(endpointID: UUID, requestID: UUID, sessionID: String, createdAt: Date = Date()) {
+        self.endpointID = endpointID
+        self.requestID = requestID
+        self.sessionID = sessionID
+        self.createdAt = createdAt
+    }
 }
 
 struct RemotePendingRequestStore {
     private var requestsByToolUseID: [String: [PendingRemoteRequest]] = [:]
+    private static let ttl: TimeInterval = 5 * 60
 
     mutating func append(_ request: PendingRemoteRequest, for toolUseID: String) {
         requestsByToolUseID[toolUseID, default: []].append(request)
@@ -1670,6 +1680,15 @@ struct RemotePendingRequestStore {
             let remainingRequests = entry.value.filter { $0.endpointID != endpointID }
             if !remainingRequests.isEmpty {
                 partialResult[entry.key] = remainingRequests
+            }
+        }
+    }
+
+    mutating func pruneStale(now: Date = Date()) {
+        requestsByToolUseID = requestsByToolUseID.reduce(into: [:]) { partialResult, entry in
+            let fresh = entry.value.filter { now.timeIntervalSince($0.createdAt) < Self.ttl }
+            if !fresh.isEmpty {
+                partialResult[entry.key] = fresh
             }
         }
     }
@@ -1756,6 +1775,7 @@ enum RemoteConnectorError: LocalizedError {
     case unsupportedRemotePlatform(String)
     case remoteBridgeDownloadFailed(String)
     case sshFailure(String)
+    case bufferOverflow
 
     var errorDescription: String? {
         switch self {
@@ -1771,6 +1791,8 @@ enum RemoteConnectorError: LocalizedError {
             return detail
         case .sshFailure(let detail):
             return detail
+        case .bufferOverflow:
+            return "远程桥接输出缓冲区溢出"
         }
     }
 }
@@ -1787,6 +1809,7 @@ private final class RemoteAttachConnector {
     private var stdinHandle: FileHandle?
     private var stdoutHandle: FileHandle?
     private var stdoutBuffer = Data()
+    private static let maxStdoutBufferSize = 1_048_576 // 1 MB
     private let disconnectLock = NSLock()
     private var didFinishDisconnect = false
     private var suppressDisconnectCallback = false
@@ -1895,6 +1918,11 @@ private final class RemoteAttachConnector {
                 return
             }
             stdoutBuffer.append(chunk)
+            if self.stdoutBuffer.count > Self.maxStdoutBufferSize {
+                Self.logger.error("stdoutBuffer overflow (\(self.stdoutBuffer.count) bytes), disconnecting endpoint=\(self.endpoint.id.uuidString, privacy: .public)")
+                self.stdoutBuffer.removeAll(keepingCapacity: false)
+                throw RemoteConnectorError.bufferOverflow
+            }
             try processBufferedMessages()
         } catch {
             Self.logger.error(
