@@ -45,6 +45,7 @@ struct SessionState: Equatable, Identifiable, Sendable {
         static let recentActivityGap: TimeInterval = 120
         static let maxFirstPromptLength = 200
         static let maxLatestMessageLength = 2000
+        static let maxPreviewTextLength = 500
     }
 
     // MARK: - Identity
@@ -79,6 +80,7 @@ struct SessionState: Equatable, Identifiable, Sendable {
     var latestHookMessage: String?
     var intervention: SessionIntervention?
     var pendingInterventions: [SessionIntervention]
+    static let maxPendingInterventions = 5
     var codexParentThreadId: String?
     var codexSubagentDepth: Int?
     var codexSubagentNickname: String?

@@ -170,6 +170,8 @@ actor ConversationParser {
 
     func qoderFallbackIntervention(sessionId: String) -> SessionIntervention? {
         guard let historyPath = Self.qoderConversationHistoryPath(sessionId: sessionId),
+              let attrs = try? FileManager.default.attributesOfItem(atPath: historyPath),
+              let fileSize = attrs[.size] as? Int, fileSize < 5_000_000,
               let content = try? String(contentsOfFile: historyPath, encoding: .utf8) else {
             return nil
         }
@@ -184,6 +186,8 @@ actor ConversationParser {
     ) -> QoderSubagentPresentation? {
         let sessionFile = Self.sessionFilePath(sessionId: sessionId, cwd: cwd, explicitFilePath: explicitFilePath)
         guard Self.transcriptFormat(for: sessionFile) == .claudeLike,
+              let attrs = try? FileManager.default.attributesOfItem(atPath: sessionFile),
+              let fileSize = attrs[.size] as? Int, fileSize < 5_000_000,
               let content = try? String(contentsOfFile: sessionFile, encoding: .utf8) else {
             return nil
         }
@@ -200,6 +204,8 @@ actor ConversationParser {
     ) -> SessionIntervention? {
         let sessionFile = Self.sessionFilePath(sessionId: sessionId, cwd: cwd, explicitFilePath: explicitFilePath)
         guard Self.transcriptFormat(for: sessionFile) == .claudeLike,
+              let attrs = try? FileManager.default.attributesOfItem(atPath: sessionFile),
+              let fileSize = attrs[.size] as? Int, fileSize < 5_000_000,
               let content = try? String(contentsOfFile: sessionFile, encoding: .utf8) else {
             return nil
         }
@@ -687,6 +693,8 @@ extension ConversationParser {
         let agentFile = NSHomeDirectory() + "/.claude/projects/" + projectDir + "/agent-" + agentId + ".jsonl"
 
         guard FileManager.default.fileExists(atPath: agentFile),
+              let attrs = try? FileManager.default.attributesOfItem(atPath: agentFile),
+              let fileSize = attrs[.size] as? Int, fileSize < 2_000_000,
               let content = try? String(contentsOfFile: agentFile, encoding: .utf8) else {
             return []
         }
@@ -695,7 +703,9 @@ extension ConversationParser {
         var seenToolIds: Set<String> = []
         var completedToolIds: Set<String> = []
 
-        for line in content.components(separatedBy: "\n") where !line.isEmpty {
+        let lines = content.components(separatedBy: "\n")
+
+        for line in lines where !line.isEmpty {
             if line.contains("\"tool_result\""),
                let lineData = line.data(using: .utf8),
                let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
@@ -710,7 +720,7 @@ extension ConversationParser {
             }
         }
 
-        for line in content.components(separatedBy: "\n") where !line.isEmpty {
+        for line in lines where !line.isEmpty {
             guard line.contains("\"tool_use\""),
                   let lineData = line.data(using: .utf8),
                   let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],

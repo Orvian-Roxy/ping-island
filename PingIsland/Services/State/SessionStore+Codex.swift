@@ -66,7 +66,7 @@ extension SessionStore {
             session.sessionName = name
         }
         if let preview, !preview.isEmpty {
-            session.previewText = preview
+            session.previewText = String(preview.prefix(SessionState.Constants.maxPreviewTextLength))
         }
         let shouldPreserveExternalIntervention = shouldPreserveExternalCodexIntervention(
             current: session.intervention,
@@ -133,7 +133,7 @@ extension SessionStore {
                 previewMetadata = reason
             }
             if !previewMetadata.isEmpty {
-                session.previewText = previewMetadata
+                session.previewText = String(previewMetadata.prefix(SessionState.Constants.maxPreviewTextLength))
             }
         }
 

@@ -889,6 +889,9 @@ extension SessionStore {
             session.pendingInterventions[index] = intervention
         } else {
             session.pendingInterventions.append(intervention)
+            if session.pendingInterventions.count > SessionState.maxPendingInterventions {
+                session.pendingInterventions.removeFirst(session.pendingInterventions.count - SessionState.maxPendingInterventions)
+            }
         }
 
         if let current = session.intervention,
