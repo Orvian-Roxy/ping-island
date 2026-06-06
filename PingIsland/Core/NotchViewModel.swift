@@ -603,18 +603,54 @@ class NotchViewModel: ObservableObject {
 
     // MARK: - Actions
 
-    func notchOpen(reason: NotchOpenReason = .unknown) {
+    func notchOpen(reason: NotchOpenReason = .unknown, sessionInstances: [SessionState] = []) {
         if reason == .notification && shouldSuppressAutomaticPresentation {
             return
         }
 
         openReason = reason
+        if case .instances = contentType {
+            openedMeasuredHeight = Self.estimateOpenedPanelHeight(
+                sessionInstances: sessionInstances,
+                closedHeight: closedHeight
+            )
+        }
         withAnimation(.spring(response: 0.42, dampingFraction: 0.8, blendDuration: 0)) {
             status = .opened
         }
-        if case .instances = contentType {
-            openedMeasuredHeight = nil
+    }
+
+    static func estimateOpenedPanelHeight(
+        sessionInstances: [SessionState],
+        closedHeight: CGFloat
+    ) -> CGFloat {
+        // Spacing from SessionListView.listContent VStack(spacing: 4) + padding(.vertical, 4)
+        let listSpacing: CGFloat = 4
+        let listVerticalPadding: CGFloat = 4
+        // Padding from NotchView: .padding([.horizontal, .bottom], isOpened ? 12 : 0)
+        let outerPadding: CGFloat = 12
+
+        let count = max(sessionInstances.count, 1)
+        let contentHeight = sessionInstances.reduce(CGFloat(0)) { partial, session in
+            partial + Self.estimatedRowHeight(for: session)
+        } + CGFloat(max(0, count - 1)) * listSpacing + listVerticalPadding * 2
+
+        return closedHeight + contentHeight + outerPadding
+    }
+
+    /// Per-row height estimate based on session state.
+    /// Mirrors DetachedIslandPanelView.sessionListRowHeight with docked adjustments.
+    private static func estimatedRowHeight(for session: SessionState) -> CGFloat {
+        if session.needsQuestionResponse || session.needsApprovalResponse || session.needsManualAttention {
+            return 80
         }
+        if session.phase.isActive {
+            return 68
+        }
+        if session.shouldUseMinimalCompactPresentation || session.usesTitleOnlySubagentPresentation {
+            return 42
+        }
+        return 52
     }
 
     func notchClose() {
@@ -681,19 +717,19 @@ class NotchViewModel: ObservableObject {
 
     /// Surface manual-attention content through the route resolver.
     /// Approval cards should take priority over the underlying session detail view.
-    func presentNotificationAttention() {
+    func presentNotificationAttention(sessionInstances: [SessionState] = []) {
         contentType = .instances
         openedMeasuredHeight = nil
-        notchOpen(reason: .notification)
+        notchOpen(reason: .notification, sessionInstances: sessionInstances)
     }
 
-    func presentSessionList(reason: NotchOpenReason = .click) {
+    func presentSessionList(reason: NotchOpenReason = .click, sessionInstances: [SessionState] = []) {
         contentType = .instances
         openedMeasuredHeight = nil
-        notchOpen(reason: reason)
+        notchOpen(reason: reason, sessionInstances: sessionInstances)
     }
 
-    func toggleSessionList(reason: NotchOpenReason = .click) {
+    func toggleSessionList(reason: NotchOpenReason = .click, sessionInstances: [SessionState] = []) {
         if status == .opened,
            reason == .click,
            openReason == .click,
@@ -702,7 +738,7 @@ class NotchViewModel: ObservableObject {
             return
         }
 
-        presentSessionList(reason: reason)
+        presentSessionList(reason: reason, sessionInstances: sessionInstances)
     }
 
     func updateOpenedMeasuredHeight(_ height: CGFloat?) {

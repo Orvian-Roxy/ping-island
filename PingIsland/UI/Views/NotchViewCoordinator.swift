@@ -296,7 +296,7 @@ final class NotchViewCoordinator: ObservableObject {
         if !newPendingIds.isEmpty &&
            viewModel.status == .closed &&
            !shouldSuppressAutoOpen {
-            viewModel.notchOpen(reason: .notification)
+            viewModel.notchOpen(reason: .notification, sessionInstances: sessionMonitor?.instances ?? [])
         }
 
         previousPendingIds = currentIds
@@ -394,7 +394,7 @@ final class NotchViewCoordinator: ObservableObject {
         guard AppSettings.isNotificationMuteActive(until: mutedUntil) else { return }
         clearCompletionNotifications(keepPanelOpen: true)
         if viewModel.openReason == .notification {
-            viewModel.presentSessionList(reason: .notification)
+            viewModel.presentSessionList(reason: .notification, sessionInstances: sessionMonitor?.instances ?? [])
         }
     }
 
@@ -477,11 +477,11 @@ final class NotchViewCoordinator: ObservableObject {
         }
 
         if targetSession.needsApprovalResponse || targetSession.needsQuestionResponse {
-            viewModel.presentNotificationAttention()
+            viewModel.presentNotificationAttention(sessionInstances: instances)
             return
         }
 
-        viewModel.presentNotificationAttention()
+        viewModel.presentNotificationAttention(sessionInstances: instances)
     }
 
     // MARK: - Waiting For Input
@@ -649,7 +649,7 @@ final class NotchViewCoordinator: ObservableObject {
         activeCompletionNotification = nextNotification
 
         if viewModel.status != .opened || viewModel.openReason != .notification {
-            viewModel.notchOpen(reason: .notification)
+            viewModel.notchOpen(reason: .notification, sessionInstances: sessionMonitor?.instances ?? [])
         }
     }
 
@@ -705,9 +705,9 @@ final class NotchViewCoordinator: ObservableObject {
     // MARK: - Shortcut Actions
 
     private func handleOpenSessionListShortcut() {
-        guard let viewModel else { return }
+        guard let viewModel, let sessionMonitor else { return }
         NSApp.activate(ignoringOtherApps: true)
-        viewModel.toggleSessionList(reason: .click)
+        viewModel.toggleSessionList(reason: .click, sessionInstances: sessionMonitor.instances)
     }
 
     private func closeDockedNotchForHookWalkthroughDemo() {
@@ -841,7 +841,7 @@ final class NotchViewCoordinator: ObservableObject {
             AppSettings.muteReminderNotifications(for: Self.temporaryReminderMuteDuration)
             clearCompletionNotifications(keepPanelOpen: true)
             if viewModel.openReason == .notification {
-                viewModel.presentSessionList(reason: .notification)
+                viewModel.presentSessionList(reason: .notification, sessionInstances: sessionMonitor?.instances ?? [])
             }
         }
     }

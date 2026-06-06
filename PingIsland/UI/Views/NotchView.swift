@@ -383,7 +383,7 @@ struct NotchView: View {
             }
             .onTapGesture {
                 if !isOpened {
-                    viewModel.notchOpen(reason: .click)
+                    viewModel.notchOpen(reason: .click, sessionInstances: sessionMonitor.instances)
                 }
             }
     }
