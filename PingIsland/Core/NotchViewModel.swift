@@ -430,8 +430,6 @@ class NotchViewModel: ObservableObject {
         case .closed, .popping:
             if detachmentTriggerScreenRect.contains(location) {
                 beginDockedDetachmentTracking(source: .closed, startLocation: location)
-            } else if isPointInHoverTrigger(location) {
-                notchOpen(reason: .click)
             }
         }
     }
