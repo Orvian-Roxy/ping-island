@@ -454,12 +454,14 @@ struct NotchView: View {
                     .frame(width: sideWidth)
                     .opacity(viewModel.status == .opened || !showsClosedLeadingIcon ? 0 : 1)
 
-                    // Center content
-                    if viewModel.status == .opened {
-                        openedHeaderContent
-                    } else {
+                    // Center content - overlay both, fade between them.
+                    ZStack {
                         closedCenterContent
+                            .opacity(viewModel.status == .opened ? 0 : 1)
+                        openedHeaderContent
+                            .opacity(viewModel.status == .opened ? 1 : 0)
                     }
+                    .frame(maxWidth: .infinity)
 
                     // Right side - fades out when opened.
                     ZStack {
