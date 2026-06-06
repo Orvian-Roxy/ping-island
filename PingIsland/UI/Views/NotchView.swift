@@ -366,7 +366,6 @@ struct NotchView: View {
                 alignment: .top
             )
             .scaleEffect(x: hasMaskExpanded ? 1 : 0.333, y: 1, anchor: .center)
-            .animation(viewModel.closedNotchResizeAnimation, value: viewModel.status)
             .animation(viewModel.closedNotchResizeAnimation, value: closedNotchSize)
             .animation(.smooth, value: showClosedActivity)
             .animation(.spring(response: 0.3, dampingFraction: 0.5), value: coordinator.isBouncing)
