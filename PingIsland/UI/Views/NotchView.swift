@@ -58,43 +58,88 @@ struct NotchView: View {
     private var petIconSize: CGFloat { 31 }
     private var openedPetIconSize: CGFloat { 40 }
 
-    /// Whether any tracked session is currently processing or compacting
-    private var isAnyProcessing: Bool {
-        sessionMonitor.instances.contains { $0.phase == .processing || $0.phase == .compacting }
-    }
+    /// Pre-computed summary of session state in a single pass.
+    private struct SessionSummary {
+        let isAnyProcessing: Bool
+        let hasPendingPermission: Bool
+        let hasHumanIntervention: Bool
+        let hasManualAttentionIndicator: Bool
+        let activeSessions: [SessionState]
+        let activeSessionCount: Int
+        let hasActiveSession: Bool
+        let representativeSession: SessionState?
+        let latestHookMessageSession: SessionState?
 
-    /// Whether any tracked session has a pending permission request
-    private var hasPendingPermission: Bool {
-        sessionMonitor.instances.contains { $0.needsApprovalResponse }
-    }
+        init(instances: [SessionState]) {
+            var isProcessing = false
+            var hasPermission = false
+            var hasIntervention = false
+            var active: [SessionState] = []
+            var attentionCount = 0
+            var hasActive = false
+            var bestRepresentative: SessionState?
+            var bestHook: SessionState?
 
-    /// Whether any session needs explicit human intervention (for example multi-choice questions).
-    private var hasHumanIntervention: Bool {
-        sessionMonitor.instances.contains {
-            $0.phase == .waitingForInput && $0.intervention != nil
+            for session in instances {
+                if session.phase == .processing || session.phase == .compacting {
+                    isProcessing = true
+                }
+                if session.needsApprovalResponse {
+                    hasPermission = true
+                }
+                if session.phase == .waitingForInput && session.intervention != nil {
+                    hasIntervention = true
+                }
+                if session.phase.isActive {
+                    active.append(session)
+                    hasActive = true
+                }
+                if session.phase.isActive || session.phase.needsAttention {
+                    attentionCount += 1
+                }
+                if (session.phase.isActive || session.phase.needsAttention) && session.compactHookMessage != nil {
+                    if bestHook == nil || session.lastActivity > (bestHook?.lastActivity ?? .distantPast) {
+                        bestHook = session
+                    }
+                }
+            }
+
+            // Representative: active (sorted by lastActivity) > attention > latest
+            if let activeBest = active.max(by: { $0.lastActivity < $1.lastActivity }) {
+                bestRepresentative = activeBest
+            } else {
+                let attentionSessions = instances.filter { $0.needsManualAttention }
+                if let attentionBest = attentionSessions.max(by: {
+                    ($0.attentionRequestedAt ?? $0.lastActivity) < ($1.attentionRequestedAt ?? $1.lastActivity)
+                }) {
+                    bestRepresentative = attentionBest
+                } else {
+                    bestRepresentative = instances.max(by: { $0.lastActivity < $1.lastActivity })
+                }
+            }
+
+            self.isAnyProcessing = isProcessing
+            self.hasPendingPermission = hasPermission
+            self.hasHumanIntervention = hasIntervention
+            self.hasManualAttentionIndicator = hasPermission || hasIntervention
+            self.activeSessions = active
+            self.activeSessionCount = attentionCount
+            self.hasActiveSession = hasActive
+            self.representativeSession = bestRepresentative
+            self.latestHookMessageSession = bestHook
         }
     }
 
-    /// Whether any session requires a user decision right now.
-    private var hasManualAttentionIndicator: Bool {
-        sessionMonitor.instances.contains {
-            $0.needsApprovalResponse || $0.intervention != nil
-        }
+    private var sessionSummary: SessionSummary {
+        SessionSummary(instances: sessionMonitor.instances)
     }
 
-    private var activeSessions: [SessionState] {
-        sessionMonitor.instances.filter(\.phase.isActive)
-    }
-
-    private var countedClosedSessions: [SessionState] {
-        sessionMonitor.instances.filter { session in
-            session.phase.isActive || session.phase.needsAttention
-        }
-    }
-
-    private var activeSessionCount: Int {
-        countedClosedSessions.count
-    }
+    private var isAnyProcessing: Bool { sessionSummary.isAnyProcessing }
+    private var hasPendingPermission: Bool { sessionSummary.hasPendingPermission }
+    private var hasHumanIntervention: Bool { sessionSummary.hasHumanIntervention }
+    private var hasManualAttentionIndicator: Bool { sessionSummary.hasManualAttentionIndicator }
+    private var activeSessions: [SessionState] { sessionSummary.activeSessions }
+    private var activeSessionCount: Int { sessionSummary.activeSessionCount }
 
     private var usageSummaryProviders: [UsageSummaryProvider] {
         UsageSummaryPresenter.providers(
@@ -150,15 +195,8 @@ struct NotchView: View {
             && coordinator.activeCompletionNotification == nil
     }
 
-    /// Most recently active live session that has a hook message we can surface in the compact notch.
-    private var latestHookMessageSession: SessionState? {
-        latestHookMessageSession(from: sessionMonitor.instances)
-    }
-
-    /// Whether any session is actively processing.
-    private var hasActiveSession: Bool {
-        sessionMonitor.instances.contains { $0.phase.isActive }
-    }
+    private var latestHookMessageSession: SessionState? { sessionSummary.latestHookMessageSession }
+    private var hasActiveSession: Bool { sessionSummary.hasActiveSession }
 
     /// Whether any tracked session completed and is ready for the user to continue.
     private var hasCompletedReadyState: Bool {
@@ -176,25 +214,7 @@ struct NotchView: View {
     }
 
     private var representativeClosedSession: SessionState? {
-        // Active sessions (processing/compacting) take priority
-        if let active = sessionMonitor.instances
-            .filter({ $0.phase.isActive })
-            .sorted(by: { $0.lastActivity > $1.lastActivity })
-            .first {
-            return active
-        }
-
-        // Then attention-needing sessions (waitingForInput/Approval with intervention)
-        if let attention = sessionMonitor.instances
-            .filter({ $0.needsManualAttention })
-            .sorted(by: { ($0.attentionRequestedAt ?? $0.lastActivity) > ($1.attentionRequestedAt ?? $1.lastActivity) })
-            .first {
-            return attention
-        }
-
-        return sessionMonitor.instances
-            .sorted(by: { $0.lastActivity > $1.lastActivity })
-            .first
+        sessionSummary.representativeSession
     }
 
     private var preferredShortcutSession: SessionState? {
@@ -239,12 +259,16 @@ struct NotchView: View {
         IslandMascotResolver.sourceSession(from: instances)
     }
 
-    private func formattedTemporaryMuteTime(_ date: Date) -> String {
+    private static let muteTimeFormatter: DateFormatter = {
         let formatter = DateFormatter()
-        formatter.locale = settings.locale
         formatter.timeStyle = .short
         formatter.dateStyle = .none
-        return formatter.string(from: date)
+        return formatter
+    }()
+
+    private func formattedTemporaryMuteTime(_ date: Date) -> String {
+        Self.muteTimeFormatter.locale = settings.locale
+        return Self.muteTimeFormatter.string(from: date)
     }
 
     // MARK: - Sizing
