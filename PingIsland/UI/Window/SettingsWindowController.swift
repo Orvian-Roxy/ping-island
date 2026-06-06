@@ -228,6 +228,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         showWindow(nil)
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
+        // Prevent automatic focus ring on first focusable element
+        window.makeFirstResponder(nil)
         (window as? SettingsPanelWindow)?.scheduleTrafficLightLayoutRefresh()
         publishVisibilityDidChange(isVisible: true)
     }
