@@ -403,6 +403,7 @@ private struct SettingsPanelContentView: View {
                     )
                 }
             }
+            .drawingGroup()
             .padding(.horizontal, SettingsPanelMetrics.detailHorizontalPadding)
             .padding(.top, SettingsPanelMetrics.detailTopPadding)
             .padding(.bottom, SettingsPanelMetrics.detailBottomPadding)
