@@ -32,10 +32,6 @@ struct IslandOpenedContentView: View {
         )
     }
 
-    private var hoverPreviewSessions: [SessionState] {
-        IslandExpandedRouteResolver.activePreviewSessions(from: sessionMonitor.instances)
-    }
-
     @ViewBuilder
     private var routeContent: some View {
         switch route {
@@ -45,13 +41,6 @@ struct IslandOpenedContentView: View {
                 viewModel: viewModel,
                 enableKeyboardNavigation: surface == .docked,
                 highlightedSessionStableID: highlightedSessionStableID
-            )
-        case .hoverDashboard:
-            SessionHoverDashboardView(
-                sessions: hoverPreviewSessions,
-                sessionMonitor: sessionMonitor,
-                density: surface == .floating ? .detachedCompact : .regular,
-                onQuestionInteractionStateChanged: { viewModel.setInlineTextInputActive($0) }
             )
         case .attentionNotification(let session):
             SessionAttentionNotificationView(
@@ -80,14 +69,6 @@ struct IslandOpenedContentView: View {
                         value: geometry.size.height
                     )
                 }
-            )
-        case .chat(let session):
-            // Chat view removed — show session list instead
-            SessionListView(
-                sessionMonitor: sessionMonitor,
-                viewModel: viewModel,
-                enableKeyboardNavigation: surface == .docked,
-                highlightedSessionStableID: highlightedSessionStableID
             )
         }
     }

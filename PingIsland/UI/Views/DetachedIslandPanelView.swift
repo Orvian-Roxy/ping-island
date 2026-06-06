@@ -252,12 +252,6 @@ enum DetachedIslandContentModel {
                 max(96, estimatedHeight + additionalFooterHeight)
             )
             return CGSize(width: width, height: height)
-        case .hoverDashboard:
-            let width = min(widthLimit, 392)
-            let visibleCount = max(min(IslandExpandedRouteResolver.activePreviewSessions(from: sessions).count, 3), 1)
-            let estimatedHeight = 18 + (CGFloat(visibleCount) * 94)
-            let height = min(viewModel.screenRect.height - 160, max(120, estimatedHeight))
-            return CGSize(width: width, height: height)
         case .attentionNotification(let session):
             let width = min(widthLimit, 392)
             let height: CGFloat
@@ -283,8 +277,6 @@ enum DetachedIslandContentModel {
                     max(DetachedIslandPanelMetrics.completionBubbleMinimumHeight, height)
                 )
             )
-        case .chat:
-            return viewModel.panelSize(for: .detached)
         }
     }
 

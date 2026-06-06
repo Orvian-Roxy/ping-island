@@ -77,35 +77,7 @@ struct IslandDetachedContentResolver {
         contentType: NotchContentType,
         sessions: [SessionState]
     ) -> NotchContentType {
-        guard shouldNormalizeContent(
-            status: status,
-            openReason: openReason
-        ) else {
-            return contentType
-        }
-
-        guard let preferredSession = preferredSession(from: sessions) else {
-            return .instances
-        }
-
-        return .chat(preferredSession)
-    }
-
-    static func preferredSession(from sessions: [SessionState]) -> SessionState? {
-        if let attention = sessions
-            .filter(\.needsManualAttention)
-            .sorted(by: { ($0.attentionRequestedAt ?? $0.lastActivity) > ($1.attentionRequestedAt ?? $1.lastActivity) })
-            .first {
-            return attention
-        }
-
-        if let active = sessions.filter({ $0.phase.isActive })
-            .sorted(by: { $0.lastActivity > $1.lastActivity })
-            .first {
-            return active
-        }
-
-        return nil
+        return .instances
     }
 
     private static func shouldNormalizeContent(

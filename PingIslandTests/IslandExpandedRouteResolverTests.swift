@@ -36,7 +36,7 @@ final class IslandExpandedRouteResolverTests: XCTestCase {
         XCTAssertEqual(route, .attentionNotification(attention))
     }
 
-    func testHoverWithoutManualAttentionResolvesToHoverDashboard() {
+    func testHoverWithoutManualAttentionResolvesToSessionList() {
         let route = IslandExpandedRouteResolver.resolve(
             surface: .docked,
             trigger: .hover,
@@ -44,7 +44,7 @@ final class IslandExpandedRouteResolverTests: XCTestCase {
             sessions: [makeSession(id: "active", phase: .processing)]
         )
 
-        XCTAssertEqual(route, .hoverDashboard)
+        XCTAssertEqual(route, .sessionList)
     }
 
     func testHoverWithManualAttentionResolvesToAttentionNotification() {
@@ -106,8 +106,8 @@ final class IslandExpandedRouteResolverTests: XCTestCase {
         XCTAssertEqual(route, .attentionNotification(attention))
     }
 
-    func testNotificationAttentionOverridesPreviouslyOpenChat() {
-        let staleChat = makeSession(id: "stale-chat", phase: .processing)
+    func testNotificationAttentionOverridesSessionList() {
+        let session = makeSession(id: "active", phase: .processing)
         let attention = makeSession(
             id: "question",
             phase: .waitingForInput,
@@ -121,8 +121,8 @@ final class IslandExpandedRouteResolverTests: XCTestCase {
         let route = IslandExpandedRouteResolver.resolve(
             surface: .docked,
             trigger: .notification,
-            contentType: .chat(staleChat),
-            sessions: [staleChat, attention]
+            contentType: .instances,
+            sessions: [session, attention]
         )
 
         XCTAssertEqual(route, .attentionNotification(attention))

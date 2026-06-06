@@ -5,50 +5,6 @@ import XCTest
 @testable import Ping_Island
 
 final class NotchViewModelTests: XCTestCase {
-    func testPresentNotificationChatOpensClosedNotchAndShowsTargetSession() async {
-        await MainActor.run {
-            let viewModel = makeViewModel()
-            let session = makeSession(id: "approval-session")
-
-            viewModel.presentNotificationChat(for: session)
-
-            XCTAssertEqual(viewModel.status, .opened)
-            XCTAssertEqual(viewModel.openReason, .notification)
-            XCTAssertEqual(viewModel.contentType, .chat(session))
-        }
-    }
-
-    func testPresentNotificationChatKeepsOpenedNotchExpandedWhileSwitchingSessions() async {
-        await MainActor.run {
-            let viewModel = makeViewModel()
-            let originalSession = makeSession(id: "original-session")
-            let refreshedSession = makeSession(id: "refreshed-session")
-
-            viewModel.notchOpen(reason: .notification)
-            viewModel.showChat(for: originalSession)
-
-            viewModel.presentNotificationChat(for: refreshedSession)
-
-            XCTAssertEqual(viewModel.status, .opened)
-            XCTAssertEqual(viewModel.openReason, .notification)
-            XCTAssertEqual(viewModel.contentType, .chat(refreshedSession))
-        }
-    }
-
-    func testPresentNotificationAttentionClearsChatSoApprovalCardCanRouteFirst() async {
-        await MainActor.run {
-            let viewModel = makeViewModel()
-            let session = makeSession(id: "approval-session")
-
-            viewModel.presentChat(for: session)
-            viewModel.presentNotificationAttention()
-
-            XCTAssertEqual(viewModel.status, .opened)
-            XCTAssertEqual(viewModel.openReason, .notification)
-            XCTAssertEqual(viewModel.contentType, .instances)
-        }
-    }
-
     func testClosingNotchClearsInlineTextInputState() async {
         await MainActor.run {
             let viewModel = makeViewModel()
@@ -61,12 +17,10 @@ final class NotchViewModelTests: XCTestCase {
         }
     }
 
-    func testPresentSessionListClearsSavedChatAndOpensManualList() async {
+    func testPresentSessionListOpensManualList() async {
         await MainActor.run {
             let viewModel = makeViewModel()
-            let session = makeSession(id: "chat-session")
 
-            viewModel.showChat(for: session)
             viewModel.presentSessionList(reason: .click)
 
             XCTAssertEqual(viewModel.status, .opened)
@@ -145,34 +99,6 @@ final class NotchViewModelTests: XCTestCase {
             XCTAssertEqual(viewModel.closedSize, CGSize(width: 398, height: 42))
             XCTAssertNil(viewModel.openedMeasuredHeight)
             XCTAssertEqual(viewModel.openedSize.width, 520)
-        }
-    }
-
-    func testPresentChatOpensClickedNotchAndShowsTargetSession() async {
-        await MainActor.run {
-            let viewModel = makeViewModel()
-            let session = makeSession(id: "focus-session")
-
-            viewModel.presentChat(for: session, reason: .click)
-
-            XCTAssertEqual(viewModel.status, .opened)
-            XCTAssertEqual(viewModel.openReason, .click)
-            XCTAssertEqual(viewModel.contentType, .chat(session))
-        }
-    }
-
-    func testClosingDetailViewResetsToSessionListForNextManualOpen() async {
-        await MainActor.run {
-            let viewModel = makeViewModel()
-            let session = makeSession(id: "focus-session")
-
-            viewModel.presentChat(for: session, reason: .click)
-            viewModel.notchClose()
-            viewModel.notchOpen(reason: .click)
-
-            XCTAssertEqual(viewModel.status, .opened)
-            XCTAssertEqual(viewModel.openReason, .click)
-            XCTAssertEqual(viewModel.contentType, .instances)
         }
     }
 
@@ -323,19 +249,6 @@ final class NotchViewModelTests: XCTestCase {
         }
     }
 
-    func testToggleChatClosesWhenSameSessionIsAlreadyVisible() async {
-        await MainActor.run {
-            let viewModel = makeViewModel()
-            let session = makeSession(id: "focus-session")
-
-            viewModel.presentChat(for: session, reason: .click)
-            viewModel.toggleChat(for: session, reason: .click)
-
-            XCTAssertEqual(viewModel.status, .closed)
-            XCTAssertEqual(viewModel.contentType, .instances)
-        }
-    }
-
     func testToggleSessionListClosesManualListWhenAlreadyOpen() async {
         await MainActor.run {
             let viewModel = makeViewModel()
@@ -449,9 +362,8 @@ final class NotchViewModelTests: XCTestCase {
     func testDetachedSizeShrinksComparedToDockedOpenedSize() async {
         await MainActor.run {
             let viewModel = makeViewModel()
-            let session = makeSession(id: "chat-size")
 
-            viewModel.presentChat(for: session, reason: .click)
+            viewModel.presentSessionList(reason: .click)
 
             XCTAssertLessThan(viewModel.detachedSize.width, viewModel.openedSize.width)
             XCTAssertLessThan(viewModel.detachedSize.height, viewModel.openedSize.height)
@@ -461,9 +373,8 @@ final class NotchViewModelTests: XCTestCase {
     func testBeginDetachedPresentationStartsInCompactInstancesMode() async {
         await MainActor.run {
             let viewModel = makeViewModel()
-            let session = makeSession(id: "preserved-chat")
 
-            viewModel.beginDetachedPresentation(contentType: .chat(session))
+            viewModel.beginDetachedPresentation(contentType: .instances)
 
             XCTAssertEqual(viewModel.presentationMode, .detached)
             XCTAssertEqual(viewModel.detachedDisplayMode, .compact)
@@ -522,7 +433,7 @@ final class NotchViewModelTests: XCTestCase {
         }
     }
 
-    func testDetachedContentResolverPrefersAttentionThenActivity() {
+    func testDetachedContentResolverAlwaysReturnsInstances() {
         let now = Date()
         let active = SessionState(
             sessionId: "active",
@@ -544,24 +455,7 @@ final class NotchViewModelTests: XCTestCase {
             sessions: [active, attention]
         )
 
-        XCTAssertEqual(resolved, .chat(attention))
-    }
-
-    func testDetachedContentResolverNormalizesNotificationPreviewToStableDetail() {
-        let target = SessionState(
-            sessionId: "latest",
-            cwd: "/tmp/latest",
-            phase: .processing
-        )
-
-        let resolved = IslandDetachedContentResolver.resolve(
-            status: .opened,
-            openReason: .notification,
-            contentType: .instances,
-            sessions: [target]
-        )
-
-        XCTAssertEqual(resolved, .chat(target))
+        XCTAssertEqual(resolved, .instances)
     }
 
     func testIslandMascotResolverFallsBackToDefaultWhenOnlyIdleHistoryRemains() {
@@ -605,9 +499,8 @@ final class NotchViewModelTests: XCTestCase {
     func testRedockAfterDetachedRestoresClosedDockedStateAndResetsDetailSelection() async {
         await MainActor.run {
             let viewModel = makeViewModel()
-            let session = makeSession(id: "detached-chat")
 
-            viewModel.beginDetachedPresentation(contentType: .chat(session))
+            viewModel.beginDetachedPresentation(contentType: .instances)
             viewModel.redockAfterDetached()
 
             XCTAssertEqual(viewModel.presentationMode, .docked)

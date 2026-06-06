@@ -168,7 +168,7 @@ enum UsageSummaryPresenter {
         }
 
         switch route {
-        case .sessionList, .hoverDashboard, .chat:
+        case .sessionList:
             return true
         case .attentionNotification, .completionNotification:
             return false

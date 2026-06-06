@@ -14,10 +14,8 @@ enum IslandExpandedTrigger: Equatable {
 
 enum IslandExpandedRoute: Equatable {
     case sessionList
-    case hoverDashboard
     case attentionNotification(SessionState)
     case completionNotification(SessionCompletionNotification)
-    case chat(SessionState)
 }
 
 enum IslandExpandedRouteResolver {
@@ -40,10 +38,6 @@ enum IslandExpandedRouteResolver {
             break
         }
 
-        if case .chat(let session) = contentType {
-            return .chat(session)
-        }
-
         switch (surface, trigger) {
         case (.docked, .notification):
             if let session = highestPriorityAttentionSession(from: sessions) {
@@ -57,7 +51,7 @@ enum IslandExpandedRouteResolver {
             if let session = highestPriorityAttentionSession(from: sessions) {
                 return .attentionNotification(session)
             }
-            return .hoverDashboard
+            return .sessionList
         case (.floating, .notification):
             if let session = highestPriorityAttentionSession(from: sessions) {
                 return .attentionNotification(session)
@@ -65,7 +59,7 @@ enum IslandExpandedRouteResolver {
             if let activeCompletionNotification {
                 return .completionNotification(activeCompletionNotification)
             }
-            return .hoverDashboard
+            return .sessionList
         case (_, .click):
             if let session = highestPriorityAttentionSession(from: sessions) {
                 return .attentionNotification(session)

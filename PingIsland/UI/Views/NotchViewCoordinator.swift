@@ -394,7 +394,7 @@ final class NotchViewCoordinator: ObservableObject {
         guard AppSettings.isNotificationMuteActive(until: mutedUntil) else { return }
         clearCompletionNotifications(keepPanelOpen: true)
         if viewModel.openReason == .notification {
-            viewModel.exitChat()
+            viewModel.presentSessionList(reason: .notification)
         }
     }
 
@@ -765,7 +765,6 @@ final class NotchViewCoordinator: ObservableObject {
         if activeCompletionNotification != nil { return "completion_notification" }
         switch contentType {
         case .instances: return "session_list"
-        case .chat: return "session_detail"
         }
     }
 
@@ -842,7 +841,7 @@ final class NotchViewCoordinator: ObservableObject {
             AppSettings.muteReminderNotifications(for: Self.temporaryReminderMuteDuration)
             clearCompletionNotifications(keepPanelOpen: true)
             if viewModel.openReason == .notification {
-                viewModel.exitChat()
+                viewModel.presentSessionList(reason: .notification)
             }
         }
     }

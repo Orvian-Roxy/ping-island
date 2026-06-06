@@ -24,12 +24,10 @@ enum NotchOpenReason {
 
 enum NotchContentType: Equatable {
     case instances
-    case chat(SessionState)
 
     var id: String {
         switch self {
         case .instances: return "instances"
-        case .chat(let session): return "chat-\(session.sessionId)"
         }
     }
 }
@@ -162,19 +160,6 @@ class NotchViewModel: ObservableObject {
         let maxAllowedHeight = maximumOpenedHeight
 
         switch contentType {
-        case .chat:
-            switch style {
-            case .docked:
-                return CGSize(
-                    width: min(screenRect.width - 64, 600),
-                    height: maxAllowedHeight
-                )
-            case .detached:
-                return CGSize(
-                    width: min(screenRect.width - 96, 500),
-                    height: min(maxAllowedHeight, screenRect.height - 180)
-                )
-            }
         case .instances:
             let fallbackHeight: CGFloat = 170
             let measuredHeight = openedMeasuredHeight ?? fallbackHeight
@@ -702,14 +687,9 @@ class NotchViewModel: ObservableObject {
         notchOpen(reason: .notification)
     }
 
-    /// Go back to instances list
-    func exitChat() {
+    func presentSessionList(reason: NotchOpenReason = .click) {
         contentType = .instances
         openedMeasuredHeight = nil
-    }
-
-    func presentSessionList(reason: NotchOpenReason = .click) {
-        exitChat()
         notchOpen(reason: reason)
     }
 
