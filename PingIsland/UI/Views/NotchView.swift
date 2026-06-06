@@ -38,8 +38,6 @@ struct NotchView: View {
     @State private var isHovering: Bool = false
     @State private var hasMaskExpanded: Bool = false
 
-    @Namespace private var activityNamespace
-
     private var petIconSize: CGFloat { 31 }
     private var openedPetIconSize: CGFloat { 40 }
 
