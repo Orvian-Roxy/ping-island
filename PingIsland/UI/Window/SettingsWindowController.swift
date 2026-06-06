@@ -249,9 +249,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func dismiss() {
-        window?.orderOut(nil)
         publishVisibilityDidChange(isVisible: false)
         unloadSettingsContent()
+        window?.orderOut(nil)
+        // Release window backing store to free memory
+        window?.contentView?.layer = nil
+        window?.contentView = nil
         if Self.current === self {
             Self.current = nil
         }
