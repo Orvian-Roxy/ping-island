@@ -43,6 +43,9 @@ class NotchViewModel: ObservableObject {
     @Published var contentType: NotchContentType = .instances
     @Published var isHovering: Bool = false
     @Published private(set) var openedMeasuredHeight: CGFloat?
+    /// Provides current session instances for pre-calculating opened height.
+    /// Set by the coordinator during binding.
+    var sessionInstancesProvider: (() -> [SessionState])?
     let fullscreenTracker: FullscreenStateTracker
 
     var isFullscreenEdgeRevealActive: Bool { fullscreenTracker.isEdgeRevealActive }
@@ -430,6 +433,8 @@ class NotchViewModel: ObservableObject {
         case .closed, .popping:
             if detachmentTriggerScreenRect.contains(location) {
                 beginDockedDetachmentTracking(source: .closed, startLocation: location)
+            } else if isPointInHoverTrigger(location) {
+                notchOpen(reason: .click, sessionInstances: sessionInstancesProvider?() ?? [])
             }
         }
     }

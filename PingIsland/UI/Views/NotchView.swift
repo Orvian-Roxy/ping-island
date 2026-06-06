@@ -378,11 +378,6 @@ struct NotchView: View {
                     isHovering = hovering
                 }
             }
-            .onTapGesture {
-                if !isOpened {
-                    viewModel.notchOpen(reason: .click, sessionInstances: sessionMonitor.instances)
-                }
-            }
     }
 
     // MARK: - Notch Layout
@@ -454,14 +449,12 @@ struct NotchView: View {
                     .frame(width: sideWidth)
                     .opacity(viewModel.status == .opened || !showsClosedLeadingIcon ? 0 : 1)
 
-                    // Center content - overlay both, fade between them.
-                    ZStack {
-                        closedCenterContent
-                            .opacity(viewModel.status == .opened ? 0 : 1)
+                    // Center content
+                    if viewModel.status == .opened {
                         openedHeaderContent
-                            .opacity(viewModel.status == .opened ? 1 : 0)
+                    } else {
+                        closedCenterContent
                     }
-                    .frame(maxWidth: .infinity)
 
                     // Right side - fades out when opened.
                     ZStack {

@@ -44,6 +44,10 @@ final class NotchViewCoordinator: ObservableObject {
         self.settings = settings
         cancellables.removeAll()
 
+        viewModel.sessionInstancesProvider = { [weak sessionMonitor] in
+            sessionMonitor?.instances ?? []
+        }
+
         // MARK: ViewModel subscriptions
 
         viewModel.$status
