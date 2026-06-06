@@ -41,6 +41,8 @@ final class GIFCoordinator {
     private var frameCount: Int = 0
     private var frameDurations: [Double] = []
     private var currentFrameIndex: Int = 0
+    /// Minimum frame duration (caps max frame rate to ~10fps to save CPU)
+    private static let minFrameDuration: Double = 0.1
 
     weak var imageView: NSImageView?
 
@@ -61,7 +63,7 @@ final class GIFCoordinator {
         frameCount = count
         frameDurations = (0..<count).map { i in
             let props = CGImageSourceCopyPropertiesAtIndex(source, i, nil) as? [String: Any]
-            return Self.duration(from: props)
+            return max(Self.duration(from: props), Self.minFrameDuration)
         }
         currentFrameIndex = 0
 
