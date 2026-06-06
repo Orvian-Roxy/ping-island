@@ -408,7 +408,6 @@ private struct SettingsPanelContentView: View {
             .padding(.bottom, SettingsPanelMetrics.detailBottomPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .id(currentCategory)
         .accessibilityIdentifier("settings.detail.\(currentCategory.rawValue)")
         .background(
             UnevenRoundedRectangle(

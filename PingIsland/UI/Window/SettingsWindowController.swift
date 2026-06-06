@@ -201,8 +201,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         hostingController?.rootView = AnyView(EmptyView())
         // Step 2: Force layout pass so SwiftUI processes the EmptyView
         hostingController?.view.layoutSubtreeIfNeeded()
-        // Step 3: Remove all AppKit subviews to break any remaining references
+        // Step 3: Remove all AppKit subviews and release layer backing store
         window?.contentView?.subviews.forEach { $0.removeFromSuperview() }
+        window?.contentView?.layer = nil
         // Step 4: Disconnect from window
         if window?.contentViewController === hostingController {
             window?.contentViewController = nil
