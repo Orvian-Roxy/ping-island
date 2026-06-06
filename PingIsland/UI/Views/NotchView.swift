@@ -19,6 +19,23 @@ private let cornerRadiusInsets = (
 /// so the closed notch matches the tighter visual balance used elsewhere.
 private let compactCenterContentInset: CGFloat = 14
 
+/// Layout constants for NotchView.
+private enum NotchMetrics {
+    static let headerSpacing: CGFloat = 8
+    static let buttonSize: CGFloat = 28
+    static let buttonFontSize: CGFloat = 11
+    static let updateDotSize: CGFloat = 7
+    static let bellIndicatorSize: CGFloat = 12
+    static let overlayHeight: CGFloat = 1
+    static let shadowRadius: CGFloat = 5
+    // Detachment hint
+    static let hintArrowWidth: CGFloat = 76
+    static let hintArrowHeight: CGFloat = 40
+    static let hintFontSize: CGFloat = 12
+    static let hintFrameWidth: CGFloat = 242
+    static let hintFrameHeight: CGFloat = 118
+}
+
 struct OpenedPanelContentHeightPreferenceKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
 
@@ -354,10 +371,10 @@ struct NotchView: View {
             .overlay(alignment: .top) {
                 Rectangle()
                     .fill(.black)
-                    .frame(height: 1)
+                    .frame(height: NotchMetrics.overlayHeight)
                     .padding(.horizontal, topCornerRadius)
             }
-            .shadow(color: (isOpened || isHovering) ? Color.black.opacity(0.7) : .clear, radius: 5)
+            .shadow(color: (isOpened || isHovering) ? Color.black.opacity(0.7) : .clear, radius: NotchMetrics.shadowRadius)
             .frame(
                 maxWidth: isOpened ? notchSize.width : nil,
                 maxHeight: isOpened ? notchSize.height : nil,
@@ -444,7 +461,7 @@ struct NotchView: View {
                         size: petIconSize,
                         showOverlays: false
                     )
-                    .frame(width: sideWidth)
+                    .frame(width: viewModel.status == .opened ? 0 : sideWidth)
                     .opacity(viewModel.status == .opened || !showsClosedLeadingIcon ? 0 : 1)
 
                     // Center content
@@ -457,12 +474,12 @@ struct NotchView: View {
                     // Right side - fades out when opened.
                     ZStack {
                         if hasManualAttentionIndicator {
-                            BellIndicatorIcon(size: 12, color: closedIndicatorTone.emphasisColor)
+                            BellIndicatorIcon(size: NotchMetrics.bellIndicatorSize, color: closedIndicatorTone.emphasisColor)
                         } else if activeSessionCount > 0 {
                             SessionCountIndicator(count: activeSessionCount)
                         }
                     }
-                    .frame(width: closedTrailingWidth, alignment: .trailing)
+                    .frame(width: viewModel.status == .opened ? 0 : closedTrailingWidth, alignment: .trailing)
                     .opacity(viewModel.status == .opened ? 0 : 1)
                 }
             }
@@ -518,7 +535,7 @@ struct NotchView: View {
 
     @ViewBuilder
     private var openedHeaderContent: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: NotchMetrics.headerSpacing) {
             if viewModel.openReason == .notification,
                coordinator.activeCompletionNotification != nil {
                 MascotView(
@@ -606,7 +623,7 @@ private struct NotchDetachmentHintView: View {
                     Color.white.opacity(0.86),
                     style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round)
                 )
-                .frame(width: 76, height: 40)
+                .frame(width: NotchMetrics.hintArrowWidth, height: NotchMetrics.hintArrowHeight)
                 .offset(
                     x: -36 + (isArrowNudging ? -4 : 4),
                     y: 2 + (isArrowNudging ? -3 : 3)
@@ -622,7 +639,7 @@ private struct NotchDetachmentHintView: View {
                 }
 
             Text(appLocalized: "拖动宠物，让宠物离岛工作")
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .font(.system(size: NotchMetrics.hintFontSize, weight: .semibold, design: .rounded))
                 .foregroundColor(.white.opacity(0.96))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
@@ -636,7 +653,7 @@ private struct NotchDetachmentHintView: View {
                 )
                 .offset(y: 62)
         }
-        .frame(width: 242, height: 118, alignment: .topTrailing)
+        .frame(width: NotchMetrics.hintFrameWidth, height: NotchMetrics.hintFrameHeight, alignment: .topTrailing)
         .shadow(color: Color.black.opacity(0.22), radius: 14, y: 8)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(AppLocalization.string("拖动宠物，让宠物离岛工作")))
@@ -675,9 +692,9 @@ private struct NotchSettingsButton: View {
         Button(action: action) {
             ZStack(alignment: .topTrailing) {
                 Image(systemName: "gearshape.fill")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: NotchMetrics.buttonFontSize, weight: .semibold))
                     .foregroundStyle(isHovering ? .black : .white.opacity(0.92))
-                    .frame(width: 28, height: 28)
+                    .frame(width: NotchMetrics.buttonSize, height: NotchMetrics.buttonSize)
                     .background(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
                             .fill(isHovering ? Color.white.opacity(0.95) : Color.white.opacity(0.1))
@@ -686,7 +703,7 @@ private struct NotchSettingsButton: View {
                 if hasUnseenUpdate {
                     Circle()
                         .fill(TerminalColors.green)
-                        .frame(width: 7, height: 7)
+                        .frame(width: NotchMetrics.updateDotSize, height: NotchMetrics.updateDotSize)
                         .overlay(
                             Circle()
                                 .stroke(Color.black, lineWidth: 1.5)
@@ -716,9 +733,9 @@ private struct NotchTemporaryMuteButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: isActive ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: NotchMetrics.buttonFontSize, weight: .semibold))
                 .foregroundStyle(iconForegroundStyle)
-                .frame(width: 28, height: 28)
+                .frame(width: NotchMetrics.buttonSize, height: NotchMetrics.buttonSize)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(backgroundFillColor)

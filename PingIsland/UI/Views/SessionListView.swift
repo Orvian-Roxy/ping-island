@@ -11,6 +11,20 @@ import Combine
 import SwiftUI
 
 struct SessionListView: View {
+    // MARK: - Layout Constants
+
+    private static let emptyStateSpacing: CGFloat = 8
+    private static let emptyStateTitleFontSize: CGFloat = 13
+    private static let emptyStateSubtitleFontSize: CGFloat = 11
+    private static let emptyStateMinHeight: CGFloat = 80
+    private static let listGroupSpacing: CGFloat = 4
+    private static let listRowSpacing: CGFloat = 0
+    private static let subagentTopSpacing: CGFloat = 3
+    private static let subagentBottomSpacing: CGFloat = 5
+    private static let subagentLeadingInset: CGFloat = 46
+    private static let listHorizontalPadding: CGFloat = 10
+    private static let listVerticalPadding: CGFloat = 4
+
     @ObservedObject var sessionMonitor: SessionMonitor
     @ObservedObject var viewModel: NotchViewModel
     var enableKeyboardNavigation = true
@@ -36,13 +50,13 @@ struct SessionListView: View {
     // MARK: - Empty State
 
     private var emptyState: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: Self.emptyStateSpacing) {
             Text("No sessions")
-                .font(.system(size: 13, weight: .medium))
+                .font(.system(size: Self.emptyStateTitleFontSize, weight: .medium))
                 .foregroundColor(.white.opacity(0.4))
 
             Text("Run Claude Code, Codex CLI, or Codex App")
-                .font(.system(size: 11))
+                .font(.system(size: Self.emptyStateSubtitleFontSize))
                 .foregroundColor(.white.opacity(0.25))
 
             if FeatureFlags.nativeClaudeRuntime || FeatureFlags.nativeCodexRuntime {
@@ -76,7 +90,7 @@ struct SessionListView: View {
                 .padding(.top, 8)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, minHeight: Self.emptyStateMinHeight, maxHeight: .infinity)
         .background(
             GeometryReader { geometry in
                 Color.clear.preference(
@@ -110,9 +124,9 @@ struct SessionListView: View {
     }
 
     private var listContent: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: Self.listGroupSpacing) {
             ForEach(sessionGroups) { group in
-                VStack(spacing: 0) {
+                VStack(spacing: Self.listRowSpacing) {
                     InstanceRow(
                         session: group.session,
                         isExpanded: expandedSessionStableID == group.session.stableId,
@@ -133,7 +147,7 @@ struct SessionListView: View {
                     .id(group.session.stableId)
 
                     if !group.childSessions.isEmpty {
-                        VStack(spacing: 4) {
+                        VStack(spacing: Self.listGroupSpacing) {
                             ForEach(group.childSessions) { childSession in
                                 SubagentAttachmentRow(
                                     session: childSession,
@@ -145,16 +159,16 @@ struct SessionListView: View {
                                 .id(childSession.stableId)
                             }
                         }
-                        .padding(.leading, 46)
+                        .padding(.leading, Self.subagentLeadingInset)
                         .padding(.trailing, 0)
-                        .padding(.top, 3)
-                        .padding(.bottom, 5)
+                        .padding(.top, Self.subagentTopSpacing)
+                        .padding(.bottom, Self.subagentBottomSpacing)
                     }
                 }
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 4)
+        .padding(.horizontal, Self.listHorizontalPadding)
+        .padding(.vertical, Self.listVerticalPadding)
         .background(
             GeometryReader { geometry in
                 Color.clear.preference(
@@ -784,7 +798,7 @@ struct InstanceRow: View {
                     }
                 }
             } else {
-                VStack(alignment: .leading, spacing: Self.rowSpacing) {
+                VStack(alignment: .leading, spacing: 3) {
                     if shouldReserveIncomingPreviewLineHeight {
                         reservedPreviewCenteringSpacer
                     }
@@ -800,17 +814,25 @@ struct InstanceRow: View {
                             if let primarySupplementaryBadge {
                                 supplementaryBadgeView(primarySupplementaryBadge)
                             }
-                            metaBadge(
-                                timeLabel,
-                                tint: IslandTheme.surfaceHoverStrong,
-                                foreground: .white.opacity(0.64),
-                                fontDesign: .monospaced
-                            )
+                            ZStack {
+                                metaBadge(
+                                    timeLabel,
+                                    tint: IslandTheme.surfaceHoverStrong,
+                                    foreground: .white.opacity(0.64),
+                                    fontDesign: .monospaced
+                                )
+                                .opacity(isHovered ? 0 : 1)
+
+                                IconButton(icon: "archivebox") {
+                                    onArchive()
+                                }
+                                .opacity(isHovered ? 1 : 0)
+                            }
                         }
                         .padding(.top, Self.badgeTopAlignmentPadding)
                     }
 
-                    // Row 2: preview + trailing actions + status
+                    // Row 2: preview + status
                     HStack(alignment: .top, spacing: 0) {
                         VStack(alignment: .leading, spacing: Self.rowSpacing) {
                             if shouldShowExpandedDetails {
@@ -819,8 +841,6 @@ struct InstanceRow: View {
                             statusLineView
                         }
                         Spacer(minLength: Self.trailingMinSpacing)
-                        trailingActions
-                            .transition(.opacity.combined(with: .scale(scale: 0.9)))
                     }
 
                     if shouldReserveIncomingPreviewLineHeight {
