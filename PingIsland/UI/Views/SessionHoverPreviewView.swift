@@ -161,34 +161,62 @@ struct SessionAttentionNotificationView: View {
     var onHoverChanged: (Bool) -> Void = { _ in }
     var onQuestionInteractionStateChanged: (Bool) -> Void = { _ in }
     var onActionCompleted: () -> Void = {}
+    @State private var measuredContentHeight: CGFloat = 0
+
+    private var maxScrollableContentHeight: CGFloat {
+        // Leave room for the closed notch chrome and the panel shell padding.
+        max(160, CGFloat(AppSettings.maxPanelHeight) - 72)
+    }
+
+    private var shouldUseScrollContainer: Bool {
+        measuredContentHeight > maxScrollableContentHeight
+    }
 
     var body: some View {
-        ScrollView(.vertical, showsIndicators: true) {
-            VStack(alignment: .leading, spacing: density.containerSpacing) {
-                HoverSessionCard(
-                    session: session,
-                    sessionMonitor: sessionMonitor,
-                    opensOnTap: false,
-                    isHighlighted: session.needsApprovalResponse,
-                    density: density,
-                    onQuestionInteractionStateChanged: onQuestionInteractionStateChanged,
-                    onActionCompleted: onActionCompleted
-                )
+        Group {
+            if shouldUseScrollContainer {
+                ScrollView(.vertical, showsIndicators: true) {
+                    content
+                }
+                .frame(maxHeight: maxScrollableContentHeight)
+                .scrollBounceBehavior(.basedOnSize)
+            } else {
+                content
             }
-            .padding(.horizontal, density.horizontalPadding)
-            .padding(.top, density.topPadding)
-            .padding(.bottom, density.bottomPadding)
-            .background(
-                GeometryReader { geometry in
-                    Color.clear.preference(
+        }
+        .onHover(perform: onHoverChanged)
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: density.containerSpacing) {
+            HoverSessionCard(
+                session: session,
+                sessionMonitor: sessionMonitor,
+                opensOnTap: false,
+                isHighlighted: session.needsApprovalResponse,
+                density: density,
+                onQuestionInteractionStateChanged: onQuestionInteractionStateChanged,
+                onActionCompleted: onActionCompleted
+            )
+        }
+        .padding(.horizontal, density.horizontalPadding)
+        .padding(.top, density.topPadding)
+        .padding(.bottom, density.bottomPadding)
+        .background(
+            GeometryReader { geometry in
+                Color.clear
+                    .preference(
                         key: OpenedPanelContentHeightPreferenceKey.self,
                         value: geometry.size.height
                     )
-                }
-            )
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .onHover(perform: onHoverChanged)
+                    .onAppear {
+                        measuredContentHeight = geometry.size.height
+                    }
+                    .onChange(of: geometry.size.height) { _, height in
+                        measuredContentHeight = height
+                    }
+            }
+        )
     }
 }
 
@@ -319,30 +347,25 @@ struct HoverSessionCard: View {
     }
 
     var body: some View {
+        interactiveCard
+            .onHover { isHovered = $0 }
+    }
+
+    @ViewBuilder
+    private var interactiveCard: some View {
+        if opensOnTap {
+            cardContent
+                .onTapGesture {
+                    activateSession()
+                }
+        } else {
+            cardContent
+        }
+    }
+
+    private var cardContent: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if session.needsApprovalResponse {
-                HoverSessionHeader(session: session)
-
-                HoverApprovalCard(
-                    session: session,
-                    sessionMonitor: sessionMonitor,
-                    onActionCompleted: onActionCompleted
-                )
-            } else if let intervention = session.intervention, intervention.kind == .question {
-                HoverSessionHeader(session: session)
-
-                HoverQuestionInterventionCard(
-                    session: session,
-                    intervention: intervention,
-                    sessionMonitor: sessionMonitor,
-                    onQuestionInteractionStateChanged: onQuestionInteractionStateChanged,
-                    onActionCompleted: onActionCompleted
-                )
-            } else {
-                HoverSessionHeader(session: session)
-
-                HoverConversationCard(session: session, snapshot: snapshot)
-            }
+            cardBody
         }
         .padding(.horizontal, density.itemHorizontalPadding)
         .padding(.vertical, density.itemVerticalPadding)
@@ -356,11 +379,33 @@ struct HoverSessionCard: View {
         )
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(RoundedRectangle(cornerRadius: density == .detachedCompact ? 18 : 20, style: .continuous))
-        .onTapGesture {
-            guard opensOnTap else { return }
-            activateSession()
+    }
+
+    @ViewBuilder
+    private var cardBody: some View {
+        if session.needsApprovalResponse {
+            HoverSessionHeader(session: session)
+
+            HoverApprovalCard(
+                session: session,
+                sessionMonitor: sessionMonitor,
+                onActionCompleted: onActionCompleted
+            )
+        } else if let intervention = session.intervention, intervention.kind == .question {
+            HoverSessionHeader(session: session)
+
+            HoverQuestionInterventionCard(
+                session: session,
+                intervention: intervention,
+                sessionMonitor: sessionMonitor,
+                onQuestionInteractionStateChanged: onQuestionInteractionStateChanged,
+                onActionCompleted: onActionCompleted
+            )
+        } else {
+            HoverSessionHeader(session: session)
+
+            HoverConversationCard(session: session, snapshot: snapshot)
         }
-        .onHover { isHovered = $0 }
     }
 
     private func activateSession() {
@@ -640,6 +685,7 @@ private struct HoverApprovalButtonStyle: ButtonStyle {
                 Capsule()
                     .fill(background.opacity(configuration.isPressed ? 0.82 : 1))
             )
+            .contentShape(Capsule())
     }
 }
 

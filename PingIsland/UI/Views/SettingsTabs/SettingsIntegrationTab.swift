@@ -9,7 +9,7 @@ struct SettingsIntegrationTab: View {
     @Binding var showingCustomHookInstallSheet: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: SettingsPanelMetrics.settingsSectionSpacing) {
             SettingsSectionCard(title: "审批与提问") {
                 SettingsToggleLine(
                     title: "保留终端中的提问与审批",

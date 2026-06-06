@@ -6,7 +6,7 @@ struct SettingsRemoteTab: View {
     @Binding var remotePasswordPromptRequest: RemotePasswordPromptRequest?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: SettingsPanelMetrics.settingsSectionSpacing) {
             SettingsSectionCard(title: "远程主机") {
                 if remoteManager.endpoints.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {

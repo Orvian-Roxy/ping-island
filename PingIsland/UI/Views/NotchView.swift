@@ -293,8 +293,13 @@ struct NotchView: View {
                 coordinator.onDisappear()
             }
             .onPreferenceChange(OpenedPanelContentHeightPreferenceKey.self) { height in
+                var measurementTransaction = Transaction()
+                measurementTransaction.disablesAnimations = true
+
                 guard viewModel.status == .opened else {
-                    viewModel.updateOpenedMeasuredHeight(nil)
+                    withTransaction(measurementTransaction) {
+                        viewModel.updateOpenedMeasuredHeight(nil)
+                    }
                     return
                 }
                 if case .instances = viewModel.contentType {
@@ -304,9 +309,13 @@ struct NotchView: View {
                     let measuredHeight = height > 0
                         ? closedNotchSize.height + effectiveHeight + 12
                         : nil
-                    viewModel.updateOpenedMeasuredHeight(measuredHeight)
+                    withTransaction(measurementTransaction) {
+                        viewModel.updateOpenedMeasuredHeight(measuredHeight)
+                    }
                 } else {
-                    viewModel.updateOpenedMeasuredHeight(nil)
+                    withTransaction(measurementTransaction) {
+                        viewModel.updateOpenedMeasuredHeight(nil)
+                    }
                 }
             }
     }
@@ -357,7 +366,8 @@ struct NotchView: View {
                 alignment: .top
             )
             .scaleEffect(x: hasMaskExpanded ? 1 : 0.333, y: 1, anchor: .center)
-            .animation(viewModel.closedNotchResizeAnimation, value: notchSize)
+            .animation(viewModel.closedNotchResizeAnimation, value: viewModel.status)
+            .animation(viewModel.closedNotchResizeAnimation, value: closedNotchSize)
             .animation(.smooth, value: showClosedActivity)
             .animation(.spring(response: 0.3, dampingFraction: 0.5), value: coordinator.isBouncing)
             .contentShape(Rectangle())
@@ -372,9 +382,7 @@ struct NotchView: View {
                 }
             }
             .onTapGesture {
-                if isOpened {
-                    viewModel.notchClose()
-                } else {
+                if !isOpened {
                     viewModel.notchOpen(reason: .click)
                 }
             }
@@ -417,9 +425,9 @@ struct NotchView: View {
                     .zIndex(0)
                     .transition(
                         .asymmetric(
-                            insertion: .scale(scale: 0.8, anchor: .top)
-                                .combined(with: .opacity)
-                                .animation(.smooth(duration: 0.35)),
+                            insertion: .opacity
+                                .combined(with: .scale(scale: 0.96, anchor: .top))
+                                .animation(.smooth(duration: 0.22)),
                             removal: .opacity.animation(.easeOut(duration: 0.15))
                         )
                     )
@@ -892,4 +900,3 @@ struct PermissionIndicatorIcon: View {
             .frame(width: size, height: size)
     }
 }
-

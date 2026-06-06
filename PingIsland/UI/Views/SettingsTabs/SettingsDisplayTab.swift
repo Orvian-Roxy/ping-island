@@ -8,7 +8,7 @@ struct SettingsDisplayTab: View {
     let resetPanelSize: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: SettingsPanelMetrics.settingsSectionSpacing) {
             SettingsSectionCard(title: "显示器") {
                 SettingsInfoLine(
                     title: "当前显示器",

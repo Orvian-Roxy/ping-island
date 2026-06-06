@@ -2,18 +2,18 @@ import SwiftUI
 
 enum SettingsPanelTheme {
     enum Typography {
-        static let headerSize: CGFloat = 14
-        static let sectionTitleSize: CGFloat = 14
+        static let headerSize: CGFloat = 15
         static let rowTitleSize: CGFloat = 12
+        static let sectionTitleSize: CGFloat = rowTitleSize
         static let rowSubtitleSize: CGFloat = 10
         static let sidebarTitleSize: CGFloat = 12
         static let sidebarSectionSize: CGFloat = 10
         static let controlSize: CGFloat = 10
         static let valueSize: CGFloat = 12
 
-        static let headerWeight: Font.Weight = .medium
-        static let sectionTitleWeight: Font.Weight = .medium
-        static let rowTitleWeight: Font.Weight = .regular
+        static let headerWeight: Font.Weight = .semibold
+        static let sectionTitleWeight: Font.Weight = .semibold
+        static let rowTitleWeight: Font.Weight = .medium
         static let rowSubtitleWeight: Font.Weight = .regular
         static let controlWeight: Font.Weight = .regular
         static let valueWeight: Font.Weight = .regular

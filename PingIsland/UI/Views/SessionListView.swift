@@ -1240,11 +1240,29 @@ struct InstanceRow: View {
         guard shouldShowExpandedDetails else { return false }
         guard session.phase.isActive else { return false }
         guard latestUserLine == nil else { return false }
-        return previewLines.count == 1
+        return hasDurableNonUserPreviewContent
+    }
+
+    private var hasDurableNonUserPreviewContent: Bool {
+        if session.chatItems.contains(where: Self.isDurableNonUserPreviewItem) {
+            return true
+        }
+
+        guard session.latestOutputRole != "user" else { return false }
+        return sanitized(session.latestOutput) != nil
     }
 
     private var reservedPreviewLineHeight: CGFloat {
         detailFontSize + 3
+    }
+
+    private nonisolated static func isDurableNonUserPreviewItem(_ item: ChatHistoryItem) -> Bool {
+        switch item.type {
+        case .assistant(let text), .thinking(let text):
+            return !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        case .user, .toolCall, .interrupted:
+            return false
+        }
     }
 
     private var previewLines: [QueuePreviewLine] {

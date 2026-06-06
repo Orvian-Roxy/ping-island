@@ -8,7 +8,7 @@ struct SettingsGeneralTab: View {
     let onClose: (() -> Void)?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: SettingsPanelMetrics.settingsSectionSpacing) {
             SettingsSectionCard(title: "系统") {
                 SettingsInfoLine(
                     title: "语言",

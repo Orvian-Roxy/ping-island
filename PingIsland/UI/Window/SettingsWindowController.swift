@@ -40,6 +40,17 @@ final class SettingsPanelWindow: NSWindow {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
 
+    /// Visual offset from AppKit's default traffic-light placement.
+    /// AppKit may host the buttons in either flipped or unflipped coordinates,
+    /// so the y value is interpreted as "down on screen" instead of raw frame y.
+    var trafficLightVisualOffset = NSPoint(x: 5, y: 7) {
+        didSet {
+            applyTrafficLightLayout()
+        }
+    }
+
+    private var trafficLightBaselineFrames: [NSWindow.ButtonType: NSRect] = [:]
+
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if isCommandW(event) {
             requestCloseFromKeyboard()
@@ -66,6 +77,42 @@ final class SettingsPanelWindow: NSWindow {
     private func requestCloseFromKeyboard() {
         if delegate?.windowShouldClose?(self) != false {
             close()
+        }
+    }
+
+    func applyTrafficLightLayout() {
+        [
+            NSWindow.ButtonType.closeButton,
+            NSWindow.ButtonType.miniaturizeButton,
+            NSWindow.ButtonType.zoomButton
+        ].forEach { buttonType in
+            guard let button = standardWindowButton(buttonType) else { return }
+
+            if trafficLightBaselineFrames[buttonType] == nil {
+                trafficLightBaselineFrames[buttonType] = button.frame
+            }
+
+            guard var frame = trafficLightBaselineFrames[buttonType] else { return }
+            let visualDownMultiplier: CGFloat = button.superview?.isFlipped == true ? 1 : -1
+            frame.origin.x += trafficLightVisualOffset.x
+            frame.origin.y += trafficLightVisualOffset.y * visualDownMultiplier
+            button.frame = frame
+        }
+    }
+
+    func resetTrafficLightLayoutBaseline() {
+        trafficLightBaselineFrames.forEach { buttonType, frame in
+            standardWindowButton(buttonType)?.frame = frame
+        }
+        trafficLightBaselineFrames.removeAll()
+        applyTrafficLightLayout()
+    }
+
+    func scheduleTrafficLightLayoutRefresh() {
+        resetTrafficLightLayoutBaseline()
+
+        DispatchQueue.main.async { [weak self] in
+            self?.resetTrafficLightLayoutBaseline()
         }
     }
 }
@@ -101,7 +148,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private init() {
         let window = SettingsPanelWindow(
             contentRect: NSRect(origin: .zero, size: defaultContentSize),
-            styleMask: [.titled, .closable, .miniaturizable],
+            styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
@@ -111,7 +158,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         window.titlebarAppearsTransparent = true
         window.isMovableByWindowBackground = false
         window.isOpaque = true
-        window.backgroundColor = NSColor(SettingsPanelTheme.sidebarBackground)
+        window.backgroundColor = NSColor.white
         window.hasShadow = true
         window.minSize = minimumContentSize
         window.maxSize = maximumContentSize
@@ -181,6 +228,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         showWindow(nil)
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
+        (window as? SettingsPanelWindow)?.scheduleTrafficLightLayoutRefresh()
         publishVisibilityDidChange(isVisible: true)
     }
 
@@ -222,6 +270,15 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     func windowDidDeminiaturize(_ notification: Notification) {
         publishVisibilityDidChange(isVisible: window?.isVisible == true)
+        (window as? SettingsPanelWindow)?.scheduleTrafficLightLayoutRefresh()
+    }
+
+    func windowDidResize(_ notification: Notification) {
+        (window as? SettingsPanelWindow)?.scheduleTrafficLightLayoutRefresh()
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        (window as? SettingsPanelWindow)?.scheduleTrafficLightLayoutRefresh()
     }
 
     private func publishVisibilityDidChange(isVisible: Bool) {

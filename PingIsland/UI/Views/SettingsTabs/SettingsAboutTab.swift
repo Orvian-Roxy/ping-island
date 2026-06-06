@@ -6,7 +6,7 @@ struct SettingsAboutTab: View {
     @ObservedObject var updateManager: UpdateManager
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: SettingsPanelMetrics.settingsSectionSpacing) {
             SettingsSectionCard(title: "应用信息") {
                 SettingsValueLine(title: "版本", value: appVersion)
                 SettingsLineDivider()

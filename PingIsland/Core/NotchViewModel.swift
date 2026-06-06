@@ -728,6 +728,11 @@ class NotchViewModel: ObservableObject {
     func updateOpenedMeasuredHeight(_ height: CGFloat?) {
         let sanitized = height.map { max(closedHeight, ceil($0)) }
 
+        if let sanitized, let current = openedMeasuredHeight,
+           abs(sanitized - current) < 4 {
+            return
+        }
+
         guard sanitized != openedMeasuredHeight else { return }
         openedMeasuredHeight = sanitized
     }

@@ -42,7 +42,7 @@ struct AgentUsageAnalyticsContent: View {
     @StateObject private var viewModel = AgentUsageAnalyticsViewModel()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: SettingsPanelMetrics.settingsSectionSpacing) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(appLocalized: "统计")
                     .font(.system(size: 18, weight: .bold))
@@ -76,7 +76,7 @@ struct AgentUsageAnalyticsContent: View {
                     .frame(maxWidth: .infinity)
                 }
 
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: SettingsPanelMetrics.settingsSectionSpacing) {
                     rankingCard(
                         title: "Agent 类型排行",
                         items: viewModel.snapshot.topAgents,

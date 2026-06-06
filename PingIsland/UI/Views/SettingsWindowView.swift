@@ -30,29 +30,31 @@ private struct SettingsPanelContentView: View {
     @State private var categoryRefreshTask: Task<Void, Never>?
 
     var body: some View {
-        ZStack {
-            HStack(spacing: 0) {
-                sidebar
-                    .frame(width: sidebarWidth)
-                    .frame(maxHeight: .infinity, alignment: .top)
+        ZStack(alignment: .topLeading) {
+            sidebar
+                .frame(width: sidebarWidth)
+                .frame(maxHeight: .infinity, alignment: .top)
 
-                detail
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .background(SettingsPanelTheme.contentBackground)
-            }
-            .padding(.top, contentTopInset)
-            .padding(.horizontal, SettingsPanelMetrics.outerPadding)
-            .padding(.bottom, SettingsPanelMetrics.outerPadding)
-            .frame(
-                minWidth: minimumWidth,
-                idealWidth: idealWidth,
-                maxWidth: maximumWidth,
-                minHeight: minimumHeight,
-                idealHeight: idealHeight,
-                maxHeight: maximumHeight,
-                alignment: .topLeading
-            )
+            detail
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .padding(.leading, sidebarWidth)
+
+            WindowDragHandle()
+                .frame(height: 28)
+                .frame(maxWidth: .infinity)
         }
+        .ignoresSafeArea(.container, edges: .top)
+        .padding(.horizontal, SettingsPanelMetrics.outerPadding)
+        .padding(.bottom, SettingsPanelMetrics.outerPadding)
+        .frame(
+            minWidth: minimumWidth,
+            idealWidth: idealWidth,
+            maxWidth: maximumWidth,
+            minHeight: minimumHeight,
+            idealHeight: idealHeight,
+            maxHeight: maximumHeight,
+            alignment: .topLeading
+        )
         .preferredColorScheme(.light)
         .environment(\.mascotAnimationsEnabled, arePreviewAnimationsActive)
         .onAppear {
@@ -295,60 +297,62 @@ private struct SettingsPanelContentView: View {
     }
 
     private var sidebar: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 16) {
-                ForEach(sidebarSections) { section in
-                    VStack(alignment: .leading, spacing: 8) {
-                        if let title = section.title {
-                            Text(appLocalized: title)
-                                .font(.system(
-                                    size: SettingsPanelTheme.Typography.sidebarSectionSize,
-                                    weight: SettingsPanelTheme.Typography.rowSubtitleWeight
-                                ))
-                                .foregroundColor(SettingsPanelTheme.tertiaryText)
-                                .padding(.horizontal, 12)
-                        }
+        return GeometryReader { proxy in
+            ZStack(alignment: .topLeading) {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(SettingsPanelTheme.sidebarBackground)
+                    .padding(.top, SettingsPanelMetrics.sidebarOuterTopPadding)
+                    .padding(.horizontal, SettingsPanelMetrics.sidebarOuterHorizontalPadding)
+                    .padding(.bottom, SettingsPanelMetrics.sidebarOuterBottomPadding)
 
-                        VStack(alignment: .leading, spacing: 4) {
-                            ForEach(section.categories) { category in
-                                Button {
-                                    selectSidebarCategory(category)
-                                } label: {
-                                    SidebarItemView(
-                                        category: category,
-                                        isSelected: selectedCategory == category,
-                                        showsNoticeDot: category == .integration && viewModel.hasIntegrationNotice
-                                    )
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: SettingsPanelMetrics.sidebarSectionSpacing) {
+                        ForEach(sidebarSections) { section in
+                            VStack(alignment: .leading, spacing: 8) {
+                                if let title = section.title {
+                                    Text(appLocalized: title)
+                                        .font(.system(
+                                            size: SettingsPanelTheme.Typography.sidebarSectionSize,
+                                            weight: SettingsPanelTheme.Typography.rowSubtitleWeight
+                                        ))
+                                        .foregroundColor(SettingsPanelTheme.tertiaryText)
+                                        .padding(.horizontal, 12)
                                 }
-                                .buttonStyle(.plain)
-                                .accessibilityIdentifier("settings.sidebar.\(category.rawValue)")
+
+                                VStack(alignment: .leading, spacing: SettingsPanelMetrics.sidebarItemSpacing) {
+                                    ForEach(section.categories) { category in
+                                        Button {
+                                            selectSidebarCategory(category)
+                                        } label: {
+                                            SidebarItemView(
+                                                category: category,
+                                                isSelected: selectedCategory == category,
+                                                showsNoticeDot: category == .integration && viewModel.hasIntegrationNotice
+                                            )
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityIdentifier("settings.sidebar.\(category.rawValue)")
+                                    }
+                                }
                             }
                         }
+                        Spacer(minLength: 0)
                     }
+                    .padding(.top, SettingsPanelMetrics.sidebarContentTopPadding)
+                    .padding(.horizontal, SettingsPanelMetrics.sidebarContentHorizontalPadding)
+                    .padding(.bottom, SettingsPanelMetrics.sidebarContentBottomPadding)
+                    .frame(minHeight: proxy.size.height, alignment: .topLeading)
                 }
-                Spacer(minLength: 0)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 16)
         }
-        .padding(8)
-        .background(
-            UnevenRoundedRectangle(
-                topLeadingRadius: 14,
-                bottomLeadingRadius: 14,
-                bottomTrailingRadius: 0,
-                topTrailingRadius: 0,
-                style: .continuous
-            )
-            .fill(SettingsPanelTheme.sidebarBackground)
-        )
     }
 
     @ViewBuilder
     private var detail: some View {
         ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 0) {
                 categoryHeader
+                    .padding(.bottom, SettingsPanelMetrics.detailHeaderBottomPadding)
 
                 if loadingCategory == currentCategory {
                     SettingsCategoryLoadingView(category: currentCategory)
@@ -401,9 +405,9 @@ private struct SettingsPanelContentView: View {
                     )
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 14)
-            .padding(.bottom, 16)
+            .padding(.horizontal, SettingsPanelMetrics.detailHorizontalPadding)
+            .padding(.top, SettingsPanelMetrics.detailTopPadding)
+            .padding(.bottom, SettingsPanelMetrics.detailBottomPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .id(currentCategory)
@@ -421,12 +425,24 @@ private struct SettingsPanelContentView: View {
     }
 
     private var categoryHeader: some View {
-        Text(appLocalized: currentCategory.title)
-            .font(.system(
-                size: SettingsPanelTheme.Typography.headerSize,
-                weight: SettingsPanelTheme.Typography.headerWeight
-            ))
-            .foregroundColor(SettingsPanelTheme.primaryText)
+        HStack(spacing: 10) {
+            Image(systemName: currentCategory.icon)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(.white)
+                .frame(width: 20, height: 20)
+                .background(
+                    RoundedRectangle(cornerRadius: SettingsPanelTheme.Metrics.sidebarIconCornerRadius, style: .continuous)
+                        .fill(currentCategory.tint)
+                )
+                .clipShape(RoundedRectangle(cornerRadius: SettingsPanelTheme.Metrics.sidebarIconCornerRadius, style: .continuous))
+
+            Text(appLocalized: currentCategory.title)
+                .font(.system(
+                    size: SettingsPanelTheme.Typography.headerSize,
+                    weight: SettingsPanelTheme.Typography.headerWeight
+                ))
+                .foregroundColor(SettingsPanelTheme.primaryText)
+        }
     }
 
     private var currentCategory: SettingsCategory {
@@ -562,3 +578,20 @@ private struct SidebarItemView: View {
     }
 }
 
+// MARK: - Window Drag Handle
+
+private struct WindowDragHandle: NSViewRepresentable {
+    func makeNSView(context: Context) -> DragHandleNSView {
+        DragHandleNSView()
+    }
+
+    func updateNSView(_ nsView: DragHandleNSView, context: Context) {}
+}
+
+private class DragHandleNSView: NSView {
+    override var mouseDownCanMoveWindow: Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        window?.performDrag(with: event)
+    }
+}

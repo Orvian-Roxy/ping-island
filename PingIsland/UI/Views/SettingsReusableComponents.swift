@@ -15,9 +15,22 @@ enum SettingsPanelMetrics {
     static let popoverSize = CGSize(width: 760, height: 620)
     static let windowSidebarWidth: CGFloat = SettingsWindowDefaults.sidebarWidth
     static let popoverSidebarWidth: CGFloat = 212
-    static let windowContentTopInset: CGFloat = 0
+    static let windowContentTopInset: CGFloat = 28
     static let popoverContentTopInset: CGFloat = 0
     static let outerPadding: CGFloat = 0
+    static let sidebarOuterTopPadding: CGFloat = 8
+    static let sidebarOuterHorizontalPadding: CGFloat = 10
+    static let sidebarOuterBottomPadding: CGFloat = 8
+    static let sidebarContentTopPadding: CGFloat = 68
+    static let sidebarContentHorizontalPadding: CGFloat = 14
+    static let sidebarContentBottomPadding: CGFloat = 12
+    static let sidebarSectionSpacing: CGFloat = 18
+    static let sidebarItemSpacing: CGFloat = 5
+    static let detailHorizontalPadding: CGFloat = 20
+    static let detailTopPadding: CGFloat = 18
+    static let detailBottomPadding: CGFloat = 16
+    static let detailHeaderBottomPadding: CGFloat = 18
+    static let settingsSectionSpacing: CGFloat = 22
 }
 
 struct SettingsSidebarSection: Identifiable {
@@ -141,7 +154,7 @@ struct SettingsSectionCard<Content: View>: View {
                 }
             }
             .padding(.leading, 8)
-            .padding(.bottom, 8)
+            .padding(.bottom, 7)
 
             VStack(spacing: 0) {
                 content

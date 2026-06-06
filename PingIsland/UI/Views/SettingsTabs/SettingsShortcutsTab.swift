@@ -4,7 +4,7 @@ struct SettingsShortcutsTab: View {
     @ObservedObject var settings: AppSettingsStore
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: SettingsPanelMetrics.settingsSectionSpacing) {
             SettingsSectionCard(title: "全局快捷键") {
                 ShortcutSettingsLine(
                     action: .openSessionList,
