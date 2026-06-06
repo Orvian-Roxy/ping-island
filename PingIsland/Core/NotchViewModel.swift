@@ -431,10 +431,10 @@ class NotchViewModel: ObservableObject {
                 notchClose()
             }
         case .closed, .popping:
-            if isPointInHoverTrigger(location) {
-                notchOpen(reason: .click, sessionInstances: sessionInstancesProvider?() ?? [])
-            } else if petDragTriggerScreenRect.contains(location) {
+            if petDragTriggerScreenRect.contains(location) {
                 beginDockedDetachmentTracking(source: .closed, startLocation: location)
+            } else if isPointInHoverTrigger(location) {
+                notchOpen(reason: .click, sessionInstances: sessionInstancesProvider?() ?? [])
             }
         }
     }
@@ -487,8 +487,12 @@ class NotchViewModel: ObservableObject {
         let location = NSEvent.mouseLocation
         if tracking.hasTriggeredDetachment {
             onDetachmentFinished?(location)
-        } else if tracking.source == .opened,
+        } else if tracking.source == .closed,
                   !tracking.isLongPressSatisfied,
+                  !tracking.hasExceededTapMovementTolerance,
+                  petDragTriggerScreenRect.contains(location) {
+            notchOpen(reason: .click, sessionInstances: sessionInstancesProvider?() ?? [])
+        } else if tracking.source == .opened,
                   !tracking.isLongPressSatisfied,
                   !tracking.hasExceededTapMovementTolerance,
                   detachmentTriggerScreenRect.contains(location) {
