@@ -5,6 +5,18 @@ extension SessionStore {
 
     // MARK: - Hook Event Processing
 
+    private func getCachedProcessTree() async -> [Int: ProcessInfo] {
+        if let cached = cachedProcessTree,
+           Date().timeIntervalSince(cached.timestamp) < processTreeCacheTTL {
+            return cached.tree
+        }
+        let tree = await Task.detached {
+            ProcessTreeBuilder.shared.buildTree()
+        }.value
+        cachedProcessTree = (tree: tree, timestamp: Date())
+        return tree
+    }
+
     func processNativeRuntimeSessionStarted(_ handle: SessionRuntimeHandle) {
         let projectName = Self.projectName(for: handle.cwd, fallback: handle.provider.displayName)
 
@@ -161,7 +173,12 @@ extension SessionStore {
             }
         }
 
-        let tree = (event.pid != nil || event.tty != nil) ? ProcessTreeBuilder.shared.buildTree() : [:]
+        let tree: [Int: ProcessInfo]
+        if event.pid != nil || event.tty != nil {
+            tree = await getCachedProcessTree()
+        } else {
+            tree = [:]
+        }
 
         session.provider = event.provider
         session.clientInfo = session.clientInfo.merged(with: event.clientInfo)

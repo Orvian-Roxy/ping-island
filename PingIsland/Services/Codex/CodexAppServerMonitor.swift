@@ -70,7 +70,7 @@ actor CodexAppServerMonitor {
             return
         }
 
-        guard let executable = resolveCodexExecutable() else {
+        guard let executable = await Task.detached(operation: resolveCodexExecutable).value else {
             logger.notice("Codex CLI not found; app-server monitor disabled")
             return
         }

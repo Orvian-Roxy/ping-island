@@ -58,6 +58,10 @@ actor SessionStore {
     var codexSessionAliases: [String: String] = [:]
     var ignoredCodexAuxiliaryHookSessionIds: Set<String> = []
 
+    // Cached process tree to avoid spawning `ps` on every hook event
+    var cachedProcessTree: (tree: [Int: ProcessInfo], timestamp: Date)?
+    let processTreeCacheTTL: TimeInterval = 5
+
     /// Sync debounce interval (100ms)
     let syncDebounceNs: UInt64 = 100_000_000
     let codexHookPlaceholderPruneDelayNs: UInt64 = 10_000_000_000
