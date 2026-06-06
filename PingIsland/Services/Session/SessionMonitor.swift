@@ -737,6 +737,12 @@ class SessionMonitor: ObservableObject {
     // MARK: - State Update
 
     private func updateFromSessions(_ sessions: [SessionState]) {
+        // Clean up draft cache for sessions that have ended
+        for session in allSessions where session.phase != .ended {
+            if sessions.first(where: { $0.sessionId == session.sessionId })?.phase == .ended {
+                questionDraftCache.clearAll(for: session.sessionId)
+            }
+        }
         allSessions = sessions
         refreshVisibleSessions()
         updateCodexFileWatcher(sessions)

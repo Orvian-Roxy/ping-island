@@ -706,6 +706,6 @@ actor TelemetryService {
 
     private func trimRecordedSessionIDsIfNeeded() {
         guard recordedSessionIDs.count > 500 else { return }
-        recordedSessionIDs.removeAll(keepingCapacity: true)
+        recordedSessionIDs.removeAll()
     }
 }

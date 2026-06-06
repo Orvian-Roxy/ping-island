@@ -932,6 +932,11 @@ struct SessionQuestionDraftCache: Equatable, Sendable {
         drafts[Self.key(sessionId: sessionId, interventionId: interventionId)] = nil
     }
 
+    mutating func clearAll(for sessionId: String) {
+        let prefix = "\(sessionId)|"
+        drafts.keys.filter { $0.hasPrefix(prefix) }.forEach { drafts[$0] = nil }
+    }
+
     private nonisolated static func key(sessionId: String, interventionId: String) -> String {
         "\(sessionId)|\(interventionId)"
     }

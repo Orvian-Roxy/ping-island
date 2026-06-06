@@ -225,7 +225,7 @@ actor AgentUsageStore {
 
     init(
         calendar: Calendar = .current,
-        retentionDays: Int = 180
+        retentionDays: Int = 30
     ) {
         self.calendar = calendar
         self.retentionDays = retentionDays
@@ -431,8 +431,17 @@ actor AgentUsageStore {
         }
         let cutoffKey = Self.dayKey(for: cutoff, calendar: calendar)
         document.buckets = document.buckets.filter { key, _ in key >= cutoffKey }
-        if document.seenToolEventIDs.count > 50_000 {
-            document.seenToolEventIDs.removeAll(keepingCapacity: true)
+        if document.seenToolEventIDs.count > 10_000 {
+            document.seenToolEventIDs.removeAll()
+        }
+        if document.codexTokenBaselines.count > 200 {
+            let excess = document.codexTokenBaselines.count - 100
+            var removed = 0
+            for key in document.codexTokenBaselines.keys {
+                guard removed < excess else { break }
+                document.codexTokenBaselines.removeValue(forKey: key)
+                removed += 1
+            }
         }
     }
 
