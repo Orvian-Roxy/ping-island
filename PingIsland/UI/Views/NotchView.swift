@@ -446,38 +446,33 @@ struct NotchView: View {
                     .frame(width: closedInnerWidth, height: closedNotchSize.height)
             } else {
                 HStack(spacing: 0) {
-                    // Left side - pet always visible while closed.
-                    if viewModel.status != .opened && showsClosedLeadingIcon {
-                        MascotView(
-                            status: closedMascotStatus,
-                            provider: latestMascotSourceSession(from: sessionMonitor.instances)?.provider,
-                            size: petIconSize,
-                            showOverlays: false
-                        )
-                            .matchedGeometryEffect(id: "pet", in: activityNamespace, isSource: showsClosedLeadingIcon)
-                        .frame(width: viewModel.status == .opened ? nil : sideWidth)
-                        .padding(.leading, viewModel.status == .opened ? 8 : 0)
-                    }
+                    // Left side - pet fades out when opened.
+                    MascotView(
+                        status: closedMascotStatus,
+                        provider: latestMascotSourceSession(from: sessionMonitor.instances)?.provider,
+                        size: petIconSize,
+                        showOverlays: false
+                    )
+                    .frame(width: sideWidth)
+                    .opacity(viewModel.status == .opened || !showsClosedLeadingIcon ? 0 : 1)
 
                     // Center content
                     if viewModel.status == .opened {
-                        // Opened: show header content
                         openedHeaderContent
                     } else {
                         closedCenterContent
                     }
 
-                    // Right side - always show active session count
-                    if viewModel.status != .opened {
-                        ZStack {
-                            if hasManualAttentionIndicator {
-                                BellIndicatorIcon(size: 12, color: closedIndicatorTone.emphasisColor)
-                            } else if activeSessionCount > 0 {
-                                SessionCountIndicator(count: activeSessionCount)
-                            }
+                    // Right side - fades out when opened.
+                    ZStack {
+                        if hasManualAttentionIndicator {
+                            BellIndicatorIcon(size: 12, color: closedIndicatorTone.emphasisColor)
+                        } else if activeSessionCount > 0 {
+                            SessionCountIndicator(count: activeSessionCount)
                         }
-                        .frame(width: closedTrailingWidth, alignment: .trailing)
                     }
+                    .frame(width: closedTrailingWidth, alignment: .trailing)
+                    .opacity(viewModel.status == .opened ? 0 : 1)
                 }
             }
         }
