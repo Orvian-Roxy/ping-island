@@ -147,7 +147,7 @@ class NotchWindowController: NSWindowController {
                 NSApp.activate(ignoringOtherApps: false)
                 window.makeKey()
             }
-        case .closed, .popping:
+        case .closed:
             window.ignoresMouseEvents = true
         }
     }

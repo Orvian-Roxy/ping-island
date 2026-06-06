@@ -12,7 +12,6 @@ import SwiftUI
 enum NotchStatus: Equatable {
     case closed
     case opened
-    case popping
 }
 
 enum NotchOpenReason {
@@ -430,7 +429,7 @@ class NotchViewModel: ObservableObject {
                 // The panel window already handles click-through replay for intercepted clicks.
                 notchClose()
             }
-        case .closed, .popping:
+        case .closed:
             if isPointInHoverTrigger(location) {
                 notchOpen(reason: .click, sessionInstances: sessionInstancesProvider?() ?? [])
             }
@@ -690,16 +689,6 @@ class NotchViewModel: ObservableObject {
         detachedDisplayMode = .compact
         notchClose()
         presentationMode = .docked
-    }
-
-    func notchPop() {
-        guard status == .closed else { return }
-        status = .popping
-    }
-
-    func notchUnpop() {
-        guard status == .popping else { return }
-        status = .closed
     }
 
     func setSettingsPopoverPresented(_ isPresented: Bool) {

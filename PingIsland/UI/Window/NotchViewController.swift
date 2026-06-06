@@ -94,7 +94,7 @@ class NotchViewController: NSViewController {
                     width: panelWidth,
                     height: panelHeight
                 )
-            case .closed, .popping:
+            case .closed:
                 let closedSize = vm.closedSize
                 let screenWidth = geometry.screenRect.width
                 // Add some padding for easier interaction

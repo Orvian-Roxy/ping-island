@@ -238,7 +238,7 @@ struct NotchView: View {
 
     private var notchSize: CGSize {
         switch viewModel.status {
-        case .closed, .popping:
+        case .closed:
             return closedNotchSize
         case .opened:
             return viewModel.openedSize

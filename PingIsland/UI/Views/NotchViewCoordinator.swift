@@ -245,7 +245,7 @@ final class NotchViewCoordinator: ObservableObject {
         previousStatus = newStatus
 
         switch newStatus {
-        case .opened, .popping:
+        case .opened:
             isVisible = true
             cancelScheduledDetachmentHintPresentation()
             dismissDetachmentHint()
