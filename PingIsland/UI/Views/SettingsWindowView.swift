@@ -278,7 +278,7 @@ private struct SettingsPanelContentView: View {
         [
             SettingsSidebarSection(
                 title: nil,
-                categories: visibleCategories(in: [.general, .integration, .display, .sound, .analytics, .mascot])
+                categories: visibleCategories(in: [.general, .integration, .display, .sound, .mascot])
             ),
             SettingsSidebarSection(
                 title: "高级",
@@ -378,8 +378,6 @@ private struct SettingsPanelContentView: View {
                     MascotSettingsView()
                 } else if currentCategory == .sound {
                     SoundSettingsContent()
-                } else if currentCategory == .analytics {
-                    AgentUsageAnalyticsContent()
                 } else if currentCategory == .integration {
                     SettingsIntegrationTab(
                         viewModel: viewModel,

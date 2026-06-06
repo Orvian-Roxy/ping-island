@@ -1,5 +1,11 @@
 import Foundation
 
+struct CodexTokenUsage: Codable, Equatable, Sendable {
+    let inputTokens: Int
+    let outputTokens: Int
+    let totalTokens: Int
+}
+
 struct CodexUsageWindow: Equatable, Codable, Sendable, Identifiable {
     let key: String
     let label: String

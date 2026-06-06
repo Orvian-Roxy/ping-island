@@ -398,9 +398,6 @@ class SessionMonitor: ObservableObject {
                 let codexSnapshot = await Task.detached(priority: .utility) {
                     try? CodexUsageLoader.load()
                 }.value
-                if let codexSnapshot {
-                    await AgentUsageStore.shared.recordCodexUsageSnapshot(codexSnapshot)
-                }
                 self.codexUsageSnapshot = codexSnapshot
             } else {
                 self.codexUsageSnapshot = nil

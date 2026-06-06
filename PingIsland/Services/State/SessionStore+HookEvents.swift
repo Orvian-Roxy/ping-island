@@ -84,7 +84,6 @@ extension SessionStore {
         sessions[handle.sessionID] = session
         Task {
             await TelemetryService.shared.recordSessionDetected(session)
-            await AgentUsageStore.shared.recordSessionActivity(session)
         }
     }
 
@@ -293,7 +292,6 @@ extension SessionStore {
             Task {
                 await TelemetryService.shared.recordSessionCompleted(session)
             }
-            await AgentUsageStore.shared.recordHookEvent(event, resolvedSessionID: sessionId)
             return
         }
 
@@ -449,8 +447,6 @@ extension SessionStore {
         updateCodexPlaceholderPrune(for: session)
         updateQoderConversationPoll(for: session, event: event)
         updateCodeBuddyCLIQuestionPoll(for: session, event: event)
-
-        await AgentUsageStore.shared.recordHookEvent(event, resolvedSessionID: sessionId)
     }
 
     nonisolated func shouldPreserveInlineIntervention(
@@ -1082,9 +1078,6 @@ extension SessionStore {
         guard var session = sessions[sessionId] else { return }
         session.subagentState.addSubagentTool(tool)
         sessions[sessionId] = session
-        Task {
-            await AgentUsageStore.shared.recordSubagentTool(sessionID: sessionId, tool: tool)
-        }
     }
 
     /// Handle subagent tool completed event

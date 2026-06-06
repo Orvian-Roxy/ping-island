@@ -177,7 +177,7 @@ final class SettingsPanelViewModel: ObservableObject {
             refreshCustomHookInstallations()
             refreshQoderCLIHookRefreshStatus()
             refreshBridgeHealthStatus()
-        case .general, .shortcuts, .mascot, .analytics, .remote, .labs, .about:
+        case .general, .shortcuts, .mascot, .remote, .labs, .about:
             break
         }
     }

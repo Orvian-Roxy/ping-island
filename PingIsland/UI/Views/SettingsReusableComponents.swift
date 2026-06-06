@@ -108,7 +108,7 @@ struct SettingsCategoryLoadingView: View {
             return AppLocalization.string("正在扫描可用声音主题包")
         case .integration:
             return AppLocalization.string("正在检查 Hooks、IDE 扩展与客户端安装状态")
-        case .general, .shortcuts, .mascot, .analytics, .remote, .labs, .about:
+        case .general, .shortcuts, .mascot, .remote, .labs, .about:
             return AppLocalization.string("马上就好")
         }
     }
