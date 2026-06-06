@@ -431,9 +431,7 @@ class NotchViewModel: ObservableObject {
                 notchClose()
             }
         case .closed, .popping:
-            if petDragTriggerScreenRect.contains(location) {
-                beginDockedDetachmentTracking(source: .closed, startLocation: location)
-            } else if isPointInHoverTrigger(location) {
+            if isPointInHoverTrigger(location) {
                 notchOpen(reason: .click, sessionInstances: sessionInstancesProvider?() ?? [])
             }
         }
@@ -487,11 +485,6 @@ class NotchViewModel: ObservableObject {
         let location = NSEvent.mouseLocation
         if tracking.hasTriggeredDetachment {
             onDetachmentFinished?(location)
-        } else if tracking.source == .closed,
-                  !tracking.isLongPressSatisfied,
-                  !tracking.hasExceededTapMovementTolerance,
-                  petDragTriggerScreenRect.contains(location) {
-            notchOpen(reason: .click, sessionInstances: sessionInstancesProvider?() ?? [])
         } else if tracking.source == .opened,
                   !tracking.isLongPressSatisfied,
                   !tracking.hasExceededTapMovementTolerance,
@@ -602,18 +595,6 @@ class NotchViewModel: ObservableObject {
 
     var detachmentTriggerScreenRect: CGRect {
         geometry.notchScreenRect
-    }
-
-    /// Left portion of the notch covering the pet icon — used as the drag-to-detach trigger.
-    private var petDragTriggerScreenRect: CGRect {
-        let notchRect = geometry.notchScreenRect
-        let petWidth = max(0, closedHeight - 12) + 10
-        return CGRect(
-            x: notchRect.midX - notchRect.width / 2,
-            y: notchRect.origin.y,
-            width: petWidth,
-            height: notchRect.height
-        )
     }
 
     // MARK: - Actions
