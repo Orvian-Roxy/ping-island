@@ -482,12 +482,8 @@ class NotchViewModel: ObservableObject {
         let location = NSEvent.mouseLocation
         if tracking.hasTriggeredDetachment {
             onDetachmentFinished?(location)
-        } else if tracking.source == .closed,
-                  !tracking.isLongPressSatisfied,
-                  !tracking.hasExceededTapMovementTolerance,
-                  detachmentTriggerScreenRect.contains(location) {
-            notchOpen(reason: .click)
         } else if tracking.source == .opened,
+                  !tracking.isLongPressSatisfied,
                   !tracking.isLongPressSatisfied,
                   !tracking.hasExceededTapMovementTolerance,
                   detachmentTriggerScreenRect.contains(location) {
