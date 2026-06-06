@@ -746,6 +746,12 @@ actor SessionStore {
         if !staleIgnoredIds.isEmpty {
             ignoredCodexAuxiliaryHookSessionIds.subtract(staleIgnoredIds)
         }
+        let staleAliases = codexSessionAliases.keys.filter { key in
+            !activeSessionIds.contains(key) && !activeSessionIds.contains(codexSessionAliases[key] ?? "")
+        }
+        for key in staleAliases {
+            codexSessionAliases.removeValue(forKey: key)
+        }
         if removedAny {
             publishState()
         }

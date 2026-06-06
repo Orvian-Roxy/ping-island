@@ -124,6 +124,14 @@ actor CodexAppServerMonitor {
         pendingResponses.removeAll()
     }
 
+    private func cancelPendingResponse(id: String) {
+        if let cont = pendingResponses.removeValue(forKey: id) {
+            cont.resume(throwing: NSError(domain: "CodexAppServer", code: 4, userInfo: [
+                NSLocalizedDescriptionKey: "Request timed out"
+            ]))
+        }
+    }
+
     func approve(threadId: String, forSession: Bool) async {
         guard let pending = pendingRequestsByThread[threadId] else { return }
         let result: [String: Any]
@@ -820,6 +828,11 @@ actor CodexAppServerMonitor {
 
         return try await withCheckedThrowingContinuation { continuation in
             pendingResponses[id] = continuation
+            // TTL: resume with timeout error if no response arrives within 5 minutes
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 300_000_000_000)
+                await self?.cancelPendingResponse(id: id)
+            }
             Task {
                 do {
                     try await websocket.send(.string(message))

@@ -1206,6 +1206,7 @@ class HookSocketServer {
     private var toolUseIdCache: [String: [String]] = [:]
     private let cacheLock = NSLock()
     private static let maxCacheEntries = 200
+    private static let maxInnerCacheSize = 5
     private var codexAuxiliaryHookFilter = CodexAuxiliaryHookFilter()
 
     private init() {}
@@ -1519,6 +1520,9 @@ class HookSocketServer {
             toolUseIdCache[key] = []
         }
         toolUseIdCache[key]?.append(toolUseId)
+        if let count = toolUseIdCache[key]?.count, count > Self.maxInnerCacheSize {
+            toolUseIdCache[key] = Array(toolUseIdCache[key]!.suffix(Self.maxInnerCacheSize))
+        }
         cacheLock.unlock()
 
         logger.debug("Cached tool_use_id for \(event.sessionId.prefix(8), privacy: .public) tool:\(event.tool ?? "?", privacy: .public) id:\(toolUseId.prefix(12), privacy: .public)")
