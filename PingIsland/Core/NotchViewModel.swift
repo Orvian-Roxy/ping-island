@@ -239,6 +239,7 @@ class NotchViewModel: ObservableObject {
     private let detachmentLongPressResetDuration: TimeInterval = 0.18
     private let detachmentTapMovementTolerance: CGFloat = 8
     private var detachmentLongPressWorkItem: DispatchWorkItem?
+    private var bootAnimationWorkItem: DispatchWorkItem?
 
     var onDetachmentRequested: ((IslandDetachmentRequest) -> Void)?
     var onDetachmentUpdated: ((CGPoint) -> Void)?
@@ -649,6 +650,8 @@ class NotchViewModel: ObservableObject {
     }
 
     func notchClose() {
+        bootAnimationWorkItem?.cancel()
+        bootAnimationWorkItem = nil
         withAnimation(.spring(response: 0.45, dampingFraction: 1.0, blendDuration: 0)) {
             status = .closed
         }
@@ -658,6 +661,8 @@ class NotchViewModel: ObservableObject {
     }
 
     func beginDetachedPresentation(contentType: NotchContentType, playSound: Bool = true) {
+        bootAnimationWorkItem?.cancel()
+        bootAnimationWorkItem = nil
         detachmentLongPressWorkItem?.cancel()
         detachmentLongPressWorkItem = nil
         detachmentTracking = nil
@@ -746,10 +751,12 @@ class NotchViewModel: ObservableObject {
     func performBootAnimation() {
         guard !shouldSuppressAutomaticPresentation else { return }
         notchOpen(reason: .boot)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+        let workItem = DispatchWorkItem { [weak self] in
             guard let self = self, self.openReason == .boot else { return }
             self.notchClose()
         }
+        bootAnimationWorkItem = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0, execute: workItem)
     }
 
     private func syncClosedWidth(

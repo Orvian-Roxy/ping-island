@@ -232,6 +232,7 @@ final class NotchViewCoordinator: ObservableObject {
 
     func onDisappear() {
         cancelScheduledDetachmentHintPresentation()
+        viewModel?.sessionInstancesProvider = nil
         cancellables.removeAll()
     }
 
