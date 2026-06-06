@@ -1083,6 +1083,9 @@ struct InstanceRow: View {
         return nil
     }
 
+    private static let hoverBackground = Color(red: 25/255, green: 25/255, blue: 25/255)
+    private static let hoverBorder = Color(red: 43/255, green: 43/255, blue: 43/255)
+
     private var rowBackgroundColor: Color {
         if isSelected {
             if session.needsQuestionResponse {
@@ -1091,7 +1094,7 @@ struct InstanceRow: View {
             if isWaitingForApproval {
                 return TerminalColors.amber.opacity(isHovered ? 0.22 : 0.17)
             }
-            return isHovered ? IslandTheme.surfacePressedStrong : IslandTheme.surfaceWarm
+            return isHovered ? Self.hoverBackground : Color.clear
         }
         if isHighlighted {
             if session.needsQuestionResponse {
@@ -1100,7 +1103,7 @@ struct InstanceRow: View {
             if isWaitingForApproval {
                 return TerminalColors.amber.opacity(isHovered ? 0.2 : 0.15)
             }
-            return isHovered ? IslandTheme.surfaceWarm : IslandTheme.surfaceHover
+            return isHovered ? Self.hoverBackground : IslandTheme.surfaceHover
         }
         if isExpanded {
             if session.needsQuestionResponse {
@@ -1109,7 +1112,7 @@ struct InstanceRow: View {
             if isWaitingForApproval {
                 return TerminalColors.amber.opacity(isHovered ? 0.18 : 0.13)
             }
-            return isHovered ? IslandTheme.surfaceHoverStrong : IslandTheme.surfaceMild
+            return isHovered ? Self.hoverBackground : IslandTheme.surfaceMild
         }
         if session.needsQuestionResponse {
             return TerminalColors.blue.opacity(isHovered ? 0.16 : 0.11)
@@ -1118,9 +1121,9 @@ struct InstanceRow: View {
             return TerminalColors.amber.opacity(isHovered ? 0.15 : 0.09)
         }
         if session.phase.isActive {
-            return isHovered ? IslandTheme.surfaceHover : IslandTheme.surfaceSubtle
+            return isHovered ? Self.hoverBackground : IslandTheme.surfaceSubtle
         }
-        return isHovered ? IslandTheme.surfaceLight : Color.clear
+        return isHovered ? Self.hoverBackground : Color.clear
     }
 
     private var rowBorderColor: Color {
@@ -1131,7 +1134,7 @@ struct InstanceRow: View {
             if isWaitingForApproval {
                 return TerminalColors.amber.opacity(0.32)
             }
-            return TerminalColors.green.opacity(isHovered ? 0.34 : 0.28)
+            return isHovered ? Self.hoverBorder : Color.clear
         }
         if isHighlighted {
             if session.needsQuestionResponse {
@@ -1140,7 +1143,7 @@ struct InstanceRow: View {
             if isWaitingForApproval {
                 return TerminalColors.amber.opacity(0.3)
             }
-            return isHovered ? IslandTheme.surfaceVeryHigh : IslandTheme.surfaceHigh
+            return isHovered ? Self.hoverBorder : IslandTheme.surfaceHigh
         }
         if isExpanded {
             if session.needsQuestionResponse {
@@ -1149,7 +1152,7 @@ struct InstanceRow: View {
             if isWaitingForApproval {
                 return TerminalColors.amber.opacity(0.26)
             }
-            return isHovered ? IslandTheme.surfaceHigh : IslandTheme.surfacePressed
+            return isHovered ? Self.hoverBorder : IslandTheme.surfacePressed
         }
         if session.needsQuestionResponse {
             return TerminalColors.blue.opacity(0.16)
@@ -1157,7 +1160,7 @@ struct InstanceRow: View {
         if isWaitingForApproval {
             return TerminalColors.amber.opacity(0.16)
         }
-        return isHovered ? IslandTheme.surfaceHover : IslandTheme.surfaceSubtle
+        return isHovered ? Self.hoverBorder : IslandTheme.surfaceSubtle
     }
 
     private var shouldShowExpandedDetails: Bool {

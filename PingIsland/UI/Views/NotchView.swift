@@ -364,7 +364,7 @@ struct NotchView: View {
                 alignment: .top
             )
             .scaleEffect(x: hasMaskExpanded ? 1 : 0.333, y: 1, anchor: .center)
-            .animation(viewModel.closedNotchResizeAnimation, value: closedNotchSize)
+            .animation(.spring(response: 0.42, dampingFraction: 0.8, blendDuration: 0), value: closedNotchSize)
             .animation(.smooth, value: showClosedActivity)
             .animation(.spring(response: 0.3, dampingFraction: 0.5), value: coordinator.isBouncing)
             .contentShape(Rectangle())
@@ -417,9 +417,7 @@ struct NotchView: View {
                     .zIndex(0)
                     .transition(
                         .asymmetric(
-                            insertion: .opacity
-                                .combined(with: .scale(scale: 0.96, anchor: .top))
-                                .animation(.smooth(duration: 0.22)),
+                            insertion: .opacity.animation(.smooth(duration: 0.22)),
                             removal: .opacity.animation(.easeOut(duration: 0.15))
                         )
                     )
