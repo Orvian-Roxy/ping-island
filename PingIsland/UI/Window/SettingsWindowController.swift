@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import os
 import QuartzCore
 import SwiftUI
 
@@ -79,7 +80,9 @@ final class SettingsPanelWindow: NSWindow {
     }
 
     private func requestCloseFromKeyboard() {
-        if delegate?.windowShouldClose?(self) != false {
+        if let controller = delegate as? SettingsWindowController {
+            controller.dismiss()
+        } else {
             close()
         }
     }
@@ -159,6 +162,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     }
 
     private func createWindow() -> SettingsPanelWindow {
+        NSLog("[SettingsWindowController] createWindow() called")
         let window = SettingsPanelWindow(
             contentRect: NSRect(origin: .zero, size: defaultContentSize),
             styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
@@ -255,6 +259,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     func dismiss() {
         publishVisibilityDidChange(isVisible: false)
         unloadSettingsContent()
+        window?.windowController = nil
         window?.delegate = nil
         window?.orderOut(nil)
         window = nil
@@ -268,6 +273,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
+        os_log(.info, "SettingsWindowController: windowShouldClose called")
         dismiss()
         return false
     }
