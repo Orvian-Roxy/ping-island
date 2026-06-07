@@ -387,7 +387,7 @@ struct NotchView: View {
             : cornerRadiusInsets.closed.bottom
 
         return notchLayout
-            .frame(maxWidth: isOpened ? notchSize.width : closedNotchSize.width, alignment: .top)
+            .frame(maxWidth: isOpened ? notchSize.width : nil, alignment: .top)
             .padding(.horizontal, horizontalInset)
             .padding([.horizontal, .bottom], isOpened ? 12 : 0)
             .background(.black)
@@ -401,7 +401,7 @@ struct NotchView: View {
             .shadow(color: (isOpened || isHovering) ? Color.black.opacity(0.7) : .clear, radius: NotchMetrics.shadowRadius)
             .frame(
                 maxWidth: isOpened ? notchSize.width : nil,
-                maxHeight: isOpened ? notchSize.height : closedNotchSize.height,
+                maxHeight: isOpened ? notchSize.height : nil,
                 alignment: .top
             )
             .scaleEffect(x: hasMaskExpanded ? 1 : 0.333, y: 1, anchor: .center)
@@ -445,21 +445,23 @@ struct NotchView: View {
 
     @ViewBuilder
     private var notchLayout: some View {
-        let isOpened = viewModel.status == .opened
-        let contentTargetHeight = max(0, notchSize.height - closedNotchSize.height)
-
-        return VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             // Header row - always present, contains pet and spinner that persist across states
             headerRow
                 .frame(height: max(24, closedNotchSize.height))
                 .zIndex(1)
 
-            // Main content only when opened — height animates from 0 to target
-            if isOpened {
+            // Main content only when opened
+            if viewModel.status == .opened {
                 contentView
-                    .frame(width: notchSize.width - 24, height: contentTargetHeight)
-                    .clipped()
+                    .frame(width: notchSize.width - 24) // Fixed width to prevent reflow
                     .zIndex(0)
+                    .transition(
+                        .asymmetric(
+                            insertion: .opacity.animation(.smooth(duration: 0.22)),
+                            removal: .opacity.animation(.easeOut(duration: 0.15))
+                        )
+                    )
             }
         }
     }
