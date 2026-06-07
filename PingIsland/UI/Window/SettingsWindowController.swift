@@ -40,6 +40,10 @@ final class SettingsPanelWindow: NSWindow {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
 
+    deinit {
+        NSLog("[SettingsPanelWindow] deinit — window released")
+    }
+
     /// Visual offset from AppKit's default traffic-light placement.
     /// AppKit may host the buttons in either flipped or unflipped coordinates,
     /// so the y value is interpreted as "down on screen" instead of raw frame y.
@@ -118,8 +122,12 @@ final class SettingsPanelWindow: NSWindow {
 }
 
 @MainActor
-final class SettingsWindowController: NSWindowController, NSWindowDelegate {
+final class SettingsWindowController: NSObject, NSWindowDelegate {
     private static var current: SettingsWindowController?
+
+    deinit {
+        NSLog("[SettingsWindowController] deinit — controller released")
+    }
 
     static var shared: SettingsWindowController {
         if let existing = current {
@@ -130,6 +138,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         return controller
     }
 
+    private var window: SettingsPanelWindow?
     private var hostingController: NSHostingController<AnyView>?
     private var isSettingsContentInstalled = false
     private let defaultContentSize = NSSize(
@@ -145,39 +154,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         height: AppSettings.maximumSettingsWindowSize.height
     )
 
-    private init() {
-        let window = SettingsPanelWindow(
-            contentRect: NSRect(origin: .zero, size: defaultContentSize),
-            styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
-            backing: .buffered,
-            defer: false
-        )
-
-        window.title = "Ping Island Settings"
-        window.titleVisibility = .hidden
-        window.titlebarAppearsTransparent = true
-        window.isMovableByWindowBackground = false
-        window.isOpaque = true
-        window.backgroundColor = NSColor.white
-        window.hasShadow = true
-        window.minSize = minimumContentSize
-        window.maxSize = maximumContentSize
-        window.setContentSize(defaultContentSize)
-        window.identifier = NSUserInterfaceItemIdentifier("settings.window")
-        Self.centerSettingsWindow(window)
-        window.toolbar = nil
-        window.showsToolbarButton = false
-        window.titlebarSeparatorStyle = .none
-        window.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
-        window.tabbingMode = .disallowed
-        window.isReleasedWhenClosed = false
-
-        super.init(window: window)
-
-        self.window?.delegate = self
+    private override init() {
+        super.init()
     }
 
-    private func recreateWindow() {
+    private func createWindow() -> SettingsPanelWindow {
         let window = SettingsPanelWindow(
             contentRect: NSRect(origin: .zero, size: defaultContentSize),
             styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
@@ -205,7 +186,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         window.isReleasedWhenClosed = false
         window.delegate = self
 
-        self.window = window
+        return window
     }
 
     private func installSettingsContentIfNeeded() {
@@ -228,29 +209,20 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         guard isSettingsContentInstalled else { return }
         isSettingsContentInstalled = false
 
-        // Step 1: Replace SwiftUI root with empty view to trigger view hierarchy teardown
         hostingController?.rootView = AnyView(EmptyView())
-        // Step 2: Force layout pass so SwiftUI processes the EmptyView
         hostingController?.view.layoutSubtreeIfNeeded()
-        // Step 3: Remove all AppKit subviews and release layer backing store
         window?.contentView?.subviews.forEach { $0.removeFromSuperview() }
         window?.contentView?.layer = nil
-        // Step 4: Disconnect from window
         if window?.contentViewController === hostingController {
             window?.contentViewController = nil
         }
         window?.contentView = nil
-        // Step 5: Release hosting controller
         hostingController = nil
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
     }
 
     func present() {
         if window == nil {
-            recreateWindow()
+            window = createWindow()
         }
         guard let window else { return }
 
@@ -260,12 +232,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         NSApp.activate(ignoringOtherApps: true)
         window.setContentSize(defaultContentSize)
         Self.centerSettingsWindow(window)
-        showWindow(nil)
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
-        // Prevent automatic focus ring on first focusable element
         window.makeFirstResponder(nil)
-        (window as? SettingsPanelWindow)?.scheduleTrafficLightLayoutRefresh()
+        window.scheduleTrafficLightLayoutRefresh()
         publishVisibilityDidChange(isVisible: true)
     }
 
@@ -285,15 +255,14 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     func dismiss() {
         publishVisibilityDidChange(isVisible: false)
         unloadSettingsContent()
+        window?.delegate = nil
         window?.orderOut(nil)
-        // Release window entirely to free backing store
-        self.window = nil
+        window = nil
         if Self.current === self {
             Self.current = nil
         }
     }
 
-    /// Dismiss the currently visible settings window, if any.
     static func dismissCurrent() {
         current?.dismiss()
     }
@@ -309,7 +278,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     func windowDidDeminiaturize(_ notification: Notification) {
         publishVisibilityDidChange(isVisible: window?.isVisible == true)
-        (window as? SettingsPanelWindow)?.scheduleTrafficLightLayoutRefresh()
+        window?.scheduleTrafficLightLayoutRefresh()
     }
 
     func windowDidResize(_ notification: Notification) {
