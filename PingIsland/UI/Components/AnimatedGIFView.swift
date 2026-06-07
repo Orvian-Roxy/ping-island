@@ -41,8 +41,8 @@ final class GIFCoordinator {
     private var frameCount: Int = 0
     private var frameDurations: [Double] = []     // Original durations (uncapped, for skip calculation)
     private var currentFrameIndex: Int = 0
-    /// Display frame interval (caps rendering frame rate to ~5fps to save CPU, skips frames to maintain speed)
-    static let minFrameDuration: Double = 0.2
+    /// Display frame interval (caps rendering frame rate to ~8fps to save CPU, skips frames to maintain speed)
+    static let minFrameDuration: Double = 0.125
 
     weak var imageView: NSImageView?
 

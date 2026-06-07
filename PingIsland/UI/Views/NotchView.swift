@@ -241,6 +241,10 @@ struct NotchView: View {
         if viewModel.isDetachmentGestureActive {
             return .dragging
         }
+        // If any session is actively processing, show working regardless of representative
+        if isAnyProcessing {
+            return .working
+        }
         return MascotStatus.closedNotchStatus(
             representativePhase: representativeClosedSession?.phase,
             hasPendingPermission: hasPendingPermission,
