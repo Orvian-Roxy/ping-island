@@ -724,6 +724,10 @@ struct DetachedIslandPanelView: View {
         if isPetDragging {
             return .dragging
         }
+        // If any session is actively processing, show working regardless of representative
+        if sortedSessions.contains(where: { $0.phase == .processing || $0.phase == .compacting }) {
+            return .working
+        }
         return MascotStatus.closedNotchStatus(
             representativePhase: representativeSession?.phase,
             hasPendingPermission: sortedSessions.contains { $0.needsApprovalResponse },
