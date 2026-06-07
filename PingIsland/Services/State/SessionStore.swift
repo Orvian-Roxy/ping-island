@@ -727,7 +727,8 @@ actor SessionStore {
         guard !sessions.isEmpty else { return }
         var removedAny = false
         let now = Date()
-        for (sessionId, session) in Array(sessions) {
+        // Use ContiguousArray for better memory locality
+        for (sessionId, session) in ContiguousArray(sessions) {
             let endedReap = session.phase == .ended
             let pidIsDead: Bool = {
                 guard let pid = session.pid, pid > 0 else { return false }
@@ -789,9 +790,12 @@ actor SessionStore {
         publishScheduled = false
         let _ = pruneExpiredCodexHookPlaceholders(referenceDate: Date())
         if sessionsDirty {
-            cachedSortedSessions = Array(sessions.values).sorted { lhs, rhs in
+            // Pre-allocate array with exact capacity to reduce fragmentation
+            var sorted = ContiguousArray(sessions.values)
+            sorted.sort { lhs, rhs in
                 lhs.shouldSortBeforeInQueue(rhs)
             }
+            cachedSortedSessions = Array(sorted)
             sessionsDirty = false
         }
         sessionsSubject.send(cachedSortedSessions)

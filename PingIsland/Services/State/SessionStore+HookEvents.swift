@@ -717,7 +717,9 @@ extension SessionStore {
 
                 let toolExists = session.chatItems.contains { $0.id == toolUseId }
                 if !toolExists {
-                    var input: [String: String] = [:]
+                    // Pre-allocate with expected capacity to reduce fragmentation
+                    let inputCount = event.toolInput?.count ?? 0
+                    var input: [String: String] = Dictionary(minimumCapacity: inputCount)
                     if let hookInput = event.toolInput {
                         for (key, value) in hookInput {
                             if let str = value.value as? String {

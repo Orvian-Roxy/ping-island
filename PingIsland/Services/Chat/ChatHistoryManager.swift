@@ -43,13 +43,22 @@ struct ToolCallItem: Equatable, Sendable {
 
     /// Compute input preview from a tool input dictionary.
     /// Called at construction time so the dict doesn't need to be stored.
+    /// Optimized to minimize temporary allocations.
     static func computeInputPreview(name: String, input: [String: String]) -> String {
         if let filePath = input["file_path"] ?? input["path"] {
-            return URL(fileURLWithPath: filePath).lastPathComponent
+            // Avoid URL allocation — extract last component manually
+            if let lastSlash = filePath.lastIndex(of: "/") {
+                return String(filePath[filePath.index(after: lastSlash)...])
+            }
+            return filePath
         }
         if let command = input["command"] {
-            let firstLine = command.components(separatedBy: "\n").first ?? command
-            return String(firstLine.prefix(60))
+            // Avoid components(separatedBy:) — find first newline directly
+            if let newlineIndex = command.firstIndex(of: "\n") {
+                let prefix = command[command.startIndex..<newlineIndex]
+                return prefix.count > 60 ? String(prefix.prefix(60)) : String(prefix)
+            }
+            return command.count > 60 ? String(command.prefix(60)) : command
         }
         if let pattern = input["pattern"] {
             return pattern
@@ -62,9 +71,15 @@ struct ToolCallItem: Equatable, Sendable {
         }
         if let agentId = input["agentId"] {
             let blocking = input["block"] == "true"
-            return blocking ? "Waiting..." : "Checking \(agentId.prefix(8))..."
+            if blocking { return "Waiting..." }
+            // Avoid string interpolation with prefix
+            let prefix = agentId.count > 8 ? String(agentId.prefix(8)) : agentId
+            return "Checking \(prefix)..."
         }
-        return input.values.first.map { String($0.prefix(60)) } ?? ""
+        if let first = input.values.first {
+            return first.count > 60 ? String(first.prefix(60)) : first
+        }
+        return ""
     }
 }
 
