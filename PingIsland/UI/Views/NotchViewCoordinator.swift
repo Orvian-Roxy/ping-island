@@ -492,14 +492,19 @@ final class NotchViewCoordinator: ObservableObject {
     // MARK: - Waiting For Input
 
     private func handleWaitingForInputChange(_ instances: [SessionState]) {
-        let allWaitingIds = Set(
-            instances
-                .filter { $0.phase == .waitingForInput }
-                .map(\.stableId)
-        )
+        // Single pass: collect both waiting and completed IDs
+        var allWaitingIds = Set<String>()
+        var completedSessions: [SessionState] = []
+        for session in instances {
+            if session.phase == .waitingForInput {
+                allWaitingIds.insert(session.stableId)
+            }
+            if SessionCompletionStateEvaluator.isCompletedReadySession(session) {
+                completedSessions.append(session)
+            }
+        }
         let newWaitingIds = allWaitingIds.subtracting(previousWaitingForInputIds)
 
-        let completedSessions = instances.filter { SessionCompletionStateEvaluator.isCompletedReadySession($0) }
         let completedIds = Set(completedSessions.map(\.stableId))
 
         let now = Date()
