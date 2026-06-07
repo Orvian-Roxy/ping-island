@@ -147,14 +147,6 @@ struct NotchView: View {
         )
     }
 
-    private var closedTrailingUsageWindow: UsageSummaryWindow? {
-        nil
-    }
-
-    private var closedTrailingUsageProviderTitle: String? {
-        nil
-    }
-
     private var openedHeaderUsageValueMode: UsageValueMode {
         isOnBuiltinDisplay ? .remaining : settings.usageValueMode
     }
