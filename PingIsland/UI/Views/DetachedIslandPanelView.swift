@@ -185,11 +185,11 @@ enum DetachedIslandContentModel {
 
     static func representativeSession(from sessions: [SessionState]) -> SessionState? {
         IslandExpandedRouteResolver.highestPriorityAttentionSession(from: sessions)
-            ?? sortedSessions(from: sessions).first
+            ?? sessions.min(by: { $0.shouldSortBeforeInQueue($1) })
     }
 
     static func activeCount(from sessions: [SessionState]) -> Int {
-        sessions.filter { $0.phase.isActive }.count
+        sessions.reduce(0) { $0 + ($1.phase.isActive ? 1 : 0) }
     }
 
     static func canPresentBubble(
