@@ -161,7 +161,6 @@ extension MascotStatus {
 
 struct MascotView: View {
     @Environment(\.mascotAnimationsEnabled) private var mascotAnimationsEnabled
-    @ObservedObject private var energyGovernor = EnergyGovernor.shared
     @ObservedObject private var settings = AppSettingsStore.shared
 
     let status: MascotStatus
@@ -169,19 +168,22 @@ struct MascotView: View {
     var size: CGFloat = 40
     var animationTime: TimeInterval?
     var showOverlays: Bool = true
+    var animationLevel: EnergyAnimationLevel = .full
 
     init(
         status: MascotStatus,
         provider: SessionProvider? = nil,
         size: CGFloat = 40,
         animationTime: TimeInterval? = nil,
-        showOverlays: Bool = true
+        showOverlays: Bool = true,
+        animationLevel: EnergyAnimationLevel = .full
     ) {
         self.status = status
         self.provider = provider
         self.size = size
         self.animationTime = animationTime
         self.showOverlays = showOverlays
+        self.animationLevel = animationLevel
     }
 
     var body: some View {
@@ -204,7 +206,7 @@ struct MascotView: View {
             }
 
             if isIdleProtectionActive {
-                IdleProtectionMascotOverlay(size: size, time: nil)
+                IdleProtectionMascotOverlay(size: size, time: nil, animationLevel: animationLevel)
             }
         }
         .frame(width: size, height: size)
@@ -215,11 +217,11 @@ struct MascotView: View {
     private func gifScene(fileURL: URL) -> some View {
         ZStack {
             if showOverlays && status == .warning {
-                AlertHalo(tint: .orange, size: size, time: nil)
+                AlertHalo(tint: .orange, size: size, time: nil, animationLevel: animationLevel)
             }
             AnimatedGIFView(fileURL: fileURL, size: size, staticTime: effectiveAnimationTime)
             if showOverlays && status == .idle {
-                FloatingZOverlay(size: size, time: nil)
+                FloatingZOverlay(size: size, time: nil, animationLevel: animationLevel)
             }
         }
     }
@@ -235,7 +237,7 @@ struct MascotView: View {
     private var effectiveAnimationTime: TimeInterval? {
         if let animationTime { return animationTime }
         guard mascotAnimationsEnabled else { return 0 }
-        return energyGovernor.policy.animationLevel == .staticFrames ? 0 : nil
+        return animationLevel == .staticFrames ? 0 : nil
     }
 }
 
@@ -245,14 +247,13 @@ private struct AlertHalo: View {
     let tint: Color
     let size: CGFloat
     var time: TimeInterval?
-
-    @ObservedObject private var energyGovernor = EnergyGovernor.shared
+    var animationLevel: EnergyAnimationLevel = .full
     private static let updateInterval: TimeInterval = 0.10
 
     var body: some View {
         if let time {
             haloBody(time: time)
-        } else if energyGovernor.policy.animationLevel == .staticFrames {
+        } else if animationLevel == .staticFrames {
             haloBody(time: 0)
         } else {
             TimelineView(.periodic(from: .now, by: effectiveUpdateInterval)) { context in
@@ -262,7 +263,7 @@ private struct AlertHalo: View {
     }
 
     private var effectiveUpdateInterval: TimeInterval {
-        switch energyGovernor.policy.animationLevel {
+        switch animationLevel {
         case .full: Self.updateInterval
         case .reduced: Self.updateInterval * 2.5
         case .staticFrames: Self.updateInterval
@@ -281,14 +282,13 @@ private struct AlertHalo: View {
 private struct FloatingZOverlay: View {
     let size: CGFloat
     var time: TimeInterval?
-
-    @ObservedObject private var energyGovernor = EnergyGovernor.shared
+    var animationLevel: EnergyAnimationLevel = .full
     private static let updateInterval: TimeInterval = 0.08
 
     var body: some View {
         if let time {
             overlayBody(time: time)
-        } else if energyGovernor.policy.animationLevel == .staticFrames {
+        } else if animationLevel == .staticFrames {
             overlayBody(time: 0)
         } else {
             TimelineView(.periodic(from: .now, by: effectiveUpdateInterval)) { context in
@@ -298,7 +298,7 @@ private struct FloatingZOverlay: View {
     }
 
     private var effectiveUpdateInterval: TimeInterval {
-        switch energyGovernor.policy.animationLevel {
+        switch animationLevel {
         case .full: Self.updateInterval
         case .reduced: Self.updateInterval * 2.5
         case .staticFrames: Self.updateInterval
@@ -366,14 +366,13 @@ private struct FloatingZConfig {
 private struct IdleProtectionMascotOverlay: View {
     let size: CGFloat
     var time: TimeInterval?
-
-    @ObservedObject private var energyGovernor = EnergyGovernor.shared
+    var animationLevel: EnergyAnimationLevel = .full
     private static let updateInterval: TimeInterval = 0.12
 
     var body: some View {
         if let time {
             overlayBody(time: time)
-        } else if energyGovernor.policy.animationLevel == .staticFrames {
+        } else if animationLevel == .staticFrames {
             overlayBody(time: 0)
         } else {
             TimelineView(.periodic(from: .now, by: effectiveUpdateInterval)) { context in
@@ -383,7 +382,7 @@ private struct IdleProtectionMascotOverlay: View {
     }
 
     private var effectiveUpdateInterval: TimeInterval {
-        switch energyGovernor.policy.animationLevel {
+        switch animationLevel {
         case .full: Self.updateInterval
         case .reduced: Self.updateInterval * 2.5
         case .staticFrames: Self.updateInterval

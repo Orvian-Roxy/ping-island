@@ -49,8 +49,8 @@ final class GIFCoordinator {
     private var frameDurations: [Double] = []
     private var currentFrameIndex: Int = 0
     private var lastFrameTime: Date = .distantPast
-    /// Minimum frame duration (caps max frame rate to ~10fps to save CPU)
-    static let minFrameDuration: Double = 0.1
+    /// Minimum frame duration (caps max frame rate to ~5fps to save CPU, skips frames to maintain speed)
+    static let minFrameDuration: Double = 0.2
 
     weak var imageView: NSImageView?
 
@@ -109,10 +109,12 @@ final class GIFCoordinator {
 
     func advanceFrameIfNeeded(now: Date) {
         guard frameCount > 0, let source = imageSource, let imageView else { return }
-        let duration = frameDurations[currentFrameIndex]
-        guard now.timeIntervalSince(lastFrameTime) >= duration else { return }
+        guard now.timeIntervalSince(lastFrameTime) >= Self.minFrameDuration else { return }
         lastFrameTime = now
-        currentFrameIndex = (currentFrameIndex + 1) % frameCount
+        // Skip frames to maintain playback speed at lower display frame rate
+        let frameDuration = frameDurations[currentFrameIndex]
+        let framesToSkip = max(1, Int(Self.minFrameDuration / frameDuration))
+        currentFrameIndex = (currentFrameIndex + framesToSkip) % frameCount
         if let cg = CGImageSourceCreateImageAtIndex(source, currentFrameIndex, nil) {
             imageView.image = NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
         }
