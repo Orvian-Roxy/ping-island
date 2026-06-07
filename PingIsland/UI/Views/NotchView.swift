@@ -445,24 +445,21 @@ struct NotchView: View {
 
     @ViewBuilder
     private var notchLayout: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let isOpened = viewModel.status == .opened
+        let contentTargetHeight = max(0, notchSize.height - closedNotchSize.height)
+
+        return VStack(alignment: .leading, spacing: 0) {
             // Header row - always present, contains pet and spinner that persist across states
             headerRow
                 .frame(height: max(24, closedNotchSize.height))
                 .zIndex(1)
 
-            // Main content only when opened
-            if viewModel.status == .opened {
+            // Main content only when opened — height animates from 0 to target
+            if isOpened {
                 contentView
-                    .frame(width: notchSize.width - 24) // Fixed width to prevent reflow
+                    .frame(width: notchSize.width - 24, height: contentTargetHeight)
                     .clipped()
                     .zIndex(0)
-                    .transition(
-                        .asymmetric(
-                            insertion: .move(edge: .top).combined(with: .opacity),
-                            removal: .opacity.animation(.easeOut(duration: 0.15))
-                        )
-                    )
             }
         }
     }
