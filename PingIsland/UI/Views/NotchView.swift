@@ -455,10 +455,11 @@ struct NotchView: View {
             if viewModel.status == .opened {
                 contentView
                     .frame(width: notchSize.width - 24) // Fixed width to prevent reflow
+                    .clipped()
                     .zIndex(0)
                     .transition(
                         .asymmetric(
-                            insertion: .opacity.animation(.smooth(duration: 0.22)),
+                            insertion: .move(edge: .top).combined(with: .opacity),
                             removal: .opacity.animation(.easeOut(duration: 0.15))
                         )
                     )
