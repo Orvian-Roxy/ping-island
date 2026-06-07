@@ -177,6 +177,37 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         self.window?.delegate = self
     }
 
+    private func recreateWindow() {
+        let window = SettingsPanelWindow(
+            contentRect: NSRect(origin: .zero, size: defaultContentSize),
+            styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
+
+        window.title = "Ping Island Settings"
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.isMovableByWindowBackground = false
+        window.isOpaque = true
+        window.backgroundColor = NSColor.white
+        window.hasShadow = true
+        window.minSize = minimumContentSize
+        window.maxSize = maximumContentSize
+        window.setContentSize(defaultContentSize)
+        window.identifier = NSUserInterfaceItemIdentifier("settings.window")
+        Self.centerSettingsWindow(window)
+        window.toolbar = nil
+        window.showsToolbarButton = false
+        window.titlebarSeparatorStyle = .none
+        window.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
+        window.tabbingMode = .disallowed
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+
+        self.window = window
+    }
+
     private func installSettingsContentIfNeeded() {
         guard !isSettingsContentInstalled else { return }
         let controller = NSHostingController(rootView: AnyView(EmptyView()))
@@ -218,6 +249,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func present() {
+        if window == nil {
+            recreateWindow()
+        }
         guard let window else { return }
 
         installSettingsContentIfNeeded()
@@ -252,9 +286,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         publishVisibilityDidChange(isVisible: false)
         unloadSettingsContent()
         window?.orderOut(nil)
-        // Release window backing store to free memory
-        window?.contentView?.layer = nil
-        window?.contentView = nil
+        // Release window entirely to free backing store
+        self.window = nil
         if Self.current === self {
             Self.current = nil
         }
