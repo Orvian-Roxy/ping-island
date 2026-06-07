@@ -46,10 +46,10 @@ struct AnimatedGIFView: View {
 final class GIFCoordinator {
     private var imageSource: CGImageSource?
     private var frameCount: Int = 0
-    private var frameDurations: [Double] = []
+    private var frameDurations: [Double] = []     // Original durations (uncapped, for skip calculation)
     private var currentFrameIndex: Int = 0
     private var lastFrameTime: Date = .distantPast
-    /// Minimum frame duration (caps max frame rate to ~5fps to save CPU, skips frames to maintain speed)
+    /// Display frame interval (caps rendering frame rate to ~5fps to save CPU, skips frames to maintain speed)
     static let minFrameDuration: Double = 0.2
 
     weak var imageView: NSImageView?
@@ -71,7 +71,7 @@ final class GIFCoordinator {
         frameCount = count
         frameDurations = (0..<count).map { i in
             let props = CGImageSourceCopyPropertiesAtIndex(source, i, nil) as? [String: Any]
-            return max(Self.duration(from: props), Self.minFrameDuration)
+            return Self.duration(from: props) // Keep original duration for skip calculation
         }
         currentFrameIndex = 0
 
