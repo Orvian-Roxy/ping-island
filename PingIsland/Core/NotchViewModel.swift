@@ -605,13 +605,13 @@ class NotchViewModel: ObservableObject {
         }
 
         openReason = reason
-        if case .instances = contentType {
-            openedMeasuredHeight = Self.estimateOpenedPanelHeight(
-                sessionInstances: sessionInstances,
-                closedHeight: closedHeight
-            )
-        }
         withAnimation(.spring(response: 0.42, dampingFraction: 0.8, blendDuration: 0)) {
+            if case .instances = contentType {
+                openedMeasuredHeight = Self.estimateOpenedPanelHeight(
+                    sessionInstances: sessionInstances,
+                    closedHeight: closedHeight
+                )
+            }
             status = .opened
         }
     }

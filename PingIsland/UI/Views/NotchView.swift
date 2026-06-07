@@ -387,7 +387,7 @@ struct NotchView: View {
             : cornerRadiusInsets.closed.bottom
 
         return notchLayout
-            .frame(maxWidth: isOpened ? notchSize.width : closedNotchSize.width, alignment: .top)
+            .frame(maxWidth: isOpened ? notchSize.width : nil, alignment: .top)
             .padding(.horizontal, horizontalInset)
             .padding([.horizontal, .bottom], isOpened ? 12 : 0)
             .background(.black)
@@ -401,7 +401,7 @@ struct NotchView: View {
             .shadow(color: (isOpened || isHovering) ? Color.black.opacity(0.7) : .clear, radius: NotchMetrics.shadowRadius)
             .frame(
                 maxWidth: isOpened ? notchSize.width : nil,
-                maxHeight: isOpened ? notchSize.height : closedNotchSize.height,
+                maxHeight: isOpened ? notchSize.height : nil,
                 alignment: .top
             )
             .scaleEffect(x: hasMaskExpanded ? 1 : 0.333, y: 1, anchor: .center)
@@ -455,11 +455,10 @@ struct NotchView: View {
             if viewModel.status == .opened {
                 contentView
                     .frame(width: notchSize.width - 24) // Fixed width to prevent reflow
-                    .clipped()
                     .zIndex(0)
                     .transition(
                         .asymmetric(
-                            insertion: .move(edge: .top).combined(with: .opacity),
+                            insertion: .opacity.animation(.smooth(duration: 0.22)),
                             removal: .opacity.animation(.easeOut(duration: 0.15))
                         )
                     )
