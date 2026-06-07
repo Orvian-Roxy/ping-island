@@ -59,7 +59,8 @@ private final class MarkdownTextCache {
         let rendered = (try? AttributedString(markdown: text, options: options))
             ?? AttributedString(text)
 
-        cache.setObject(Entry(value: rendered), forKey: key, cost: text.utf8.count)
+        // AttributedString is ~3-4x larger than source text; use utf16 count * 3 as cost proxy
+        cache.setObject(Entry(value: rendered), forKey: key, cost: text.utf16.count * 3)
         return rendered
     }
 }

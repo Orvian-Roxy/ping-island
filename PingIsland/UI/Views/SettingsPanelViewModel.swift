@@ -519,13 +519,17 @@ final class SettingsPanelViewModel: ObservableObject {
         }
     }
 
-    private static func archiveTimestamp() -> String {
+    private static let archiveDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = .current
         formatter.dateFormat = "yyyyMMdd-HHmmss"
-        return formatter.string(from: Date())
+        return formatter
+    }()
+
+    private static func archiveTimestamp() -> String {
+        archiveDateFormatter.string(from: Date())
     }
 
     private func refreshHookInstallationStates() {

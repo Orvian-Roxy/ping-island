@@ -31,7 +31,7 @@ struct ExpandingActivity: Equatable {
 
 /// Coordinates notch activities and state
 @MainActor
-class NotchActivityCoordinator: ObservableObject {
+final class NotchActivityCoordinator: ObservableObject {
     static let shared = NotchActivityCoordinator()
 
     // MARK: - Published State

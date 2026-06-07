@@ -23,6 +23,12 @@ final class FullscreenStateTracker: ObservableObject {
     private var cancellables = Set<AnyCancellable>()
     private var physicalNotchCollapseWorkItem: DispatchWorkItem?
 
+    deinit {
+        cancellables.removeAll()
+        physicalNotchCollapseWorkItem?.cancel()
+        physicalNotchCollapseWorkItem = nil
+    }
+
     init(
         fullscreenActivityProvider: @escaping @MainActor (CGRect) -> Bool,
         fullscreenBrowserHiddenProvider: @escaping @MainActor (CGRect) -> Bool,

@@ -9,7 +9,7 @@ import Combine
 import Foundation
 
 @MainActor
-class SoundSelector: ObservableObject {
+final class SoundSelector: ObservableObject {
     static let shared = SoundSelector()
 
     // MARK: - Published State

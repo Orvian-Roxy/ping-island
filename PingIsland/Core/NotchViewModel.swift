@@ -32,7 +32,7 @@ enum NotchContentType: Equatable {
 }
 
 @MainActor
-class NotchViewModel: ObservableObject {
+final class NotchViewModel: ObservableObject {
     // MARK: - Published State
 
     @Published var status: NotchStatus = .closed

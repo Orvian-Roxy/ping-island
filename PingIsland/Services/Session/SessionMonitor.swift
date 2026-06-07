@@ -11,7 +11,7 @@ import Combine
 import Foundation
 
 @MainActor
-class SessionMonitor: ObservableObject {
+final class SessionMonitor: ObservableObject {
     @Published var instances: [SessionState] = []
     @Published var pendingInstances: [SessionState] = []
     @Published private(set) var claudeUsageSnapshot: ClaudeUsageSnapshot?

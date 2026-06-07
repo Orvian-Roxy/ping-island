@@ -45,7 +45,7 @@ struct ScreenIdentifier: Codable, Equatable, Hashable {
 }
 
 @MainActor
-class ScreenSelector: ObservableObject {
+final class ScreenSelector: ObservableObject {
     static let shared = ScreenSelector()
 
     // MARK: - Published State

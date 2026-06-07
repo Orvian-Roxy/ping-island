@@ -59,12 +59,12 @@ struct NotchView: View {
     private var openedPetIconSize: CGFloat { 40 }
 
     /// Pre-computed summary of session state in a single pass.
+    /// Optimized: no intermediate array allocations — uses counters and running max.
     private struct SessionSummary {
         let isAnyProcessing: Bool
         let hasPendingPermission: Bool
         let hasHumanIntervention: Bool
         let hasManualAttentionIndicator: Bool
-        let activeSessions: [SessionState]
         let activeSessionCount: Int
         let hasActiveSession: Bool
         let representativeSession: SessionState?
@@ -74,10 +74,11 @@ struct NotchView: View {
             var isProcessing = false
             var hasPermission = false
             var hasIntervention = false
-            var active: [SessionState] = []
-            var attentionCount = 0
+            var activeCount = 0
             var hasActive = false
-            var bestRepresentative: SessionState?
+            var bestActive: SessionState?
+            var bestAttention: SessionState?
+            var bestLatest: SessionState?
             var bestHook: SessionState?
 
             for session in instances {
@@ -91,30 +92,28 @@ struct NotchView: View {
                     hasIntervention = true
                 }
                 if session.phase.isActive {
-                    active.append(session)
                     hasActive = true
-                }
-                if session.phase.isActive || session.phase.needsAttention {
-                    attentionCount += 1
-                }
-                if (session.phase.isActive || session.phase.needsAttention) && session.compactHookMessage != nil {
-                    if bestHook == nil || session.lastActivity > (bestHook?.lastActivity ?? .distantPast) {
-                        bestHook = session
+                    activeCount += 1
+                    if bestActive == nil || session.lastActivity > bestActive!.lastActivity {
+                        bestActive = session
                     }
                 }
-            }
-
-            // Representative: active (sorted by lastActivity) > attention > latest
-            if let activeBest = active.max(by: { $0.lastActivity < $1.lastActivity }) {
-                bestRepresentative = activeBest
-            } else {
-                let attentionSessions = instances.filter { $0.needsManualAttention }
-                if let attentionBest = attentionSessions.max(by: {
-                    ($0.attentionRequestedAt ?? $0.lastActivity) < ($1.attentionRequestedAt ?? $1.lastActivity)
-                }) {
-                    bestRepresentative = attentionBest
-                } else {
-                    bestRepresentative = instances.max(by: { $0.lastActivity < $1.lastActivity })
+                if session.phase.isActive || session.phase.needsAttention {
+                    if session.compactHookMessage != nil {
+                        if bestHook == nil || session.lastActivity > bestHook!.lastActivity {
+                            bestHook = session
+                        }
+                    }
+                    if session.needsManualAttention {
+                        let t = session.attentionRequestedAt ?? session.lastActivity
+                        let bestT = bestAttention.flatMap { $0.attentionRequestedAt } ?? .distantPast
+                        if bestAttention == nil || t > bestT {
+                            bestAttention = session
+                        }
+                    }
+                }
+                if bestLatest == nil || session.lastActivity > bestLatest!.lastActivity {
+                    bestLatest = session
                 }
             }
 
@@ -122,10 +121,9 @@ struct NotchView: View {
             self.hasPendingPermission = hasPermission
             self.hasHumanIntervention = hasIntervention
             self.hasManualAttentionIndicator = hasPermission || hasIntervention
-            self.activeSessions = active
-            self.activeSessionCount = attentionCount
+            self.activeSessionCount = activeCount
             self.hasActiveSession = hasActive
-            self.representativeSession = bestRepresentative
+            self.representativeSession = bestActive ?? bestAttention ?? bestLatest
             self.latestHookMessageSession = bestHook
         }
     }
@@ -138,7 +136,6 @@ struct NotchView: View {
     private var hasPendingPermission: Bool { sessionSummary.hasPendingPermission }
     private var hasHumanIntervention: Bool { sessionSummary.hasHumanIntervention }
     private var hasManualAttentionIndicator: Bool { sessionSummary.hasManualAttentionIndicator }
-    private var activeSessions: [SessionState] { sessionSummary.activeSessions }
     private var activeSessionCount: Int { sessionSummary.activeSessionCount }
 
     private var usageSummaryProviders: [UsageSummaryProvider] {
@@ -188,7 +185,7 @@ struct NotchView: View {
 
     private var shouldHideForIdleState: Bool {
         settings.autoHideWhenIdle
-            && activeSessions.isEmpty
+            && !hasActiveSession
             && !hasPendingPermission
             && !hasHumanIntervention
             && !hasCompletedReadyState
