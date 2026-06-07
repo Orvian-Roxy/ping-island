@@ -168,6 +168,7 @@ private struct GIFRepresentable: NSViewRepresentable {
 
     func updateNSView(_ imageView: NSImageView, context: Context) {
         coordinator.imageView = imageView
+        load(imageView)
     }
 
     static func dismantleNSView(_ imageView: NSImageView, coordinator: ()) {
