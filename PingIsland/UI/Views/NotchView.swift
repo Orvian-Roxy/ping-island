@@ -54,7 +54,6 @@ struct NotchView: View {
     @ObservedObject private var screenSelector = ScreenSelector.shared
     @State private var isHovering: Bool = false
     @State private var hasMaskExpanded: Bool = false
-    @State private var cachedSummary = SessionSummary(instances: [])
 
     private var petIconSize: CGFloat { 31 }
     private var openedPetIconSize: CGFloat { 40 }
@@ -131,14 +130,16 @@ struct NotchView: View {
         }
     }
 
-    private var sessionSummary: SessionSummary { cachedSummary }
+    private var sessionSummary: SessionSummary {
+        SessionSummary(instances: sessionMonitor.instances)
+    }
 
-    private var isAnyProcessing: Bool { cachedSummary.isAnyProcessing }
-    private var hasPendingPermission: Bool { cachedSummary.hasPendingPermission }
-    private var hasHumanIntervention: Bool { cachedSummary.hasHumanIntervention }
-    private var hasManualAttentionIndicator: Bool { cachedSummary.hasManualAttentionIndicator }
-    private var activeSessions: [SessionState] { cachedSummary.activeSessions }
-    private var activeSessionCount: Int { cachedSummary.activeSessionCount }
+    private var isAnyProcessing: Bool { sessionSummary.isAnyProcessing }
+    private var hasPendingPermission: Bool { sessionSummary.hasPendingPermission }
+    private var hasHumanIntervention: Bool { sessionSummary.hasHumanIntervention }
+    private var hasManualAttentionIndicator: Bool { sessionSummary.hasManualAttentionIndicator }
+    private var activeSessions: [SessionState] { sessionSummary.activeSessions }
+    private var activeSessionCount: Int { sessionSummary.activeSessionCount }
 
     private var usageSummaryProviders: [UsageSummaryProvider] {
         UsageSummaryPresenter.providers(
@@ -324,12 +325,8 @@ struct NotchView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .preferredColorScheme(.dark)
             .onAppear {
-                cachedSummary = SessionSummary(instances: sessionMonitor.instances)
                 coordinator.bind(viewModel: viewModel, sessionMonitor: sessionMonitor, settings: settings)
                 coordinator.onAppear()
-            }
-            .onChange(of: sessionMonitor.instances) { _, newInstances in
-                cachedSummary = SessionSummary(instances: newInstances)
             }
             .onDisappear {
                 coordinator.onDisappear()
