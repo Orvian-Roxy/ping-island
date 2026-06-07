@@ -373,6 +373,7 @@ struct NotchView: View {
             : cornerRadiusInsets.closed.bottom
 
         return notchLayout
+            .frame(maxWidth: isOpened ? notchSize.width : nil, alignment: .top)
             .padding(.horizontal, horizontalInset)
             .padding([.horizontal, .bottom], isOpened ? 12 : 0)
             .background(.black)
