@@ -23,20 +23,12 @@ struct AnimatedGIFView: View {
     }
 
     var body: some View {
-        Group {
-            if staticTime != nil {
-                GIFRepresentable(fileURL: fileURL, gifName: gifName, staticTime: staticTime, coordinator: coordinator)
-            } else {
-                TimelineView(.periodic(from: .now, by: GIFCoordinator.minFrameDuration)) { context in
-                    GIFRepresentable(fileURL: fileURL, gifName: gifName, staticTime: nil, coordinator: coordinator, timelineDate: context.date)
-                }
+        GIFRepresentable(fileURL: fileURL, gifName: gifName, staticTime: staticTime, coordinator: coordinator)
+            .frame(width: size, height: size)
+            .clipped()
+            .onDisappear {
+                coordinator.cleanup()
             }
-        }
-        .frame(width: size, height: size)
-        .clipped()
-        .onDisappear {
-            coordinator.cleanup()
-        }
     }
 }
 
@@ -44,11 +36,11 @@ struct AnimatedGIFView: View {
 /// Only the current frame is decoded at any time, instead of all frames.
 @MainActor
 final class GIFCoordinator {
+    private var timer: Timer?
     private var imageSource: CGImageSource?
     private var frameCount: Int = 0
     private var frameDurations: [Double] = []     // Original durations (uncapped, for skip calculation)
     private var currentFrameIndex: Int = 0
-    private var lastFrameTime: Date = .distantPast
     /// Display frame interval (caps rendering frame rate to ~5fps to save CPU, skips frames to maintain speed)
     static let minFrameDuration: Double = 0.2
 
@@ -76,7 +68,7 @@ final class GIFCoordinator {
         currentFrameIndex = 0
 
         showFrame(index: 0)
-        lastFrameTime = Date()
+        scheduleNextFrame()
     }
 
     func showStaticFrame(url: URL, at time: TimeInterval, imageView: NSImageView) {
@@ -92,12 +84,13 @@ final class GIFCoordinator {
     }
 
     func cleanup() {
+        timer?.invalidate()
+        timer = nil
         imageView?.image = nil
         imageSource = nil
         frameCount = 0
         frameDurations = []
         currentFrameIndex = 0
-        lastFrameTime = .distantPast
     }
 
     private func showFrame(index: Int) {
@@ -107,17 +100,24 @@ final class GIFCoordinator {
         }
     }
 
-    func advanceFrameIfNeeded(now: Date) {
-        guard frameCount > 0, let source = imageSource, let imageView else { return }
-        guard now.timeIntervalSince(lastFrameTime) >= Self.minFrameDuration else { return }
-        lastFrameTime = now
+    private func scheduleNextFrame() {
+        timer?.invalidate()
+        guard frameCount > 0 else { return }
+        timer = Timer.scheduledTimer(withTimeInterval: Self.minFrameDuration, repeats: false) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.advanceFrame()
+            }
+        }
+    }
+
+    private func advanceFrame() {
+        guard frameCount > 0 else { return }
         // Skip frames to maintain playback speed at lower display frame rate
         let frameDuration = frameDurations[currentFrameIndex]
         let framesToSkip = max(1, Int(Self.minFrameDuration / frameDuration))
         currentFrameIndex = (currentFrameIndex + framesToSkip) % frameCount
-        if let cg = CGImageSourceCreateImageAtIndex(source, currentFrameIndex, nil) {
-            imageView.image = NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
-        }
+        showFrame(index: currentFrameIndex)
+        scheduleNextFrame()
     }
 
     static func duration(from props: [String: Any]?) -> Double {
@@ -151,7 +151,6 @@ private struct GIFRepresentable: NSViewRepresentable {
     let gifName: String
     let staticTime: TimeInterval?
     let coordinator: GIFCoordinator
-    var timelineDate: Date?
 
     func makeNSView(context: Context) -> NSImageView {
         let imageView = NSImageView()
@@ -169,11 +168,6 @@ private struct GIFRepresentable: NSViewRepresentable {
 
     func updateNSView(_ imageView: NSImageView, context: Context) {
         coordinator.imageView = imageView
-        if let timelineDate {
-            coordinator.advanceFrameIfNeeded(now: timelineDate)
-        } else {
-            load(imageView)
-        }
     }
 
     static func dismantleNSView(_ imageView: NSImageView, coordinator: ()) {
