@@ -168,11 +168,31 @@ actor ConversationParser {
         return string
     }
 
+    /// Read only the tail of a file (last `maxBytes` bytes) to avoid loading large files fully.
+    /// For JSONL files, the latest state is always at the end.
+    private static func readTailOfFile(_ path: String, maxBytes: Int = 512_000) -> String? {
+        guard let handle = FileHandle(forReadingAtPath: path) else { return nil }
+        defer { try? handle.close() }
+
+        guard let fileSize = try? handle.seekToEnd(), fileSize > 0 else { return nil }
+
+        let offset = fileSize > UInt64(maxBytes) ? fileSize - UInt64(maxBytes) : 0
+        try? handle.seek(toOffset: offset)
+        guard let data = try? handle.readDataToEndOfFile() else { return nil }
+
+        var content = String(data: data, encoding: .utf8) ?? ""
+
+        // If we skipped the beginning, drop the first partial line
+        if offset > 0, let firstNewline = content.firstIndex(of: "\n") {
+            content = String(content[content.index(after: firstNewline)...])
+        }
+
+        return content
+    }
+
     func qoderFallbackIntervention(sessionId: String) -> SessionIntervention? {
         guard let historyPath = Self.qoderConversationHistoryPath(sessionId: sessionId),
-              let attrs = try? FileManager.default.attributesOfItem(atPath: historyPath),
-              let fileSize = attrs[.size] as? Int, fileSize < 5_000_000,
-              let content = try? String(contentsOfFile: historyPath, encoding: .utf8) else {
+              let content = Self.readTailOfFile(historyPath) else {
             return nil
         }
 
@@ -186,9 +206,7 @@ actor ConversationParser {
     ) -> QoderSubagentPresentation? {
         let sessionFile = Self.sessionFilePath(sessionId: sessionId, cwd: cwd, explicitFilePath: explicitFilePath)
         guard Self.transcriptFormat(for: sessionFile) == .claudeLike,
-              let attrs = try? FileManager.default.attributesOfItem(atPath: sessionFile),
-              let fileSize = attrs[.size] as? Int, fileSize < 5_000_000,
-              let content = try? String(contentsOfFile: sessionFile, encoding: .utf8) else {
+              let content = Self.readTailOfFile(sessionFile, maxBytes: 256_000) else {
             return nil
         }
 
@@ -204,9 +222,7 @@ actor ConversationParser {
     ) -> SessionIntervention? {
         let sessionFile = Self.sessionFilePath(sessionId: sessionId, cwd: cwd, explicitFilePath: explicitFilePath)
         guard Self.transcriptFormat(for: sessionFile) == .claudeLike,
-              let attrs = try? FileManager.default.attributesOfItem(atPath: sessionFile),
-              let fileSize = attrs[.size] as? Int, fileSize < 5_000_000,
-              let content = try? String(contentsOfFile: sessionFile, encoding: .utf8) else {
+              let content = Self.readTailOfFile(sessionFile) else {
             return nil
         }
 

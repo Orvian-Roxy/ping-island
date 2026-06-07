@@ -32,6 +32,10 @@ class AgentFileWatcher {
 
     /// Track seen tool IDs to avoid duplicates
     private var seenToolIds: Set<String> = []
+    /// Track completed tool IDs from tool_result entries
+    private var completedToolIds: Set<String> = []
+    /// Cached full tool list for incremental merging
+    private var existingTools: [SubagentToolInfo] = []
 
     weak var delegate: AgentFileWatcherDelegate?
 
@@ -96,20 +100,114 @@ class AgentFileWatcher {
     }
 
     private func parseTools() {
-        let tools = ConversationParser.parseSubagentToolsSync(agentId: agentId, cwd: cwd)
+        guard let handle = fileHandle else { return }
 
-        let newTools = tools.filter { !seenToolIds.contains($0.id) }
-        guard !newTools.isEmpty || tools.count != seenToolIds.count else { return }
+        let currentSize: UInt64
+        do {
+            currentSize = try handle.seekToEnd()
+        } catch {
+            return
+        }
 
-        seenToolIds = Set(tools.map { $0.id })
-        logger.debug("Agent \(self.agentId.prefix(8), privacy: .public) has \(tools.count) tools")
+        // If file hasn't grown, nothing new to parse
+        guard currentSize > lastOffset else { return }
+
+        // Read only the new bytes since last read
+        do {
+            try handle.seek(toOffset: lastOffset)
+        } catch {
+            return
+        }
+
+        guard let newData = try? handle.readDataToEndOfFile() else {
+            lastOffset = currentSize
+            return
+        }
+        lastOffset = currentSize
+
+        guard let newContent = String(data: newData, encoding: .utf8) else { return }
+
+        // Parse only new lines for tool_use entries
+        var newTools: [SubagentToolInfo] = []
+        var newCompletedIds: Set<String> = []
+
+        for line in newContent.components(separatedBy: "\n") where !line.isEmpty {
+            guard let lineData = line.data(using: .utf8),
+                  let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
+                  let messageDict = json["message"] as? [String: Any],
+                  let contentArray = messageDict["content"] as? [[String: Any]] else {
+                continue
+            }
+
+            for block in contentArray {
+                // Track completed tool IDs
+                if block["type"] as? String == "tool_result",
+                   let toolUseId = block["tool_use_id"] as? String {
+                    newCompletedIds.insert(toolUseId)
+                }
+
+                // Track new tool_use entries
+                if block["type"] as? String == "tool_use",
+                   let toolId = block["id"] as? String,
+                   let toolName = block["name"] as? String,
+                   !seenToolIds.contains(toolId) {
+                    seenToolIds.insert(toolId)
+
+                    var input: [String: String] = [:]
+                    if let inputDict = block["input"] as? [String: Any] {
+                        for (key, value) in inputDict {
+                            if let strValue = value as? String {
+                                input[key] = strValue
+                            } else if let intValue = value as? Int {
+                                input[key] = String(intValue)
+                            } else if let boolValue = value as? Bool {
+                                input[key] = boolValue ? "true" : "false"
+                            }
+                        }
+                    }
+
+                    let timestamp = json["timestamp"] as? String
+                    newTools.append(SubagentToolInfo(
+                        id: toolId,
+                        name: toolName,
+                        input: input,
+                        isCompleted: newCompletedIds.contains(toolId),
+                        timestamp: timestamp
+                    ))
+                }
+            }
+        }
+
+        // Mark previously seen tools as completed if we got their results
+        for toolId in newCompletedIds {
+            completedToolIds.insert(toolId)
+        }
+
+        guard !newTools.isEmpty || !newCompletedIds.isEmpty else { return }
+
+        // Build full tool list: existing + new
+        let updatedExisting = existingTools.map { tool -> SubagentToolInfo in
+            if newCompletedIds.contains(tool.id) && !tool.isCompleted {
+                return SubagentToolInfo(
+                    id: tool.id, name: tool.name, input: tool.input,
+                    isCompleted: true, timestamp: tool.timestamp
+                )
+            }
+            return tool
+        }
+        let allTools = updatedExisting + newTools
+
+        // Update existing tools cache
+        existingTools = allTools
+
+        logger.debug("Agent \(self.agentId.prefix(8), privacy: .public): +\(newTools.count) new tools, \(allTools.count) total")
 
         Task { @MainActor [weak self] in
             guard let self = self else { return }
             self.delegate?.didUpdateAgentTools(
                 sessionId: self.sessionId,
                 taskToolId: self.taskToolId,
-                tools: tools
+                tools: allTools
             )
         }
     }

@@ -1059,9 +1059,16 @@ struct HookInstaller {
 
         let destinationURL = binDirectory.appendingPathComponent(bridgeBinaryName)
         if FileManager.default.fileExists(atPath: destinationURL.path) {
-            let matchesExistingBinary =
-                (try? Data(contentsOf: bundledBridgeURL)) == (try? Data(contentsOf: destinationURL))
-            if matchesExistingBinary == true {
+            // Compare file sizes first to avoid reading both binaries into memory
+            let bundledSize = (try? FileManager.default.attributesOfItem(atPath: bundledBridgeURL.path)[.size] as? Int)
+            let destSize = (try? FileManager.default.attributesOfItem(atPath: destinationURL.path)[.size] as? Int)
+            let matchesExistingBinary: Bool
+            if bundledSize == destSize {
+                matchesExistingBinary = (try? Data(contentsOf: bundledBridgeURL)) == (try? Data(contentsOf: destinationURL))
+            } else {
+                matchesExistingBinary = false
+            }
+            if matchesExistingBinary {
                 return
             }
 
