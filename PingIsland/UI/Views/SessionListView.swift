@@ -27,6 +27,7 @@ struct SessionListView: View {
 
     @ObservedObject var sessionMonitor: SessionMonitor
     @ObservedObject var viewModel: NotchViewModel
+    @ObservedObject private var settings = AppSettings.shared
     var enableKeyboardNavigation = true
     var highlightedSessionStableID: String? = nil
     @State private var expandedSessionStableID: String?
@@ -133,6 +134,10 @@ struct SessionListView: View {
                         isSelected: selectedSessionStableID == group.session.stableId,
                         isHighlighted: highlightedSessionStableID == group.session.stableId,
                         isYabaiAvailable: isYabaiAvailable,
+                        contentFontSize: settings.contentFontSize,
+                        showAgentDetail: settings.showAgentDetail,
+                        mascotGIFURL: settings.gifURL(for: MascotStatus(session: group.session), provider: group.session.provider),
+                        isIdleProtectionActive: settings.idleAutoRoutePromptsToTerminalActive,
                         onSelect: { selectSession(group.session) },
                         onActivate: { activateSession(group.session) },
                         onToggleExpanded: { toggleExpanded(group.session) },
@@ -650,6 +655,10 @@ struct InstanceRow: View {
     let isSelected: Bool
     let isHighlighted: Bool
     let isYabaiAvailable: Bool
+    let contentFontSize: Double
+    let showAgentDetail: Bool
+    let mascotGIFURL: URL?
+    let isIdleProtectionActive: Bool
     let onSelect: () -> Void
     let onActivate: () -> Void
     let onToggleExpanded: () -> Void
@@ -662,7 +671,6 @@ struct InstanceRow: View {
     let onReject: () -> Void
 
     @State private var isHovered = false
-    @ObservedObject private var settings = AppSettings.shared
 
     // MARK: - Layout Constants
 
@@ -718,7 +726,7 @@ struct InstanceRow: View {
     }
 
     private var titleFontSize: CGFloat {
-        CGFloat(settings.contentFontSize)
+        CGFloat(contentFontSize)
     }
 
     private var detailFontSize: CGFloat {
@@ -726,7 +734,7 @@ struct InstanceRow: View {
     }
 
     private var detailsEnabled: Bool {
-        settings.showAgentDetail
+        showAgentDetail
     }
 
     private var isMinimalCompactPresentation: Bool {
@@ -1040,7 +1048,9 @@ struct InstanceRow: View {
         SessionAvatarView(
             session: session,
             providerColor: providerColor,
-            isWaitingForApproval: isWaitingForApproval
+            isWaitingForApproval: isWaitingForApproval,
+            mascotGIFURL: mascotGIFURL,
+            isIdleProtectionActive: isIdleProtectionActive
         )
     }
 

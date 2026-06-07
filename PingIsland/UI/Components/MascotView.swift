@@ -161,10 +161,13 @@ extension MascotStatus {
 
 struct MascotView: View {
     @Environment(\.mascotAnimationsEnabled) private var mascotAnimationsEnabled
-    @ObservedObject private var settings = AppSettingsStore.shared
 
     let status: MascotStatus
     let provider: SessionProvider?
+    /// Pre-resolved GIF URL. Caller computes from AppSettingsStore.gifURL(for:provider:).
+    let gifURL: URL?
+    /// Whether idle-protection overlay is active. Caller reads from settings.
+    let isIdleProtectionActive: Bool
     var size: CGFloat = 40
     var animationTime: TimeInterval?
     var showOverlays: Bool = true
@@ -173,6 +176,8 @@ struct MascotView: View {
     init(
         status: MascotStatus,
         provider: SessionProvider? = nil,
+        gifURL: URL? = nil,
+        isIdleProtectionActive: Bool = false,
         size: CGFloat = 40,
         animationTime: TimeInterval? = nil,
         showOverlays: Bool = true,
@@ -180,6 +185,8 @@ struct MascotView: View {
     ) {
         self.status = status
         self.provider = provider
+        self.gifURL = gifURL
+        self.isIdleProtectionActive = isIdleProtectionActive
         self.size = size
         self.animationTime = animationTime
         self.showOverlays = showOverlays
@@ -187,9 +194,6 @@ struct MascotView: View {
     }
 
     var body: some View {
-        let isIdleProtectionActive = settings.idleAutoRoutePromptsToTerminalActive
-        let gifURL = settings.gifURL(for: status, provider: provider)
-
         ZStack {
             if let gifURL {
                 gifScene(fileURL: gifURL)

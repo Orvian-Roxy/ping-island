@@ -5,6 +5,8 @@ struct SessionAvatarView: View {
     let session: SessionState
     let providerColor: Color
     let isWaitingForApproval: Bool
+    let mascotGIFURL: URL?
+    let isIdleProtectionActive: Bool
 
     private let spinnerSymbols = ["·", "✢", "✳", "∗", "✻", "✽"]
 
@@ -18,6 +20,8 @@ struct SessionAvatarView: View {
             MascotView(
                 status: MascotStatus(session: session),
                 provider: session.provider,
+                gifURL: mascotGIFURL,
+                isIdleProtectionActive: isIdleProtectionActive,
                 size: 45
             )
 

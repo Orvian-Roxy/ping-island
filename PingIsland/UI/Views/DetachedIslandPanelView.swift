@@ -825,11 +825,15 @@ struct DetachedIslandPanelView: View {
     }
 
     private var petButton: some View {
-        DetachedFloatingPetInteractionView(
+        let repProvider = representativeSession?.provider
+        let petStatus = compactMascotStatus
+        return DetachedFloatingPetInteractionView(
             activeCount: activeCount,
             usageWindows: floatingPetUsageWindows,
-            mascotStatus: compactMascotStatus,
-            provider: representativeSession?.provider,
+            mascotStatus: petStatus,
+            provider: repProvider,
+            mascotGIFURL: settings.gifURL(for: petStatus, provider: repProvider),
+            isIdleProtectionActive: settings.idleAutoRoutePromptsToTerminalActive,
             petMetrics: petMetrics,
             isDragging: interactionModel.isPetDragging,
             onTap: onPetTap,
@@ -928,6 +932,8 @@ private struct DetachedFloatingPetInteractionView: View {
     let usageWindows: [UsageSummaryWindow]
     let mascotStatus: MascotStatus
     let provider: SessionProvider?
+    let mascotGIFURL: URL?
+    let isIdleProtectionActive: Bool
     let petMetrics: DetachedIslandPetMetrics
     let isDragging: Bool
     let onTap: () -> Void
@@ -940,6 +946,8 @@ private struct DetachedFloatingPetInteractionView: View {
             DetachedFloatingMascotView(
                 status: mascotStatus,
                 provider: provider,
+                mascotGIFURL: mascotGIFURL,
+                isIdleProtectionActive: isIdleProtectionActive,
                 petMetrics: petMetrics,
                 isDragging: isDragging
             )
@@ -1166,6 +1174,8 @@ private final class DetachedPetInteractionView: NSView {
 private struct DetachedFloatingMascotView: View {
     let status: MascotStatus
     let provider: SessionProvider?
+    let mascotGIFURL: URL?
+    let isIdleProtectionActive: Bool
     let petMetrics: DetachedIslandPetMetrics
     let isDragging: Bool
 
@@ -1181,6 +1191,8 @@ private struct DetachedFloatingMascotView: View {
         MascotView(
             status: status,
             provider: provider,
+            gifURL: mascotGIFURL,
+            isIdleProtectionActive: isIdleProtectionActive,
             size: renderSize
         )
         .frame(width: renderSize, height: renderSize)
