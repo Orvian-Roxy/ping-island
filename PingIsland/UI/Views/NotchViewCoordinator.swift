@@ -537,21 +537,25 @@ final class NotchViewCoordinator: ObservableObject {
 
     private func handleCompletionNotificationChange(_ instances: [SessionState]) {
         guard let viewModel, let settings else { return }
-        synchronizeCompletionNotifications(with: instances)
+
+        // Build sessionsById once — shared by synchronizeCompletionNotifications and phase tracking
+        let sessionsById = Dictionary(uniqueKeysWithValues: instances.map { ($0.stableId, $0) })
+        synchronizeCompletionNotifications(with: sessionsById)
+
+        // Build currentPhases in the same pass as the early-return check
+        var currentPhases: [String: SessionPhase] = [:]
+        currentPhases.reserveCapacity(instances.count)
+        for session in instances {
+            currentPhases[session.stableId] = session.phase
+        }
 
         if areReminderNotificationsSuppressed(settings: settings) {
             if activeCompletionNotification != nil || !completionNotificationQueue.isEmpty {
                 clearCompletionNotifications(keepPanelOpen: true)
             }
-            previousCompletionNotificationPhases = Dictionary(
-                uniqueKeysWithValues: instances.map { ($0.stableId, $0.phase) }
-            )
+            previousCompletionNotificationPhases = currentPhases
             return
         }
-
-        let currentPhases = Dictionary(
-            uniqueKeysWithValues: instances.map { ($0.stableId, $0.phase) }
-        )
 
         if viewModel.status == .opened && activeCompletionNotification == nil {
             previousCompletionNotificationPhases = currentPhases
@@ -561,7 +565,7 @@ final class NotchViewCoordinator: ObservableObject {
 
         let newNotifications = instances
             .compactMap { session -> SessionCompletionNotification? in
-                let previousPhase = previousCompletionNotificationPhases[session.stableId]
+                let previousPhase = self.previousCompletionNotificationPhases[session.stableId]
 
                 if self.shouldQueueCompactedNotification(for: session, previousPhase: previousPhase) {
                     return SessionCompletionNotification(session: session, kind: .compacted)
@@ -605,8 +609,7 @@ final class NotchViewCoordinator: ObservableObject {
         )
     }
 
-    private func synchronizeCompletionNotifications(with instances: [SessionState]) {
-        let sessionsById = Dictionary(uniqueKeysWithValues: instances.map { ($0.stableId, $0) })
+    private func synchronizeCompletionNotifications(with sessionsById: [String: SessionState]) {
 
         if let active = activeCompletionNotification {
             if let latest = sessionsById[active.session.stableId] {
@@ -790,10 +793,11 @@ final class NotchViewCoordinator: ObservableObject {
     }
 
     private func primeCompletionNotificationTracking(_ instances: [SessionState]) {
+        let sessionsById = Dictionary(uniqueKeysWithValues: instances.map { ($0.stableId, $0) })
         previousCompletionNotificationPhases = Dictionary(
             uniqueKeysWithValues: instances.map { ($0.stableId, $0.phase) }
         )
-        synchronizeCompletionNotifications(with: instances)
+        synchronizeCompletionNotifications(with: sessionsById)
     }
 
     // MARK: - Computed Helpers (used by both Coordinator and View)
