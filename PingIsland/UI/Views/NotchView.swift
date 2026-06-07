@@ -249,13 +249,6 @@ struct NotchView: View {
         )
     }
 
-    private func latestHookMessageSession(from instances: [SessionState]) -> SessionState? {
-        instances
-            .filter { ($0.phase.isActive || $0.phase.needsAttention) && $0.compactHookMessage != nil }
-            .sorted { $0.lastActivity > $1.lastActivity }
-            .first
-    }
-
     private func latestMascotSourceSession(from instances: [SessionState]) -> SessionState? {
         IslandMascotResolver.sourceSession(from: instances)
     }
