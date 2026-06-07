@@ -968,29 +968,9 @@ struct SessionState: Equatable, Identifiable, Sendable {
         latestOutputRole
     }
 
-    /// Last tool name - not needed in new architecture
-    nonisolated var lastToolName: String? {
-        nil
-    }
-
-    /// Summary - not needed in new architecture
-    nonisolated var summary: String? {
-        nil
-    }
-
     /// First user message - now uses firstUserPrompt
     nonisolated var firstUserMessage: String? {
         firstUserPrompt
-    }
-
-    /// Last user message date - not needed in new architecture
-    nonisolated var lastUserMessageDate: Date? {
-        nil
-    }
-
-    /// Whether the session can be interacted with
-    nonisolated var canInteract: Bool {
-        phase.needsAttention || intervention != nil
     }
 
     /// Whether the session is waiting on a question-like intervention
@@ -1115,10 +1095,7 @@ struct SessionState: Equatable, Identifiable, Sendable {
     /// backfilled transcript timestamp from the first parsed user message cannot
     /// make the row jump backward during an in-flight update.
     nonisolated var queueSortActivityDate: Date {
-        if phase.isActive {
-            return lastActivity
-        }
-        return lastUserMessageDate ?? lastActivity
+        lastActivity
     }
 
     /// Sessions with no new activity for long enough should disappear from the primary list

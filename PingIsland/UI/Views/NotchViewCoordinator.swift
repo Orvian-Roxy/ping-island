@@ -784,10 +784,15 @@ final class NotchViewCoordinator: ObservableObject {
     // MARK: - Startup
 
     private func primeStartupPresentationState(_ instances: [SessionState]) {
-        previousPendingIds = Set(instances.filter(\.needsAttention).map(\.stableId))
-        previousWaitingForInputIds = Set(
-            instances.filter { $0.phase == .waitingForInput }.map(\.stableId)
-        )
+        // Single pass: build both sets at once
+        var pendingIds = Set<String>()
+        var waitingIds = Set<String>()
+        for session in instances {
+            if session.needsAttention { pendingIds.insert(session.stableId) }
+            if session.phase == .waitingForInput { waitingIds.insert(session.stableId) }
+        }
+        previousPendingIds = pendingIds
+        previousWaitingForInputIds = waitingIds
         _ = manualAttentionTracker.consumeNewAttentionSession(from: instances)
         primeCompletionNotificationTracking(instances)
     }
@@ -809,15 +814,20 @@ final class NotchViewCoordinator: ObservableObject {
     }
 
     func shouldHideForIdleState(viewModel: NotchViewModel, sessionMonitor: SessionMonitor, settings: AppSettingsStore) -> Bool {
-        let activeSessions = sessionMonitor.instances.filter(\.phase.isActive)
-        let hasPendingPermission = sessionMonitor.instances.contains { $0.needsApprovalResponse }
-        let hasHumanIntervention = sessionMonitor.instances.contains {
-            $0.phase == .waitingForInput && $0.intervention != nil
+        // Single pass over instances instead of 4 separate iterations
+        var hasActive = false
+        var hasPendingPermission = false
+        var hasHumanIntervention = false
+        for session in sessionMonitor.instances {
+            if session.phase.isActive { hasActive = true }
+            if session.needsApprovalResponse { hasPendingPermission = true }
+            if session.phase == .waitingForInput && session.intervention != nil { hasHumanIntervention = true }
+            if hasActive && hasPendingPermission && hasHumanIntervention { break }
         }
         let hasCompleted = hasCompletedReadyState(sessionMonitor: sessionMonitor)
 
         return settings.autoHideWhenIdle
-            && activeSessions.isEmpty
+            && !hasActive
             && !hasPendingPermission
             && !hasHumanIntervention
             && !hasCompleted

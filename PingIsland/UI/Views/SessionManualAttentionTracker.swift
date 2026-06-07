@@ -62,8 +62,8 @@ struct SessionManualAttentionTracker {
     }
 
     nonisolated private func attentionSort(_ lhs: SessionState, _ rhs: SessionState) -> Bool {
-        let lhsDate = lhs.attentionRequestedAt ?? lhs.lastUserMessageDate ?? lhs.lastActivity
-        let rhsDate = rhs.attentionRequestedAt ?? rhs.lastUserMessageDate ?? rhs.lastActivity
+        let lhsDate = lhs.attentionRequestedAt ?? lhs.lastActivity
+        let rhsDate = rhs.attentionRequestedAt ?? rhs.lastActivity
         return lhsDate > rhsDate
     }
 }

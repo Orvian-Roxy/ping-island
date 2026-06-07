@@ -16,6 +16,7 @@ extension SessionStore {
         activityAt: Date? = nil,
         metadata: [String: String] = [:]
     ) {
+        let effectiveActivity = activityAt ?? Date()
         let resolvedSessionId = resolveOrAdoptCodexSession(
             incomingSessionId: sessionId,
             name: name,
@@ -27,7 +28,7 @@ extension SessionStore {
             latestUserMessage: nil,
             latestOutput: nil,
             latestOutputRole: nil,
-            activityAt: activityAt ?? Date(),
+            activityAt: effectiveActivity,
             ingress: .codexAppServer
         )
         let initialCwd = cwd ?? sessions[resolvedSessionId]?.cwd ?? "/"
@@ -86,7 +87,7 @@ extension SessionStore {
         } else if shouldPreserveActivePhaseDuringApparentIdle(
             session: session,
             incomingPhase: phase,
-            referenceDate: activityAt ?? Date(),
+            referenceDate: effectiveActivity,
             previousLastActivity: existingLastActivity
         ) {
             // Keep the fresher active state until a stronger non-idle signal arrives.
@@ -94,7 +95,7 @@ extension SessionStore {
             currentPhase: session.phase,
             incomingPhase: phase,
             currentLastActivity: existingLastActivity,
-            incomingActivityAt: activityAt ?? Date()
+            incomingActivityAt: effectiveActivity
         ) {
             // Keep the fresher active state until Codex catches up with a newer snapshot.
         } else if session.phase.canTransition(to: phase) || session.phase == phase {
@@ -116,14 +117,14 @@ extension SessionStore {
         if shouldPreserveActivePhaseDuringApparentIdle(
             session: session,
             incomingPhase: phase,
-            referenceDate: activityAt ?? Date(),
+            referenceDate: effectiveActivity,
             previousLastActivity: existingLastActivity
         ) {
-            session.lastActivity = existingLastActivity ?? (activityAt ?? Date())
+            session.lastActivity = existingLastActivity ?? (effectiveActivity)
         } else {
             session.lastActivity = mergedLastActivity(
                 existing: existingLastActivity,
-                incoming: activityAt ?? Date()
+                incoming: effectiveActivity
             )
         }
 

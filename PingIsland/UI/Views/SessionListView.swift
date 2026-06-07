@@ -510,10 +510,6 @@ private struct SubagentAttachmentRow: View {
             return latestTool.status == .running ? "Running..." : "Completed"
         }
 
-        if let lastToolName = sanitized(session.lastToolName) {
-            return lastToolName
-        }
-
         if let lastMessage = sanitized(session.lastMessage) {
             return lastMessage
         }
