@@ -79,10 +79,10 @@ enum IslandExpandedRouteResolver {
     }
 
     nonisolated static func highestPriorityAttentionSession(from sessions: [SessionState]) -> SessionState? {
+        // Single pass: filter + min instead of filter + sort + first
         orderedSessions(from: sessions)
             .filter { $0.needsApprovalResponse || $0.needsQuestionResponse }
-            .sorted(by: attentionSort)
-            .first
+            .min(by: attentionSort)
     }
 
     nonisolated private static func attentionSort(_ lhs: SessionState, _ rhs: SessionState) -> Bool {

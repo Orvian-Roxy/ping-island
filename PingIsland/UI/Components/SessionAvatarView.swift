@@ -8,7 +8,7 @@ struct SessionAvatarView: View {
     let mascotGIFURL: URL?
     let isIdleProtectionActive: Bool
 
-    private let spinnerSymbols = ["·", "✢", "✳", "∗", "✻", "✽"]
+    private static let spinnerSymbols = ["·", "✢", "✳", "∗", "✻", "✽"]
 
     @ObservedObject private var energyGovernor = EnergyGovernor.shared
 
@@ -52,11 +52,11 @@ struct SessionAvatarView: View {
     @ViewBuilder
     private var animatedStatusBadge: some View {
         if energyGovernor.policy.animationLevel == .staticFrames {
-            statusBadge(symbol: spinnerSymbols[0])
+            statusBadge(symbol: Self.spinnerSymbols[0])
         } else {
             TimelineView(.periodic(from: .now, by: statusBadgeInterval)) { context in
                 let phase = Int(context.date.timeIntervalSinceReferenceDate / statusBadgeInterval)
-                statusBadge(symbol: spinnerSymbols[phase % spinnerSymbols.count])
+                statusBadge(symbol: Self.spinnerSymbols[phase % Self.spinnerSymbols.count])
             }
         }
     }

@@ -108,18 +108,22 @@ struct SettingsAboutTab: View {
         Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
     }
 
+    private static let iso8601Formatter = ISO8601DateFormatter()
+    private static let displayFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.dateStyle = .medium
+        f.timeStyle = .short
+        return f
+    }()
+
     private var versionMetadata: String {
         guard let metadata = HookInstaller.getVersionMetadata(),
               let installedAt = metadata["installedAt"] as? String else {
             return AppLocalization.string("首次安装")
         }
 
-        let formatter = ISO8601DateFormatter()
-        if let date = formatter.date(from: installedAt) {
-            let displayFormatter = DateFormatter()
-            displayFormatter.dateStyle = .medium
-            displayFormatter.timeStyle = .short
-            return displayFormatter.string(from: date)
+        if let date = Self.iso8601Formatter.date(from: installedAt) {
+            return Self.displayFormatter.string(from: date)
         }
 
         return installedAt
