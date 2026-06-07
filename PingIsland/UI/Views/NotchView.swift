@@ -481,14 +481,23 @@ struct NotchView: View {
                     // empty closed state expand across the whole window.
                     .frame(width: closedInnerWidth, height: closedNotchSize.height)
             } else {
+                let petStatus = closedMascotStatus
                 HStack(spacing: 0) {
                     // Left side - pet fades out when opened.
-                    MascotView(
-                        status: closedMascotStatus,
-                        provider: latestMascotSourceSession(from: sessionMonitor.instances)?.provider,
-                        size: petIconSize,
-                        showOverlays: false
-                    )
+                    ZStack {
+                        MascotView(
+                            status: petStatus,
+                            provider: latestMascotSourceSession(from: sessionMonitor.instances)?.provider,
+                            size: petIconSize,
+                            showOverlays: false
+                        )
+                        // DEBUG: visible status indicator
+                        Text(petStatus == .working ? "W" : petStatus == .warning ? "!" : "I")
+                            .font(.system(size: 8, weight: .bold))
+                            .foregroundColor(.white)
+                            .background(Circle().fill(petStatus == .working ? Color.red : Color.gray))
+                            .offset(x: 10, y: -10)
+                    }
                     .frame(width: viewModel.status == .opened ? 0 : sideWidth)
                     .opacity(viewModel.status == .opened || !showsClosedLeadingIcon ? 0 : 1)
 

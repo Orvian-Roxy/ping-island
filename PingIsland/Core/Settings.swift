@@ -834,7 +834,8 @@ final class AppSettingsStore: ObservableObject {
         }
         guard let folder else { return nil }
         let fileURL = folder.appendingPathComponent("\(status.rawValue).gif")
-        return fileURL.isFileURL ? fileURL : nil
+        guard fileURL.isFileURL, FileManager.default.fileExists(atPath: fileURL.path) else { return nil }
+        return fileURL
     }
 
     // MARK: - Bookmark Helpers
