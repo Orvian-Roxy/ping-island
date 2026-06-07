@@ -208,7 +208,7 @@ private struct EmojiBlastCelebrationOverlay: View {
     private let palette: [Color] = [.pink, .orange, .yellow, .mint, .cyan, .white]
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 40.0)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 20.0)) { context in
             let elapsed = context.date.timeIntervalSince(startedAt)
             let opacity = globalOpacity(for: elapsed)
 

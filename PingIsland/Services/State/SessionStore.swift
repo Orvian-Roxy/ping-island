@@ -574,9 +574,10 @@ actor SessionStore {
 
     private func archiveSession(sessionId: String) async {
         let resolvedSessionId = resolveCodexSessionAlias(sessionId)
-        let linkedChildSessionIDs = sessions.values
-            .filter { $0.linkedParentSessionId == resolvedSessionId }
-            .map(\.sessionId)
+        var linkedChildSessionIDs: [String] = []
+        for (id, session) in sessions where session.linkedParentSessionId == resolvedSessionId {
+            linkedChildSessionIDs.append(id)
+        }
         sessions.removeValue(forKey: resolvedSessionId)
         for childSessionId in linkedChildSessionIDs {
             sessions.removeValue(forKey: childSessionId)
@@ -768,10 +769,13 @@ actor SessionStore {
     // MARK: - State Publishing
 
     private var publishScheduled = false
+    private var sessionsDirty = false
+    private var cachedSortedSessions: [SessionState] = []
 
     /// Coalesce rapid publishState() calls — schedules a publish 50ms out,
     /// cancelling any pending one so rapid mutations batch into a single emit.
     func publishState() {
+        sessionsDirty = true
         guard !publishScheduled else { return }
         publishScheduled = true
         Task { [weak self] in
@@ -784,10 +788,13 @@ actor SessionStore {
     private func flushPublishState() {
         publishScheduled = false
         let _ = pruneExpiredCodexHookPlaceholders(referenceDate: Date())
-        let sortedSessions = Array(sessions.values).sorted { lhs, rhs in
-            lhs.shouldSortBeforeInQueue(rhs)
+        if sessionsDirty {
+            cachedSortedSessions = Array(sessions.values).sorted { lhs, rhs in
+                lhs.shouldSortBeforeInQueue(rhs)
+            }
+            sessionsDirty = false
         }
-        sessionsSubject.send(sortedSessions)
+        sessionsSubject.send(cachedSortedSessions)
     }
 
     // MARK: - Queries

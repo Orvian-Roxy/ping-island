@@ -370,7 +370,6 @@ private struct SettingsPanelContentView: View {
                     SettingsDisplayTab(
                         settings: settings,
                         screenSelector: screenSelector,
-                        viewModel: viewModel,
                         presentation: presentation,
                         resetPanelSize: resetSettingsPanelSize
                     )
@@ -403,7 +402,6 @@ private struct SettingsPanelContentView: View {
                     )
                 }
             }
-            .drawingGroup()
             .padding(.horizontal, SettingsPanelMetrics.detailHorizontalPadding)
             .padding(.top, SettingsPanelMetrics.detailTopPadding)
             .padding(.bottom, SettingsPanelMetrics.detailBottomPadding)

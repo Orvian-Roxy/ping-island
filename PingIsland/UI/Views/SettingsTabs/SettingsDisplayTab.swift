@@ -3,7 +3,6 @@ import SwiftUI
 struct SettingsDisplayTab: View {
     @ObservedObject var settings: AppSettingsStore
     @ObservedObject var screenSelector: ScreenSelector
-    @ObservedObject var viewModel: SettingsPanelViewModel
     let presentation: SettingsPanelPresentation
     let resetPanelSize: () -> Void
 

@@ -1435,12 +1435,21 @@ class HookSocketServer {
         return encoder
     }()
 
+    private static let responseEncoder = JSONEncoder()
+
     private static func cacheKey(sessionId: String, toolName: String?, toolInput: [String: AnyCodable]?) -> String {
         let inputStr: String
-        if let input = Self.normalizedToolInputForInterventionMatching(toolInput),
-           let data = try? Self.sortedEncoder.encode(input),
-           let str = String(data: data, encoding: .utf8) {
-            inputStr = str
+        if let input = Self.normalizedToolInputForInterventionMatching(toolInput) {
+            if input.isEmpty {
+                inputStr = "{}"
+            } else if input.count == 1, let (k, v) = input.first {
+                inputStr = "{\(k):\(v)}"
+            } else if let data = try? Self.sortedEncoder.encode(input),
+                      let str = String(data: data, encoding: .utf8) {
+                inputStr = str
+            } else {
+                inputStr = "{}"
+            }
         } else {
             inputStr = "{}"
         }
@@ -1552,17 +1561,16 @@ class HookSocketServer {
 
     /// Evict oldest cache entries, keeping the most recent `keepCount` sessions.
     private func evictOldestCacheEntries(keeping keepCount: Int) {
-        var sessions: [String: Date] = [:]
+        var sessionIds = Set<String>()
         for key in toolUseIdCache.keys {
             let sessionId = String(key.prefix(while: { $0 != ":" }))
-            if sessions[sessionId] == nil {
-                sessions[sessionId] = Date.distantPast
-            }
+            sessionIds.insert(sessionId)
         }
-        let sorted = sessions.keys.sorted()
+        let sorted = sessionIds.sorted()
         let toRemove = sorted.dropLast(keepCount)
         for sessionId in toRemove {
-            let keysToRemove = toolUseIdCache.keys.filter { $0.hasPrefix("\(sessionId):") }
+            let prefix = "\(sessionId):"
+            let keysToRemove = toolUseIdCache.keys.filter { $0.hasPrefix(prefix) }
             for key in keysToRemove {
                 toolUseIdCache.removeValue(forKey: key)
             }
@@ -1864,7 +1872,7 @@ class HookSocketServer {
                 updatedInput: updatedInput,
                 errorMessage: nil
             )
-            guard let data = try? JSONEncoder().encode(response) else {
+            guard let data = try? Self.responseEncoder.encode(response) else {
                 close(pending.clientSocket)
                 permissionFailureHandler?(pending.sessionId, pending.toolUseId)
                 continue
@@ -1905,7 +1913,7 @@ class HookSocketServer {
         toolUseId: String,
         receivedAt: Date
     ) {
-        guard let data = try? JSONEncoder().encode(response) else {
+        guard let data = try? Self.responseEncoder.encode(response) else {
             close(clientSocket)
             permissionFailureHandler?(sessionId, toolUseId)
             return

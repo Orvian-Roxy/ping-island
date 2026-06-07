@@ -6,6 +6,7 @@ struct IslandSurfaceModeSelector: View {
     @Binding var mode: IslandSurfaceMode
     var title: String? = "展示模式"
     var subtitle: String? = "选择 Ping Island 的主显示方式。你随时可以在设置里切换，并立即看到新的渲染效果。"
+    @ObservedObject private var settings = AppSettings.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -32,7 +33,9 @@ struct IslandSurfaceModeSelector: View {
                 ForEach(IslandSurfaceMode.allCases) { candidate in
                     IslandSurfaceModeCard(
                         mode: candidate,
-                        isSelected: mode == candidate
+                        isSelected: mode == candidate,
+                        notchDisplayMode: settings.notchDisplayMode,
+                        floatingPetSizeMode: settings.floatingPetSizeMode
                     ) {
                         mode = candidate
                     }
@@ -47,8 +50,9 @@ struct IslandSurfaceModeSelector: View {
 struct IslandSurfaceModeCard: View {
     let mode: IslandSurfaceMode
     let isSelected: Bool
+    let notchDisplayMode: NotchDisplayMode
+    let floatingPetSizeMode: FloatingPetSizeMode
     let action: () -> Void
-    @ObservedObject private var settings = AppSettings.shared
 
     var body: some View {
         Button(action: action) {
@@ -64,8 +68,8 @@ struct IslandSurfaceModeCard: View {
                         .overlay {
                             IslandSurfaceModePreviewScene(
                                 surfaceMode: mode,
-                                notchDisplayMode: settings.notchDisplayMode,
-                                floatingPetSizeMode: settings.floatingPetSizeMode
+                                notchDisplayMode: notchDisplayMode,
+                                floatingPetSizeMode: floatingPetSizeMode
                             )
                             .padding(12)
                         }
@@ -153,7 +157,6 @@ struct IslandSurfaceModePreviewScene: View {
     let surfaceMode: IslandSurfaceMode
     let notchDisplayMode: NotchDisplayMode
     let floatingPetSizeMode: FloatingPetSizeMode
-    @ObservedObject private var settings = AppSettings.shared
     @State private var isHovered = false
 
     var body: some View {
@@ -229,10 +232,7 @@ struct IslandSurfaceModePreviewScene: View {
                 }
 
                 HStack(alignment: .bottom, spacing: 3) {
-                    MascotView(
-                        status: .idle,
-                        size: mascotSize
-                    )
+                    MascotPreviewIcon(size: mascotSize)
 
                     Text("2")
                         .font(.system(size: numberSize, weight: .bold, design: .rounded))
@@ -280,6 +280,22 @@ struct FloatingPetPlacementInfoCard: View {
     }
 }
 
+/// Lightweight static mascot icon for preview cards — no @ObservedObject subscriptions, no GIF loading.
+private struct MascotPreviewIcon: View {
+    let size: CGFloat
+
+    var body: some View {
+        Circle()
+            .fill(Color.white.opacity(0.08))
+            .frame(width: size, height: size)
+            .overlay(
+                Image(systemName: "pawprint.fill")
+                    .font(.system(size: max(8, size * 0.4)))
+                    .foregroundColor(.white.opacity(0.4))
+            )
+    }
+}
+
 struct NotchDisplayPreviewMock: View {
     let mode: NotchDisplayMode
     let width: CGFloat
@@ -295,7 +311,7 @@ struct NotchDisplayPreviewMock: View {
 
         return HStack(spacing: 0) {
             HStack {
-                MascotView(status: .idle, size: 14)
+                MascotPreviewIcon(size: 14)
             }
             .frame(width: sideSlotWidth, alignment: .center)
 
@@ -383,7 +399,6 @@ struct NotchDisplayModeCard: View {
     let mode: NotchDisplayMode
     let isSelected: Bool
     let action: () -> Void
-    @ObservedObject private var settings = AppSettings.shared
 
     var body: some View {
         Button(action: action) {

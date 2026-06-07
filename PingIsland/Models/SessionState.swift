@@ -1343,11 +1343,9 @@ struct ToolTracker: Equatable, Sendable {
 
     /// Evict oldest entries from toolsById if it exceeds the cap
     private mutating func evictIfNeeded() {
-        guard toolsById.count > Self.maxToolsById else { return }
-        let sorted = toolsById.sorted { $0.value.timestamp < $1.value.timestamp }
-        let removeCount = toolsById.count - Self.maxToolsById
-        for i in 0..<removeCount {
-            toolsById.removeValue(forKey: sorted[i].key)
+        while toolsById.count > Self.maxToolsById {
+            guard let oldestKey = toolsById.min(by: { $0.value.timestamp < $1.value.timestamp })?.key else { break }
+            toolsById.removeValue(forKey: oldestKey)
         }
     }
 

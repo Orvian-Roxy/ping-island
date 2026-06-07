@@ -33,6 +33,8 @@ struct SessionListView: View {
     @State private var selectedSessionStableID: String?
     @State private var keyEventMonitor: Any?
     @State private var isYabaiAvailable = false
+    @State private var cachedSessionGroups: [PrimarySessionGroup] = []
+    @State private var cachedDisplayedInstances: [SessionState] = []
 
     var body: some View {
         Group {
@@ -42,9 +44,21 @@ struct SessionListView: View {
                 instancesList
             }
         }
+        .onAppear {
+            updateCachedGroups(from: sessionMonitor.instances)
+        }
+        .onChange(of: sessionMonitor.instances) { _, newInstances in
+            updateCachedGroups(from: newInstances)
+        }
         .task {
             isYabaiAvailable = await WindowFinder.shared.isYabaiAvailable()
         }
+    }
+
+    private func updateCachedGroups(from instances: [SessionState]) {
+        let groups = PrimarySessionGroup.groups(from: instances)
+        cachedSessionGroups = groups
+        cachedDisplayedInstances = groups.flatMap { [$0.session] + $0.childSessions }
     }
 
     // MARK: - Empty State
@@ -103,20 +117,12 @@ struct SessionListView: View {
 
     // MARK: - Instances List
 
-    private var sortedInstances: [SessionState] {
-        sessionMonitor.instances
-    }
+    private var sessionGroups: [PrimarySessionGroup] { cachedSessionGroups }
 
-    private var sessionGroups: [PrimarySessionGroup] {
-        PrimarySessionGroup.groups(from: sortedInstances)
-    }
-
-    private var displayedInstances: [SessionState] {
-        sessionGroups.flatMap { [$0.session] + $0.childSessions }
-    }
+    private var displayedInstances: [SessionState] { cachedDisplayedInstances }
 
     private var displayedStableIDs: [String] {
-        displayedInstances.map(\.stableId)
+        cachedDisplayedInstances.map(\.stableId)
     }
 
     private var shouldUseScrollContainer: Bool {

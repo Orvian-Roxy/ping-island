@@ -3,6 +3,7 @@ import SwiftUI
 /// Custom mascot folder settings — per-provider GIF path configuration.
 struct MascotSettingsView: View {
     @ObservedObject private var settings = AppSettingsStore.shared
+    @State private var cachedFileExists: [String: Bool] = [:]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 26) {
@@ -120,7 +121,12 @@ struct MascotSettingsView: View {
             HStack(spacing: 8) {
                 ForEach(MascotStatus.allCases, id: \.self) { status in
                     let fileURL = folder.appendingPathComponent("\(status.rawValue).gif")
-                    let exists = FileManager.default.fileExists(atPath: fileURL.path)
+                    let cacheKey = fileURL.path
+                    let exists = cachedFileExists[cacheKey] ?? {
+                        let result = FileManager.default.fileExists(atPath: cacheKey)
+                        cachedFileExists[cacheKey] = result
+                        return result
+                    }()
 
                     HStack(spacing: 3) {
                         Circle()
@@ -209,6 +215,7 @@ private struct FolderPathField: View {
     let placeholder: String
     @State private var isEditing = false
     @State private var draft: String = ""
+    @State private var cachedValidFolder: [String: Bool] = [:]
 
     var body: some View {
         HStack(spacing: 6) {
@@ -315,8 +322,11 @@ private struct FolderPathField: View {
 
     private var isValidFolder: Bool {
         guard !path.isEmpty else { return false }
+        if let cached = cachedValidFolder[path] { return cached }
         var isDir: ObjCBool = false
-        return FileManager.default.fileExists(atPath: path, isDirectory: &isDir) && isDir.boolValue
+        let result = FileManager.default.fileExists(atPath: path, isDirectory: &isDir) && isDir.boolValue
+        cachedValidFolder[path] = result
+        return result
     }
 
     private var settingsFolderURL: URL? {
