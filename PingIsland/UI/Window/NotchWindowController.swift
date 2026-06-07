@@ -131,17 +131,16 @@ class NotchWindowController: NSWindowController {
             return
         }
 
-        // Keep window at full size to avoid animation issues
-        if window.frame != fullWindowFrame {
-            window.setFrame(fullWindowFrame, display: true)
-        }
-
         if !window.isVisible {
             window.orderFront(nil)
         }
 
         switch viewModel.status {
         case .opened:
+            // Expand window to full size before showing content
+            if window.frame != fullWindowFrame {
+                window.setFrame(fullWindowFrame, display: true)
+            }
             window.ignoresMouseEvents = false
             if viewModel.openReason != .notification {
                 NSApp.activate(ignoringOtherApps: false)
@@ -149,6 +148,18 @@ class NotchWindowController: NSWindowController {
             }
         case .closed:
             window.ignoresMouseEvents = true
+            // Shrink window to notch-only size to release backing store memory
+            let screenFrame = window.screen?.frame ?? fullWindowFrame
+            let compactHeight: CGFloat = 50
+            let compactFrame = NSRect(
+                x: screenFrame.origin.x,
+                y: screenFrame.maxY - compactHeight,
+                width: screenFrame.width,
+                height: compactHeight
+            )
+            if window.frame != compactFrame {
+                window.setFrame(compactFrame, display: true)
+            }
         }
     }
 }
