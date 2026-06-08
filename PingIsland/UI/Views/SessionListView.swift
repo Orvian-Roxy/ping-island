@@ -27,7 +27,7 @@ struct SessionListView: View {
 
     @ObservedObject var sessionMonitor: SessionMonitor
     @ObservedObject var viewModel: NotchViewModel
-    @ObservedObject private var settings = AppSettings.shared
+    private var settings: AppSettingsStore { AppSettingsStore.shared }
     var enableKeyboardNavigation = true
     var highlightedSessionStableID: String? = nil
     @State private var expandedSessionStableID: String?

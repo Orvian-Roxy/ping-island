@@ -50,8 +50,10 @@ struct NotchView: View {
     @StateObject private var coordinator = NotchViewCoordinator()
     @ObservedObject private var activityCoordinator = NotchActivityCoordinator.shared
     @ObservedObject private var updateManager = UpdateManager.shared
-    @ObservedObject private var settings = AppSettings.shared
     @ObservedObject private var screenSelector = ScreenSelector.shared
+    // Read settings directly from shared instance — no @ObservedObject, so only
+    // properties actually accessed in body trigger re-renders (52 @Published → surgical).
+    private var settings: AppSettingsStore { AppSettingsStore.shared }
     @State private var isHovering: Bool = false
     @State private var hasMaskExpanded: Bool = false
 

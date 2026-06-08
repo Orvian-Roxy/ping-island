@@ -960,6 +960,8 @@ private struct HoverProviderGlyph: View {
             MascotView(
                 status: MascotStatus(session: session),
                 provider: session.provider,
+                gifURL: settings.gifURL(for: MascotStatus(session: session), provider: session.provider),
+                isIdleProtectionActive: settings.idleAutoRoutePromptsToTerminalActive,
                 size: 34
             )
             .frame(width: HoverSessionLayout.glyphSize, height: HoverSessionLayout.glyphSize)
