@@ -30,6 +30,7 @@ private enum NotchMetrics {
     static let shadowRadius: CGFloat = 5
     static let openedHorizontalPadding: CGFloat = 20
     static let openedBottomPadding: CGFloat = 12
+    static let openedContentInitialYOffset: CGFloat = -4
     // Detachment hint
     static let hintArrowWidth: CGFloat = 76
     static let hintArrowHeight: CGFloat = 40
@@ -295,6 +296,7 @@ struct NotchView: View {
             viewModel.openedSize.height
                 - closedNotchSize.height
                 - NotchMetrics.openedBottomPadding
+                - abs(NotchMetrics.openedContentInitialYOffset)
         )
     }
 
@@ -335,29 +337,27 @@ struct NotchView: View {
                 coordinator.onDisappear()
             }
             .onPreferenceChange(OpenedPanelContentHeightPreferenceKey.self) { height in
-                var measurementTransaction = Transaction()
-                measurementTransaction.disablesAnimations = true
-
                 guard viewModel.status == .opened else {
-                    withTransaction(measurementTransaction) {
+                    var transaction = Transaction()
+                    transaction.disablesAnimations = true
+                    withTransaction(transaction) {
                         viewModel.updateOpenedMeasuredHeight(nil)
                     }
                     return
                 }
+                // Lock height during open/close animation to prevent the shell
+                // from re-targeting mid-flight (vibe-like: shell first, content later).
+                guard !viewModel.isAnimating else { return }
                 if case .instances = viewModel.contentType {
                     let effectiveHeight = coordinator.activeCompletionNotification == nil
                         ? height
                         : max(height, SessionCompletionNotificationView.minimumContentHeight)
                     let measuredHeight = height > 0
-                        ? closedNotchSize.height + effectiveHeight + 12
+                        ? closedNotchSize.height + effectiveHeight + NotchMetrics.openedBottomPadding
                         : nil
-                    withTransaction(measurementTransaction) {
-                        viewModel.updateOpenedMeasuredHeight(measuredHeight)
-                    }
+                    viewModel.updateOpenedMeasuredHeight(measuredHeight)
                 } else {
-                    withTransaction(measurementTransaction) {
-                        viewModel.updateOpenedMeasuredHeight(nil)
-                    }
+                    viewModel.updateOpenedMeasuredHeight(nil)
                 }
             }
     }
@@ -408,12 +408,10 @@ struct NotchView: View {
                 alignment: .top
             )
             .scaleEffect(x: hasMaskExpanded ? 1 : 0.333, y: 1, anchor: .center)
-            .animation(.spring(response: 0.42, dampingFraction: 0.8, blendDuration: 0), value: closedNotchSize)
-            .animation(.smooth, value: showClosedActivity)
             .animation(.spring(response: 0.3, dampingFraction: 0.5), value: coordinator.isBouncing)
             .contentShape(Rectangle())
             .onAppear {
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) {
+                withAnimation(NotchViewModel.islandOpenAnimation) {
                     hasMaskExpanded = true
                 }
             }
@@ -455,16 +453,13 @@ struct NotchView: View {
                 .zIndex(1)
 
             // Main content only when opened
-            if viewModel.status == .opened {
+            if viewModel.status == .opened && viewModel.isOpenedContentVisible {
                 contentView
-                    .frame(width: notchSize.width - 24) // Fixed width to prevent reflow
+                    .frame(width: openedContentLayoutWidth) // Fixed width to prevent reflow
+                    .opacity(viewModel.isOpenedContentSettled ? 1 : 0.9)
+                    .offset(y: viewModel.isOpenedContentSettled ? 0 : NotchMetrics.openedContentInitialYOffset)
                     .zIndex(0)
-                    .transition(
-                        .asymmetric(
-                            insertion: .opacity.animation(.smooth(duration: 0.22)),
-                            removal: .opacity.animation(.easeOut(duration: 0.15))
-                        )
-                    )
+                    .transition(.identity)
             }
         }
     }
@@ -498,6 +493,7 @@ struct NotchView: View {
                     // Center content
                     if viewModel.status == .opened {
                         openedHeaderContent
+                            .opacity(viewModel.isOpenedContentVisible ? 1 : 0)
                     } else {
                         closedCenterContent
                     }
@@ -620,6 +616,8 @@ struct NotchView: View {
             trigger: triggerForCurrentPresentation,
             style: .docked,
             activeCompletionNotification: coordinator.activeCompletionNotification,
+            contentWidthOverride: openedContentLayoutWidth,
+            maximumCompletionContentHeight: openedContentAvailableHeight,
             onAttentionActionCompleted: {},
             onCompletionNotificationHoverChanged: { _ in },
             onNavigateCompletionNotification: { session in
@@ -632,7 +630,7 @@ struct NotchView: View {
                 coordinator.clearCompletionNotifications(keepPanelOpen: true)
             }
         )
-        .frame(width: notchSize.width - 24) // Fixed width to prevent text reflow
+        .frame(width: openedContentLayoutWidth) // Fixed width to prevent text reflow
         // Removed .id() - was causing view recreation and performance issues
     }
 

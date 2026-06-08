@@ -42,6 +42,9 @@ final class NotchViewModel: ObservableObject {
     @Published var contentType: NotchContentType = .instances
     @Published var isHovering: Bool = false
     @Published private(set) var openedMeasuredHeight: CGFloat?
+    @Published private(set) var isOpenedContentVisible = false
+    @Published private(set) var isOpenedContentSettled = false
+    @Published private(set) var isAnimating = false
     /// Provides current session instances for pre-calculating opened height.
     /// Set by the coordinator during binding.
     var sessionInstancesProvider: (() -> [SessionState])?
@@ -212,11 +215,21 @@ final class NotchViewModel: ObservableObject {
 
     // MARK: - Animation
 
+    /// Vibe-like curve: fast start, soft stop, almost no overshoot.
+    static let islandOpenAnimation = Animation.spring(response: 0.34, dampingFraction: 0.92, blendDuration: 0)
+    static let islandCloseAnimation = Animation.spring(response: 0.34, dampingFraction: 0.92, blendDuration: 0)
+    /// Delay before content fades in after shell starts expanding.
+    private static let contentAppearDelay: TimeInterval = 0.06
+    /// Delay before content fades out before shell collapses.
+    private static let contentDisappearDelay: TimeInterval = 0.08
+    /// Delay before post-animation cleanup runs.
+    private static let closeCleanupDelay: TimeInterval = 0.34
+
     var closedNotchResizeAnimation: Animation {
         if isDetachmentNarrowingClosedNotch {
             return .linear(duration: detachmentLongPressNarrowAnimationDuration)
         }
-        return .spring(response: 0.42, dampingFraction: 0.8, blendDuration: 0)
+        return Self.islandOpenAnimation
     }
 
     var isDetachmentNarrowingClosedNotch: Bool {
@@ -240,6 +253,7 @@ final class NotchViewModel: ObservableObject {
     private let detachmentTapMovementTolerance: CGFloat = 8
     private var detachmentLongPressWorkItem: DispatchWorkItem?
     private var bootAnimationWorkItem: DispatchWorkItem?
+    private var panelTransitionWorkItems: [DispatchWorkItem] = []
 
     var onDetachmentRequested: ((IslandDetachmentRequest) -> Void)?
     var onDetachmentUpdated: ((CGPoint) -> Void)?
@@ -604,8 +618,13 @@ final class NotchViewModel: ObservableObject {
             return
         }
 
+        cancelPanelTransitionWorkItems()
         openReason = reason
-        withAnimation(.spring(response: 0.42, dampingFraction: 0.8, blendDuration: 0)) {
+        isOpenedContentSettled = false
+        isAnimating = true
+
+        // Phase 1: shell expands (height pre-calculated, locked during animation)
+        withAnimation(Self.islandOpenAnimation) {
             if case .instances = contentType {
                 openedMeasuredHeight = Self.estimateOpenedPanelHeight(
                     sessionInstances: sessionInstances,
@@ -613,6 +632,20 @@ final class NotchViewModel: ObservableObject {
                 )
             }
             status = .opened
+            isOpenedContentVisible = true
+        }
+
+        // Phase 2: content fades in after shell is mostly expanded
+        schedulePanelTransition(after: Self.contentAppearDelay) { [weak self] in
+            guard let self, self.status == .opened else { return }
+            withAnimation(Self.islandOpenAnimation) {
+                self.isOpenedContentSettled = true
+            }
+        }
+
+        // Unlock height updates after animation settles
+        schedulePanelTransition(after: 0.40) { [weak self] in
+            self?.isAnimating = false
         }
     }
 
@@ -652,12 +685,32 @@ final class NotchViewModel: ObservableObject {
     func notchClose() {
         bootAnimationWorkItem?.cancel()
         bootAnimationWorkItem = nil
-        withAnimation(.spring(response: 0.45, dampingFraction: 1.0, blendDuration: 0)) {
-            status = .closed
-        }
-        contentType = .instances
-        openedMeasuredHeight = nil
+        cancelPanelTransitionWorkItems()
         isInlineTextInputActive = false
+        isAnimating = true
+
+        // Phase 1: content fades out first
+        withAnimation(Self.islandCloseAnimation) {
+            isOpenedContentSettled = false
+        }
+
+        // Phase 2: shell collapses after content is mostly gone
+        schedulePanelTransition(after: Self.contentDisappearDelay) { [weak self] in
+            guard let self else { return }
+            withAnimation(Self.islandCloseAnimation) {
+                self.status = .closed
+            }
+        }
+
+        // Cleanup after shell collapse animation settles
+        schedulePanelTransition(after: Self.closeCleanupDelay) { [weak self] in
+            guard let self else { return }
+            self.contentType = .instances
+            self.openedMeasuredHeight = nil
+            self.isOpenedContentVisible = false
+            self.isOpenedContentSettled = false
+            self.isAnimating = false
+        }
     }
 
     func beginDetachedPresentation(contentType: NotchContentType, playSound: Bool = true) {
@@ -670,6 +723,8 @@ final class NotchViewModel: ObservableObject {
         isHovering = false
         detachedDisplayMode = .compact
         openedMeasuredHeight = nil
+        isOpenedContentVisible = true
+        isOpenedContentSettled = true
 
         self.contentType = .instances
         openReason = .click
@@ -692,7 +747,7 @@ final class NotchViewModel: ObservableObject {
     func redockAfterDetached() {
         cancelDockedDetachmentTracking()
         detachedDisplayMode = .compact
-        notchClose()
+        resetDockedPanelClosed()
         presentationMode = .docked
     }
 
@@ -745,6 +800,31 @@ final class NotchViewModel: ObservableObject {
 
     func setManualAttentionActive(_ isActive: Bool) {
         syncClosedWidth(animated: false)
+    }
+
+    private func schedulePanelTransition(
+        after delay: TimeInterval,
+        _ action: @escaping @MainActor () -> Void
+    ) {
+        let workItem = DispatchWorkItem { action() }
+        panelTransitionWorkItems.append(workItem)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)
+    }
+
+    private func cancelPanelTransitionWorkItems() {
+        panelTransitionWorkItems.forEach { $0.cancel() }
+        panelTransitionWorkItems.removeAll()
+    }
+
+    private func resetDockedPanelClosed() {
+        cancelPanelTransitionWorkItems()
+        status = .closed
+        contentType = .instances
+        openedMeasuredHeight = nil
+        isOpenedContentVisible = false
+        isOpenedContentSettled = false
+        isAnimating = false
+        isInlineTextInputActive = false
     }
 
     /// Perform boot animation: expand briefly then collapse

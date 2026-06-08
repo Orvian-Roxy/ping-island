@@ -9,6 +9,7 @@ struct IslandOpenedContentView: View {
     let activeCompletionNotification: SessionCompletionNotification?
     var highlightedSessionStableID: String? = nil
     var contentWidthOverride: CGFloat? = nil
+    var maximumCompletionContentHeight: CGFloat? = nil
     let onAttentionActionCompleted: () -> Void
     let onCompletionNotificationHoverChanged: (Bool) -> Void
     let onNavigateCompletionNotification: (SessionState) -> Void
@@ -54,6 +55,7 @@ struct IslandOpenedContentView: View {
             SessionCompletionNotificationView(
                 notification: liveNotification(notification),
                 presentationStyle: style == .detached ? .bubble : .panel,
+                maximumPanelContentHeight: maximumCompletionContentHeight,
                 onHoverChanged: onCompletionNotificationHoverChanged,
                 onNavigate: { onNavigateCompletionNotification(notification.session) }
             )

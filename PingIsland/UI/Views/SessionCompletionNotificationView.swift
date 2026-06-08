@@ -197,12 +197,14 @@ enum SessionCompletionNotificationPolicy {
 struct SessionCompletionNotificationView: View {
     static let minimumContentHeight: CGFloat = 172
     static let maximumAssistantContentHeight: CGFloat = 300
+    static let minimumAssistantScrollableHeight: CGFloat = 84
     static let bubbleAssistantLineLimit = 9
     /// 统一 prefix 列宽度，确保 "你：" 和 "Claude：" 等冒号右对齐
     static let prefixColumnWidth: CGFloat = 52
 
     let notification: SessionCompletionNotification
     let presentationStyle: SessionCompletionNotificationPresentationStyle
+    let maximumPanelContentHeight: CGFloat?
     let onHoverChanged: (Bool) -> Void
     let onNavigate: () -> Void
 
@@ -213,11 +215,13 @@ struct SessionCompletionNotificationView: View {
     init(
         notification: SessionCompletionNotification,
         presentationStyle: SessionCompletionNotificationPresentationStyle = .panel,
+        maximumPanelContentHeight: CGFloat? = nil,
         onHoverChanged: @escaping (Bool) -> Void,
         onNavigate: @escaping () -> Void
     ) {
         self.notification = notification
         self.presentationStyle = presentationStyle
+        self.maximumPanelContentHeight = maximumPanelContentHeight
         self.onHoverChanged = onHoverChanged
         self.onNavigate = onNavigate
     }
@@ -256,8 +260,34 @@ struct SessionCompletionNotificationView: View {
     }
 
     private var assistantContentHeight: CGFloat? {
-        guard measuredAssistantContentHeight > 0 else { return nil }
-        return min(measuredAssistantContentHeight, Self.maximumAssistantContentHeight)
+        guard presentationStyle == .panel else { return nil }
+
+        let measuredHeight = measuredAssistantContentHeight > 0
+            ? measuredAssistantContentHeight
+            : Self.maximumAssistantContentHeight
+        let maximumHeight = min(
+            Self.maximumAssistantContentHeight,
+            maximumPanelAssistantContentHeight ?? Self.maximumAssistantContentHeight
+        )
+
+        return min(measuredHeight, maximumHeight)
+    }
+
+    private var maximumPanelAssistantContentHeight: CGFloat? {
+        guard let maximumPanelContentHeight else { return nil }
+
+        let estimatedUserRowHeight = max(48, bodyFontSize * 2.6 + 24)
+        let reservedHeight =
+            outerTopPadding
+            + outerBottomPadding
+            + estimatedUserRowHeight
+            + 1 // divider
+            + 28 // assistant section vertical padding
+
+        return max(
+            Self.minimumAssistantScrollableHeight,
+            maximumPanelContentHeight - reservedHeight
+        )
     }
 
     private var assistantLabelText: String {
