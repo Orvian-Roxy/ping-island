@@ -602,27 +602,29 @@ actor CodexAppServerMonitor {
     }
 
     nonisolated static func approvalPolicyFromGlobalState(threadId: String) -> String? {
+        threadPermissionEntry(threadId: threadId)?["approvalPolicy"] as? String
+    }
+
+    /// Returns `true` when the thread's approval reviewer is `guardian_subagent`,
+    /// meaning Codex auto-approves permissions via its guardian sub-agent.
+    nonisolated static func isGuardianAutoApprove(threadId: String) -> Bool {
+        threadPermissionEntry(threadId: threadId)?["approvalsReviewer"] as? String == "guardian_subagent"
+    }
+
+    private nonisolated static func threadPermissionEntry(threadId: String) -> [String: Any]? {
         guard
             let data = try? Data(contentsOf: URL(
                 fileURLWithPath: NSHomeDirectory()
                     .appending("/.codex/.codex-global-state.json")
             )),
             let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-            let atomState = root["electron-persisted-atom-state"] as? [String: Any]
+            let atomState = root["electron-persisted-atom-state"] as? [String: Any],
+            let permsMap = atomState["heartbeat-thread-permissions-by-id"] as? [String: Any],
+            let entry = permsMap[threadId] as? [String: Any]
         else {
             return nil
         }
-
-        // Check per-thread heartbeat permissions (most authoritative for Desktop threads).
-        // CLI-only sessions (e.g. agentloop) are not present here; their approval policy
-        // is signalled by permission_mode=bypassPermissions in the hook payload instead.
-        if let permsMap = atomState["heartbeat-thread-permissions-by-id"] as? [String: Any],
-           let entry = permsMap[threadId] as? [String: Any],
-           let policy = entry["approvalPolicy"] as? String {
-            return policy
-        }
-
-        return nil
+        return entry
     }
 
     private func handleServerRequest(id: String, method: String, params: [String: Any]) async {

@@ -120,6 +120,10 @@ final class NotificationSoundService {
 
     private func attentionSoundIfApplicable(session: SessionState) -> NotificationEvent? {
         guard !session.autoApprovePermissions else { return nil }
+        if session.provider == .codex,
+           CodexAppServerMonitor.isGuardianAutoApprove(threadId: session.sessionId) {
+            return nil
+        }
         guard session.needsApprovalResponse
             || (session.phase == .waitingForInput && session.intervention != nil) else {
             return nil

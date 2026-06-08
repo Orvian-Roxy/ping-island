@@ -229,7 +229,7 @@ final class SessionMonitor: ObservableObject {
             effectiveEvent = event
         }
 
-        let shouldAutoApprovePermission = await Self.shouldAutoApproveClaudePermission(for: effectiveEvent)
+        let shouldAutoApprovePermission = await Self.shouldAutoApprovePermission(for: effectiveEvent)
 
         await SessionStore.shared.process(.hookReceived(effectiveEvent))
 
@@ -1114,9 +1114,8 @@ final class SessionMonitor: ObservableObject {
         return (toolUseId, answers, updatedInput)
     }
 
-    private nonisolated static func shouldAutoApproveClaudePermission(for event: HookEvent) async -> Bool {
-        guard event.provider == .claude,
-              event.event == "PermissionRequest",
+    private nonisolated static func shouldAutoApprovePermission(for event: HookEvent) async -> Bool {
+        guard event.event == "PermissionRequest",
               event.status == "waiting_for_approval"
         else {
             return false
@@ -1126,9 +1125,18 @@ final class SessionMonitor: ObservableObject {
             return false
         }
 
-        return session.autoApprovePermissions
-            && session.provider == .claude
-            && session.clientInfo.kind == .claudeCode
+        switch session.provider {
+        case .claude:
+            return session.autoApprovePermissions
+                && session.clientInfo.kind == .claudeCode
+        case .codex:
+            // PingIsland "Always Allow" toggle
+            if session.autoApprovePermissions { return true }
+            // Codex guardian sub-agent auto-approves
+            return CodexAppServerMonitor.isGuardianAutoApprove(threadId: event.sessionId)
+        default:
+            return false
+        }
     }
 
     private nonisolated static func resolvePendingApprovalToolUseId(
