@@ -61,8 +61,9 @@ struct NotchView: View {
 
     @Namespace private var activityNamespace
 
-    private var petIconSize: CGFloat { 31 }
-    private var openedPetIconSize: CGFloat { 40 }
+    private var petIconSize: CGFloat {
+        max(16, sideWidth - 4)
+    }
 
     /// Whether any tracked session is currently processing or compacting
     private var isAnyProcessing: Bool {
@@ -480,18 +481,19 @@ struct NotchView: View {
                     .frame(width: closedInnerWidth, height: closedNotchSize.height)
             } else {
                 HStack(spacing: 0) {
-                    // Left side - pet fades out when opened.
-                    let petProvider = latestMascotSourceSession(from: sessionMonitor.instances)?.provider
-                    MascotView(
-                        status: closedMascotStatus,
-                        provider: petProvider,
-                        gifURL: settings.gifURL(for: closedMascotStatus, provider: petProvider),
-                        isIdleProtectionActive: settings.idleAutoRoutePromptsToTerminalActive,
-                        size: petIconSize,
-                        showOverlays: false
-                    )
-                    .frame(width: sideWidth)
-                    .opacity(viewModel.status == .opened || !showsClosedLeadingIcon ? 0 : 1)
+                    // Left side - pet only visible while closed.
+                    if viewModel.status != .opened && showsClosedLeadingIcon {
+                        let petProvider = latestMascotSourceSession(from: sessionMonitor.instances)?.provider
+                        MascotView(
+                            status: closedMascotStatus,
+                            provider: petProvider,
+                            gifURL: settings.gifURL(for: closedMascotStatus, provider: petProvider),
+                            isIdleProtectionActive: settings.idleAutoRoutePromptsToTerminalActive,
+                            size: petIconSize,
+                            showOverlays: false
+                        )
+                        .frame(width: sideWidth)
+                    }
 
                     // Center content
                     if viewModel.status == .opened {
@@ -500,16 +502,17 @@ struct NotchView: View {
                         closedCenterContent
                     }
 
-                    // Right side - fades out when opened.
-                    ZStack {
-                        if hasManualAttentionIndicator {
-                            BellIndicatorIcon(size: 12, color: closedIndicatorTone.emphasisColor)
-                        } else if activeSessionCount > 0 {
-                            SessionCountIndicator(count: activeSessionCount)
+                    // Right side - only visible while closed.
+                    if viewModel.status != .opened {
+                        ZStack {
+                            if hasManualAttentionIndicator {
+                                BellIndicatorIcon(size: 12, color: closedIndicatorTone.emphasisColor)
+                            } else if activeSessionCount > 0 {
+                                SessionCountIndicator(count: activeSessionCount)
+                            }
                         }
+                        .frame(width: closedTrailingWidth, alignment: .trailing)
                     }
-                    .frame(width: closedTrailingWidth, alignment: .trailing)
-                    .opacity(viewModel.status == .opened ? 0 : 1)
                 }
             }
         }
@@ -573,7 +576,7 @@ struct NotchView: View {
                     provider: notifProvider,
                     gifURL: settings.gifURL(for: .idle, provider: notifProvider),
                     isIdleProtectionActive: settings.idleAutoRoutePromptsToTerminalActive,
-                    size: openedPetIconSize
+                    size: petIconSize
                 )
                 .padding(.leading, 14)
             }
