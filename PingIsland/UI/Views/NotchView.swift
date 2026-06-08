@@ -52,95 +52,55 @@ struct NotchView: View {
     @StateObject private var coordinator = NotchViewCoordinator()
     @ObservedObject private var activityCoordinator = NotchActivityCoordinator.shared
     @ObservedObject private var updateManager = UpdateManager.shared
-    @ObservedObject private var screenSelector = ScreenSelector.shared
     // Read settings directly from shared instance — no @ObservedObject, so only
     // properties actually accessed in body trigger re-renders (52 @Published → surgical).
     private var settings: AppSettingsStore { AppSettingsStore.shared }
+    @ObservedObject private var screenSelector = ScreenSelector.shared
     @State private var isHovering: Bool = false
     @State private var hasMaskExpanded: Bool = false
+
+    @Namespace private var activityNamespace
 
     private var petIconSize: CGFloat { 31 }
     private var openedPetIconSize: CGFloat { 40 }
 
-    /// Pre-computed summary of session state in a single pass.
-    /// Optimized: no intermediate array allocations — uses counters and running max.
-    private struct SessionSummary {
-        let isAnyProcessing: Bool
-        let hasPendingPermission: Bool
-        let hasHumanIntervention: Bool
-        let hasManualAttentionIndicator: Bool
-        let activeSessionCount: Int
-        let hasActiveSession: Bool
-        let representativeSession: SessionState?
-        let latestHookMessageSession: SessionState?
+    /// Whether any tracked session is currently processing or compacting
+    private var isAnyProcessing: Bool {
+        sessionMonitor.instances.contains { $0.phase == .processing || $0.phase == .compacting }
+    }
 
-        init(instances: [SessionState]) {
-            var isProcessing = false
-            var hasPermission = false
-            var hasIntervention = false
-            var activeCount = 0
-            var hasActive = false
-            var bestActive: SessionState?
-            var bestAttention: SessionState?
-            var bestLatest: SessionState?
-            var bestHook: SessionState?
+    /// Whether any tracked session has a pending permission request
+    private var hasPendingPermission: Bool {
+        sessionMonitor.instances.contains { $0.needsApprovalResponse }
+    }
 
-            for session in instances {
-                if session.phase == .processing || session.phase == .compacting {
-                    isProcessing = true
-                }
-                if session.needsApprovalResponse {
-                    hasPermission = true
-                }
-                if session.phase == .waitingForInput && session.intervention != nil {
-                    hasIntervention = true
-                }
-                if session.phase.isActive {
-                    hasActive = true
-                    activeCount += 1
-                    if bestActive == nil || session.lastActivity > bestActive!.lastActivity {
-                        bestActive = session
-                    }
-                }
-                if session.phase.isActive || session.phase.needsAttention {
-                    if session.compactHookMessage != nil {
-                        if bestHook == nil || session.lastActivity > bestHook!.lastActivity {
-                            bestHook = session
-                        }
-                    }
-                    if session.needsManualAttention {
-                        let t = session.attentionRequestedAt ?? session.lastActivity
-                        let bestT = bestAttention.flatMap { $0.attentionRequestedAt } ?? .distantPast
-                        if bestAttention == nil || t > bestT {
-                            bestAttention = session
-                        }
-                    }
-                }
-                if bestLatest == nil || session.lastActivity > bestLatest!.lastActivity {
-                    bestLatest = session
-                }
-            }
-
-            self.isAnyProcessing = isProcessing
-            self.hasPendingPermission = hasPermission
-            self.hasHumanIntervention = hasIntervention
-            self.hasManualAttentionIndicator = hasPermission || hasIntervention
-            self.activeSessionCount = activeCount
-            self.hasActiveSession = hasActive
-            self.representativeSession = bestActive ?? bestAttention ?? bestLatest
-            self.latestHookMessageSession = bestHook
+    /// Whether any session needs explicit human intervention (for example multi-choice questions).
+    private var hasHumanIntervention: Bool {
+        sessionMonitor.instances.contains {
+            $0.phase == .waitingForInput && $0.intervention != nil
         }
     }
 
-    private var sessionSummary: SessionSummary {
-        SessionSummary(instances: sessionMonitor.instances)
+    /// Whether any session requires a user decision right now.
+    private var hasManualAttentionIndicator: Bool {
+        sessionMonitor.instances.contains {
+            $0.needsApprovalResponse || $0.intervention != nil
+        }
     }
 
-    private var isAnyProcessing: Bool { sessionSummary.isAnyProcessing }
-    private var hasPendingPermission: Bool { sessionSummary.hasPendingPermission }
-    private var hasHumanIntervention: Bool { sessionSummary.hasHumanIntervention }
-    private var hasManualAttentionIndicator: Bool { sessionSummary.hasManualAttentionIndicator }
-    private var activeSessionCount: Int { sessionSummary.activeSessionCount }
+    private var activeSessions: [SessionState] {
+        sessionMonitor.instances.filter(\.phase.isActive)
+    }
+
+    private var countedClosedSessions: [SessionState] {
+        sessionMonitor.instances.filter { session in
+            session.phase.isActive || session.phase.needsAttention
+        }
+    }
+
+    private var activeSessionCount: Int {
+        countedClosedSessions.count
+    }
 
     private var usageSummaryProviders: [UsageSummaryProvider] {
         UsageSummaryPresenter.providers(
@@ -149,6 +109,14 @@ struct NotchView: View {
             mode: openedHeaderUsageValueMode,
             locale: settings.locale
         )
+    }
+
+    private var closedTrailingUsageWindow: UsageSummaryWindow? {
+        nil
+    }
+
+    private var closedTrailingUsageProviderTitle: String? {
+        nil
     }
 
     private var openedHeaderUsageValueMode: UsageValueMode {
@@ -181,15 +149,22 @@ struct NotchView: View {
 
     private var shouldHideForIdleState: Bool {
         settings.autoHideWhenIdle
-            && !hasActiveSession
+            && activeSessions.isEmpty
             && !hasPendingPermission
             && !hasHumanIntervention
             && !hasCompletedReadyState
             && coordinator.activeCompletionNotification == nil
     }
 
-    private var latestHookMessageSession: SessionState? { sessionSummary.latestHookMessageSession }
-    private var hasActiveSession: Bool { sessionSummary.hasActiveSession }
+    /// Most recently active live session that has a hook message we can surface in the compact notch.
+    private var latestHookMessageSession: SessionState? {
+        latestHookMessageSession(from: sessionMonitor.instances)
+    }
+
+    /// Whether any session is actively processing.
+    private var hasActiveSession: Bool {
+        sessionMonitor.instances.contains { $0.phase.isActive }
+    }
 
     /// Whether any tracked session completed and is ready for the user to continue.
     private var hasCompletedReadyState: Bool {
@@ -207,7 +182,25 @@ struct NotchView: View {
     }
 
     private var representativeClosedSession: SessionState? {
-        sessionSummary.representativeSession
+        // Active sessions (processing/compacting) take priority
+        if let active = sessionMonitor.instances
+            .filter({ $0.phase.isActive })
+            .sorted(by: { $0.lastActivity > $1.lastActivity })
+            .first {
+            return active
+        }
+
+        // Then attention-needing sessions (waitingForInput/Approval with intervention)
+        if let attention = sessionMonitor.instances
+            .filter({ $0.needsManualAttention })
+            .sorted(by: { ($0.attentionRequestedAt ?? $0.lastActivity) > ($1.attentionRequestedAt ?? $1.lastActivity) })
+            .first {
+            return attention
+        }
+
+        return sessionMonitor.instances
+            .sorted(by: { $0.lastActivity > $1.lastActivity })
+            .first
     }
 
     private var preferredShortcutSession: SessionState? {
@@ -234,10 +227,6 @@ struct NotchView: View {
         if viewModel.isDetachmentGestureActive {
             return .dragging
         }
-        // If any session is actively processing, show working regardless of representative
-        if isAnyProcessing {
-            return .working
-        }
         return MascotStatus.closedNotchStatus(
             representativePhase: representativeClosedSession?.phase,
             hasPendingPermission: hasPendingPermission,
@@ -245,20 +234,23 @@ struct NotchView: View {
         )
     }
 
+    private func latestHookMessageSession(from instances: [SessionState]) -> SessionState? {
+        instances
+            .filter { ($0.phase.isActive || $0.phase.needsAttention) && $0.compactHookMessage != nil }
+            .sorted { $0.lastActivity > $1.lastActivity }
+            .first
+    }
+
     private func latestMascotSourceSession(from instances: [SessionState]) -> SessionState? {
         IslandMascotResolver.sourceSession(from: instances)
     }
 
-    private static let muteTimeFormatter: DateFormatter = {
+    private func formattedTemporaryMuteTime(_ date: Date) -> String {
         let formatter = DateFormatter()
+        formatter.locale = settings.locale
         formatter.timeStyle = .short
         formatter.dateStyle = .none
-        return formatter
-    }()
-
-    private func formattedTemporaryMuteTime(_ date: Date) -> String {
-        Self.muteTimeFormatter.locale = settings.locale
-        return Self.muteTimeFormatter.string(from: date)
+        return formatter.string(from: date)
     }
 
     // MARK: - Sizing
@@ -398,17 +390,17 @@ struct NotchView: View {
             .overlay(alignment: .top) {
                 Rectangle()
                     .fill(.black)
-                    .frame(height: NotchMetrics.overlayHeight)
+                    .frame(height: 1)
                     .padding(.horizontal, topCornerRadius)
             }
-            .shadow(color: (isOpened || isHovering) ? Color.black.opacity(0.7) : .clear, radius: NotchMetrics.shadowRadius)
+            .shadow(color: (isOpened || isHovering) ? Color.black.opacity(0.7) : .clear, radius: 5)
             .frame(
                 maxWidth: isOpened ? notchSize.width : nil,
                 maxHeight: isOpened ? notchSize.height : nil,
                 alignment: .top
             )
-            .scaleEffect(x: hasMaskExpanded ? 1 : 0.1, y: 1, anchor: .center)
-            .animation(.spring(response: 0.42, dampingFraction: 0.8, blendDuration: 0), value: closedNotchSize)
+            .scaleEffect(x: hasMaskExpanded ? 1 : 0.333, y: 1, anchor: .center)
+            .animation(viewModel.closedNotchResizeAnimation, value: closedNotchSize)
             .animation(.smooth, value: showClosedActivity)
             .animation(.spring(response: 0.3, dampingFraction: 0.5), value: coordinator.isBouncing)
             .contentShape(Rectangle())
@@ -420,6 +412,11 @@ struct NotchView: View {
             .onHover { hovering in
                 withAnimation(.spring(response: 0.38, dampingFraction: 0.8)) {
                     isHovering = hovering
+                }
+            }
+            .onTapGesture {
+                if !isOpened {
+                    viewModel.notchOpen(reason: .click, sessionInstances: sessionMonitor.instances)
                 }
             }
     }
@@ -457,11 +454,13 @@ struct NotchView: View {
             // Main content only when opened
             if viewModel.status == .opened {
                 contentView
-                    .frame(width: notchSize.width - 24) // Fixed width to prevent reflow
+                    .frame(width: openedContentLayoutWidth) // Fixed width to prevent reflow
                     .zIndex(0)
                     .transition(
                         .asymmetric(
-                            insertion: .opacity.animation(.smooth(duration: 0.22)),
+                            insertion: .opacity
+                                .combined(with: .scale(scale: 0.96, anchor: .top))
+                                .animation(.smooth(duration: 0.22)),
                             removal: .opacity.animation(.easeOut(duration: 0.15))
                         )
                     )
@@ -480,14 +479,13 @@ struct NotchView: View {
                     // empty closed state expand across the whole window.
                     .frame(width: closedInnerWidth, height: closedNotchSize.height)
             } else {
-                let petStatus = closedMascotStatus
                 HStack(spacing: 0) {
                     // Left side - pet fades out when opened.
                     let petProvider = latestMascotSourceSession(from: sessionMonitor.instances)?.provider
                     MascotView(
-                        status: petStatus,
+                        status: closedMascotStatus,
                         provider: petProvider,
-                        gifURL: settings.gifURL(for: petStatus, provider: petProvider),
+                        gifURL: settings.gifURL(for: closedMascotStatus, provider: petProvider),
                         isIdleProtectionActive: settings.idleAutoRoutePromptsToTerminalActive,
                         size: petIconSize,
                         showOverlays: false
@@ -505,7 +503,7 @@ struct NotchView: View {
                     // Right side - fades out when opened.
                     ZStack {
                         if hasManualAttentionIndicator {
-                            BellIndicatorIcon(size: NotchMetrics.bellIndicatorSize, color: closedIndicatorTone.emphasisColor)
+                            BellIndicatorIcon(size: 12, color: closedIndicatorTone.emphasisColor)
                         } else if activeSessionCount > 0 {
                             SessionCountIndicator(count: activeSessionCount)
                         }
@@ -620,6 +618,8 @@ struct NotchView: View {
             trigger: triggerForCurrentPresentation,
             style: .docked,
             activeCompletionNotification: coordinator.activeCompletionNotification,
+            contentWidthOverride: openedContentLayoutWidth,
+            maximumCompletionContentHeight: openedContentAvailableHeight,
             onAttentionActionCompleted: {},
             onCompletionNotificationHoverChanged: { _ in },
             onNavigateCompletionNotification: { session in
@@ -632,7 +632,7 @@ struct NotchView: View {
                 coordinator.clearCompletionNotifications(keepPanelOpen: true)
             }
         )
-        .frame(width: notchSize.width - 24) // Fixed width to prevent text reflow
+        .frame(width: openedContentLayoutWidth) // Fixed width to prevent text reflow
         // Removed .id() - was causing view recreation and performance issues
     }
 
@@ -657,7 +657,7 @@ private struct NotchDetachmentHintView: View {
                     Color.white.opacity(0.86),
                     style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round)
                 )
-                .frame(width: NotchMetrics.hintArrowWidth, height: NotchMetrics.hintArrowHeight)
+                .frame(width: 76, height: 40)
                 .offset(
                     x: -36 + (isArrowNudging ? -4 : 4),
                     y: 2 + (isArrowNudging ? -3 : 3)
@@ -673,7 +673,7 @@ private struct NotchDetachmentHintView: View {
                 }
 
             Text(appLocalized: "拖动宠物，让宠物离岛工作")
-                .font(.system(size: NotchMetrics.hintFontSize, weight: .semibold, design: .rounded))
+                .font(.system(size: 12, weight: .semibold, design: .rounded))
                 .foregroundColor(.white.opacity(0.96))
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
@@ -687,7 +687,7 @@ private struct NotchDetachmentHintView: View {
                 )
                 .offset(y: 62)
         }
-        .frame(width: NotchMetrics.hintFrameWidth, height: NotchMetrics.hintFrameHeight, alignment: .topTrailing)
+        .frame(width: 242, height: 118, alignment: .topTrailing)
         .shadow(color: Color.black.opacity(0.22), radius: 14, y: 8)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(AppLocalization.string("拖动宠物，让宠物离岛工作")))
@@ -726,9 +726,9 @@ private struct NotchSettingsButton: View {
         Button(action: action) {
             ZStack(alignment: .topTrailing) {
                 Image(systemName: "gearshape.fill")
-                    .font(.system(size: NotchMetrics.buttonFontSize, weight: .semibold))
+                    .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(isHovering ? .black : .white.opacity(0.92))
-                    .frame(width: NotchMetrics.buttonSize, height: NotchMetrics.buttonSize)
+                    .frame(width: 28, height: 28)
                     .background(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
                             .fill(isHovering ? Color.white.opacity(0.95) : Color.white.opacity(0.1))
@@ -737,7 +737,7 @@ private struct NotchSettingsButton: View {
                 if hasUnseenUpdate {
                     Circle()
                         .fill(TerminalColors.green)
-                        .frame(width: NotchMetrics.updateDotSize, height: NotchMetrics.updateDotSize)
+                        .frame(width: 7, height: 7)
                         .overlay(
                             Circle()
                                 .stroke(Color.black, lineWidth: 1.5)
@@ -767,9 +767,9 @@ private struct NotchTemporaryMuteButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: isActive ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                .font(.system(size: NotchMetrics.buttonFontSize, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(iconForegroundStyle)
-                .frame(width: NotchMetrics.buttonSize, height: NotchMetrics.buttonSize)
+                .frame(width: 28, height: 28)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(backgroundFillColor)
