@@ -679,9 +679,10 @@ struct InstanceRow: View {
     /// title 与右侧 badges/actions 之间的最小间距
     private static let trailingMinSpacing: CGFloat = 6
     /// badge 顶部微调，与 title 文字视觉对齐
-    private static let badgeTopAlignmentPadding: CGFloat = 2
+    private static let badgeTopAlignmentPadding: CGFloat = 0
     /// 行水平内边距
     private static let rowHorizontalPadding: CGFloat = 10
+    private static let rowHeight: CGFloat = 65
     /// 行垂直内边距（紧凑模式）
     private static let compactVerticalPadding: CGFloat = 4
     /// 行垂直内边距（展开模式）
@@ -765,9 +766,8 @@ struct InstanceRow: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: Self.avatarSpacing) {
+        HStack(alignment: .center, spacing: Self.avatarSpacing) {
             avatarView
-                .padding(.top, Self.expandedVerticalPadding + 1)
 
             if isCodexSubagentCompactPresentation {
                 VStack(alignment: .leading, spacing: 0) {
@@ -854,8 +854,7 @@ struct InstanceRow: View {
             }
         }
         .padding(.horizontal, Self.rowHorizontalPadding)
-        .padding(.vertical, usesSingleLineCompactLayout ? Self.compactVerticalPadding : Self.expandedVerticalPadding)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: Self.rowHeight, alignment: .leading)
         .contentShape(Rectangle())
         .onTapGesture(count: 2) {
             onSelect()
