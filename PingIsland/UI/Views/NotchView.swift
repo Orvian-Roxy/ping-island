@@ -398,7 +398,7 @@ struct NotchView: View {
             .frame(
                 maxWidth: isOpened ? notchSize.width : nil,
                 maxHeight: isOpened ? notchSize.height : nil,
-                alignment: .top
+                alignment: isOpened ? .center : .top
             )
             .scaleEffect(x: hasMaskExpanded ? 1 : 0.333, y: 1, anchor: .center)
             .animation(viewModel.closedNotchResizeAnimation, value: closedNotchSize)
