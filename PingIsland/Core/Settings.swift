@@ -831,7 +831,12 @@ final class AppSettingsStore: ObservableObject {
         if let bundleURL = Bundle.main.url(forResource: resourceName, withExtension: "gif") {
             return bundleURL
         }
-        // Fall back to user-configured folder
+        // Fall back to claude bundle GIF for providers without bundled assets
+        let fallbackName = "claude-\(status.rawValue)"
+        if let fallbackURL = Bundle.main.url(forResource: fallbackName, withExtension: "gif") {
+            return fallbackURL
+        }
+        // Last resort: user-configured folder
         let folder: URL?
         if let provider {
             folder = mascotFolder(for: provider)
