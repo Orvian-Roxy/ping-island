@@ -578,6 +578,7 @@ struct NotchView: View {
                     isIdleProtectionActive: settings.idleAutoRoutePromptsToTerminalActive,
                     size: petIconSize
                 )
+                .frame(maxHeight: .infinity)
                 .padding(.leading, 14)
             }
 
