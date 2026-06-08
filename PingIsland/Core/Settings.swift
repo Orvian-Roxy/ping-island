@@ -826,16 +826,22 @@ final class AppSettingsStore: ObservableObject {
     }
 
     func gifURL(for status: MascotStatus, provider: SessionProvider? = nil) -> URL? {
+        // Try user-configured folder first
         let folder: URL?
         if let provider {
             folder = mascotFolder(for: provider)
         } else {
             folder = customMascotFolder
         }
-        guard let folder else { return nil }
-        let fileURL = folder.appendingPathComponent("\(status.rawValue).gif")
-        guard fileURL.isFileURL, FileManager.default.fileExists(atPath: fileURL.path) else { return nil }
-        return fileURL
+        if let folder {
+            let fileURL = folder.appendingPathComponent("\(status.rawValue).gif")
+            if fileURL.isFileURL, FileManager.default.fileExists(atPath: fileURL.path) {
+                return fileURL
+            }
+        }
+        // Fall back to bundled GIF (e.g. "claude-idle.gif")
+        let resourceName = provider.map { "\($0.rawValue)-\(status.rawValue)" } ?? status.rawValue
+        return Bundle.main.url(forResource: resourceName, withExtension: "gif")
     }
 
     // MARK: - Bookmark Helpers

@@ -149,7 +149,6 @@ struct SessionListView: View {
                         onApproveForSession: { approveSessionForScope(group.session) },
                         onReject: { rejectSession(group.session) }
                     )
-                    .equatable()
                     .id(group.session.stableId)
 
                     if !group.childSessions.isEmpty {
@@ -162,7 +161,6 @@ struct SessionListView: View {
                                     onSelect: { selectSession(childSession) },
                                     onActivate: { activateSession(childSession) }
                                 )
-                                .equatable()
                                 .id(childSession.stableId)
                             }
                         }
@@ -469,18 +467,12 @@ struct PrimarySessionGroup: Identifiable, Equatable {
     }
 }
 
-private struct SubagentAttachmentRow: View, Equatable {
+private struct SubagentAttachmentRow: View {
     let session: SessionState
     let isSelected: Bool
     let isHighlighted: Bool
     let onSelect: () -> Void
     let onActivate: () -> Void
-
-    static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.session == rhs.session
-            && lhs.isSelected == rhs.isSelected
-            && lhs.isHighlighted == rhs.isHighlighted
-    }
 
     @State private var isHovered = false
 
@@ -653,7 +645,7 @@ private struct SubagentAttachmentRow: View, Equatable {
 
 // MARK: - Instance Row
 
-struct InstanceRow: View, Equatable {
+struct InstanceRow: View {
     let session: SessionState
     let isExpanded: Bool
     let isSelected: Bool
@@ -673,18 +665,6 @@ struct InstanceRow: View, Equatable {
     let onApprove: () -> Void
     let onApproveForSession: () -> Void
     let onReject: () -> Void
-
-    static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.session == rhs.session
-            && lhs.isExpanded == rhs.isExpanded
-            && lhs.isSelected == rhs.isSelected
-            && lhs.isHighlighted == rhs.isHighlighted
-            && lhs.isYabaiAvailable == rhs.isYabaiAvailable
-            && lhs.contentFontSize == rhs.contentFontSize
-            && lhs.showAgentDetail == rhs.showAgentDetail
-            && lhs.mascotGIFURL == rhs.mascotGIFURL
-            && lhs.isIdleProtectionActive == rhs.isIdleProtectionActive
-    }
 
     @State private var isHovered = false
 
