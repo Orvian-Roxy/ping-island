@@ -680,11 +680,10 @@ private struct AnimatedShellView<Content: View>: View, Equatable {
 
     var body: some View {
         content()
-            .frame(maxWidth: isOpened ? notchWidth : nil, alignment: .top)
+            .frame(width: isOpened ? notchWidth : closedWidth, alignment: .top)
             .padding(.horizontal, horizontalInset)
-            .padding([.horizontal, .bottom], isOpened ? NotchMetrics.openedBottomPadding : 0)
+            .padding(.bottom, isOpened ? NotchMetrics.openedBottomPadding : 0)
             .background(.black)
-            .drawingGroup()
             .clipShape(notchShape)
             .overlay(alignment: .top) {
                 Rectangle()
@@ -692,18 +691,17 @@ private struct AnimatedShellView<Content: View>: View, Equatable {
                     .frame(height: NotchMetrics.overlayHeight)
                     .padding(.horizontal, topCornerRadius)
             }
-            .shadow(
-                color: (isOpened || isHovering) ? Color.black.opacity(0.7) : .clear,
-                radius: NotchMetrics.shadowRadius
-            )
-            .frame(
-                maxWidth: isOpened ? notchWidth : nil,
-                maxHeight: isOpened ? notchHeight : nil,
-                alignment: .top
-            )
+            .compositingGroup()
+            .shadow(color: shadowColor, radius: NotchMetrics.shadowRadius)
+            .frame(width: notchWidth, height: isOpened ? notchHeight : closedHeight, alignment: .top)
             .scaleEffect(x: hasMaskExpanded ? 1 : 0.333, y: 1, anchor: .center)
             .animation(.spring(response: 0.3, dampingFraction: 0.5), value: isBouncing)
             .contentShape(Rectangle())
+    }
+
+    private var shadowColor: Color {
+        // Only recompute shadow when hover/open state changes, not every frame.
+        (isOpened || isHovering) ? Color.black.opacity(0.7) : .clear
     }
 }
 
