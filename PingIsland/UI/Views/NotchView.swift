@@ -384,42 +384,32 @@ struct NotchView: View {
     }
 
     private var styledNotchLayout: some View {
-        let isOpened = viewModel.status == .opened
-        let horizontalInset = isOpened
-            ? cornerRadiusInsets.opened.top
-            : cornerRadiusInsets.closed.bottom
-
-        return notchLayout
-            .frame(maxWidth: isOpened ? notchSize.width : nil, alignment: .top)
-            .padding(.horizontal, horizontalInset)
-            .padding([.horizontal, .bottom], isOpened ? 12 : 0)
-            .background(.black)
-            .clipShape(currentNotchShape)
-            .overlay(alignment: .top) {
-                Rectangle()
-                    .fill(.black)
-                    .frame(height: NotchMetrics.overlayHeight)
-                    .padding(.horizontal, topCornerRadius)
+        AnimatedShellView(
+            status: viewModel.status,
+            notchWidth: notchSize.width,
+            notchHeight: notchSize.height,
+            closedWidth: closedNotchSize.width,
+            closedHeight: closedNotchSize.height,
+            hasMaskExpanded: hasMaskExpanded,
+            isHovering: isHovering,
+            isOpenedContentVisible: viewModel.isOpenedContentVisible,
+            isOpenedContentSettled: viewModel.isOpenedContentSettled,
+            topCornerRadius: topCornerRadius,
+            bottomCornerRadius: bottomCornerRadius,
+            isBouncing: coordinator.isBouncing
+        ) {
+            notchLayout
+        }
+        .onAppear {
+            withAnimation(NotchViewModel.islandOpenAnimation) {
+                hasMaskExpanded = true
             }
-            .shadow(color: (isOpened || isHovering) ? Color.black.opacity(0.7) : .clear, radius: NotchMetrics.shadowRadius)
-            .frame(
-                maxWidth: isOpened ? notchSize.width : nil,
-                maxHeight: isOpened ? notchSize.height : nil,
-                alignment: .top
-            )
-            .scaleEffect(x: hasMaskExpanded ? 1 : 0.333, y: 1, anchor: .center)
-            .animation(.spring(response: 0.3, dampingFraction: 0.5), value: coordinator.isBouncing)
-            .contentShape(Rectangle())
-            .onAppear {
-                withAnimation(NotchViewModel.islandOpenAnimation) {
-                    hasMaskExpanded = true
-                }
+        }
+        .onHover { hovering in
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.8)) {
+                isHovering = hovering
             }
-            .onHover { hovering in
-                withAnimation(.spring(response: 0.38, dampingFraction: 0.8)) {
-                    isHovering = hovering
-                }
-            }
+        }
     }
 
     // MARK: - Notch Layout
@@ -643,6 +633,78 @@ struct NotchView: View {
         }
     }
 
+}
+
+/// Isolated animated shell — only depends on animation-relevant value-type props.
+/// When `sessionMonitor` updates trigger `NotchView.body` re-evaluation, SwiftUI
+/// uses memcmp on this struct's stored properties and skips `body` entirely if unchanged.
+private struct AnimatedShellView<Content: View>: View, Equatable {
+    let status: NotchStatus
+    let notchWidth: CGFloat
+    let notchHeight: CGFloat
+    let closedWidth: CGFloat
+    let closedHeight: CGFloat
+    let hasMaskExpanded: Bool
+    let isHovering: Bool
+    let isOpenedContentVisible: Bool
+    let isOpenedContentSettled: Bool
+    let topCornerRadius: CGFloat
+    let bottomCornerRadius: CGFloat
+    let isBouncing: Bool
+    @ViewBuilder let content: () -> Content
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.status == rhs.status
+            && lhs.notchWidth == rhs.notchWidth
+            && lhs.notchHeight == rhs.notchHeight
+            && lhs.closedWidth == rhs.closedWidth
+            && lhs.closedHeight == rhs.closedHeight
+            && lhs.hasMaskExpanded == rhs.hasMaskExpanded
+            && lhs.isHovering == rhs.isHovering
+            && lhs.isOpenedContentVisible == rhs.isOpenedContentVisible
+            && lhs.isOpenedContentSettled == rhs.isOpenedContentSettled
+            && lhs.topCornerRadius == rhs.topCornerRadius
+            && lhs.bottomCornerRadius == rhs.bottomCornerRadius
+            && lhs.isBouncing == rhs.isBouncing
+    }
+
+    private var isOpened: Bool { status == .opened }
+
+    private var notchShape: NotchShape {
+        NotchShape(topCornerRadius: topCornerRadius, bottomCornerRadius: bottomCornerRadius)
+    }
+
+    private var horizontalInset: CGFloat {
+        isOpened ? cornerRadiusInsets.opened.top : cornerRadiusInsets.closed.bottom
+    }
+
+    var body: some View {
+        content()
+            .frame(maxWidth: isOpened ? notchWidth : nil, alignment: .top)
+            .padding(.horizontal, horizontalInset)
+            .padding([.horizontal, .bottom], isOpened ? NotchMetrics.openedBottomPadding : 0)
+            .background(.black)
+            .drawingGroup()
+            .clipShape(notchShape)
+            .overlay(alignment: .top) {
+                Rectangle()
+                    .fill(.black)
+                    .frame(height: NotchMetrics.overlayHeight)
+                    .padding(.horizontal, topCornerRadius)
+            }
+            .shadow(
+                color: (isOpened || isHovering) ? Color.black.opacity(0.7) : .clear,
+                radius: NotchMetrics.shadowRadius
+            )
+            .frame(
+                maxWidth: isOpened ? notchWidth : nil,
+                maxHeight: isOpened ? notchHeight : nil,
+                alignment: .top
+            )
+            .scaleEffect(x: hasMaskExpanded ? 1 : 0.333, y: 1, anchor: .center)
+            .animation(.spring(response: 0.3, dampingFraction: 0.5), value: isBouncing)
+            .contentShape(Rectangle())
+    }
 }
 
 private struct NotchDetachmentHintView: View {
