@@ -169,7 +169,7 @@ final class NotchViewModel: ObservableObject {
             switch style {
             case .docked:
                 return CGSize(
-                    width: min(screenRect.width - 64, 600),
+                    width: min(screenRect.width - 64, 638),
                     height: min(maxAllowedHeight, max(closedHeight + 24, measuredHeight))
                 )
             case .detached:
@@ -605,13 +605,13 @@ final class NotchViewModel: ObservableObject {
         }
 
         openReason = reason
+        if case .instances = contentType {
+            openedMeasuredHeight = Self.estimateOpenedPanelHeight(
+                sessionInstances: sessionInstances,
+                closedHeight: closedHeight
+            )
+        }
         withAnimation(.spring(response: 0.42, dampingFraction: 0.8, blendDuration: 0)) {
-            if case .instances = contentType {
-                openedMeasuredHeight = Self.estimateOpenedPanelHeight(
-                    sessionInstances: sessionInstances,
-                    closedHeight: closedHeight
-                )
-            }
             status = .opened
         }
     }

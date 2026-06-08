@@ -681,7 +681,7 @@ struct InstanceRow: View {
     /// badge 顶部微调，与 title 文字视觉对齐
     private static let badgeTopAlignmentPadding: CGFloat = 0
     /// 行水平内边距
-    private static let rowHorizontalPadding: CGFloat = 10
+    private static let rowHorizontalPadding: CGFloat = 8
     private static let rowHeight: CGFloat = 65
     /// 行垂直内边距（紧凑模式）
     private static let compactVerticalPadding: CGFloat = 4
@@ -1025,18 +1025,18 @@ struct InstanceRow: View {
         let firstPrompt = session.firstUserPrompt ?? ""
         if firstPrompt.isEmpty {
             return Text(session.projectName)
-                .font(BilingualFont.font(session.projectName, size: projectTitleFontSize))
+                .font(BilingualFont.font(session.projectName, size: projectTitleFontSize, style: .regular))
                 .foregroundColor(.white.opacity(0.84))
         }
 
         return Text(session.projectName)
-            .font(BilingualFont.font(session.projectName, size: projectTitleFontSize))
+            .font(BilingualFont.font(session.projectName, size: projectTitleFontSize, style: .regular))
             .foregroundColor(.white.opacity(0.84))
         + Text(" · ")
             .font(.system(size: projectTitleFontSize, weight: .medium))
             .foregroundColor(.white.opacity(0.34))
         + Text(firstPrompt)
-            .font(BilingualFont.font(firstPrompt, size: sessionTitleFontSize))
+            .font(.system(size: sessionTitleFontSize, weight: .light))
             .foregroundColor(.white)
     }
 

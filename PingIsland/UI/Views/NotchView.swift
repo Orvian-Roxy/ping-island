@@ -28,8 +28,10 @@ private enum NotchMetrics {
     static let bellIndicatorSize: CGFloat = 12
     static let overlayHeight: CGFloat = 1
     static let shadowRadius: CGFloat = 5
-    static let openedHorizontalPadding: CGFloat = 20
+    static let openedHorizontalPadding: CGFloat = 10
     static let openedBottomPadding: CGFloat = 12
+    /// Margin from visible black edge to session list row background
+    static let sessionListMargin: CGFloat = 10
     // Detachment hint
     static let hintArrowWidth: CGFloat = 76
     static let hintArrowHeight: CGFloat = 40
@@ -279,7 +281,9 @@ struct NotchView: View {
     }
 
     private var openedContentLayoutWidth: CGFloat {
-        max(0, viewModel.openedSize.width - NotchMetrics.openedHorizontalPadding * 2)
+        // visibleBlackWidth = panelWidth - horizontalInset*2 = 638 - 38 = 600
+        // contentWidth = visibleBlackWidth - sessionListMargin*2 = 600 - 20 = 580
+        max(0, viewModel.openedSize.width - cornerRadiusInsets.opened.top * 2 - NotchMetrics.sessionListMargin * 2)
     }
 
     private var openedContentAvailableHeight: CGFloat {
@@ -383,9 +387,8 @@ struct NotchView: View {
             : cornerRadiusInsets.closed.bottom
 
         return notchLayout
-            .frame(maxWidth: isOpened ? notchSize.width : nil, alignment: .top)
             .padding(.horizontal, horizontalInset)
-            .padding([.horizontal, .bottom], isOpened ? 12 : 0)
+            .padding(.bottom, isOpened ? 12 : 0)
             .background(.black)
             .clipShape(currentNotchShape)
             .overlay(alignment: .top) {
@@ -446,7 +449,7 @@ struct NotchView: View {
 
     @ViewBuilder
     private var notchLayout: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .center, spacing: 0) {
             // Header row - always present, contains pet and spinner that persist across states
             headerRow
                 .frame(height: max(24, closedNotchSize.height))
@@ -455,7 +458,6 @@ struct NotchView: View {
             // Main content only when opened
             if viewModel.status == .opened {
                 contentView
-                    .frame(width: openedContentLayoutWidth) // Fixed width to prevent reflow
                     .zIndex(0)
                     .transition(
                         .asymmetric(
@@ -588,7 +590,7 @@ struct NotchView: View {
                     displayStyle: openedHeaderUsageDisplayStyle,
                     locale: settings.locale
                 )
-                .padding(.leading, viewModel.openReason == .notification && coordinator.activeCompletionNotification != nil ? 6 : 4)
+                .padding(.leading, viewModel.openReason == .notification && coordinator.activeCompletionNotification != nil ? 6 : NotchMetrics.sessionListMargin)
                 .layoutPriority(1)
                 .zIndex(200)
             }
@@ -606,7 +608,7 @@ struct NotchView: View {
                 action: { coordinator.openSettingsWindow() }
             )
         }
-        .padding(.trailing, 12)
+        .padding(.trailing, NotchMetrics.sessionListMargin)
         .frame(maxWidth: .infinity)
     }
 
@@ -635,7 +637,6 @@ struct NotchView: View {
                 coordinator.clearCompletionNotifications(keepPanelOpen: true)
             }
         )
-        .frame(width: openedContentLayoutWidth) // Fixed width to prevent text reflow
         // Removed .id() - was causing view recreation and performance issues
     }
 
