@@ -28,6 +28,8 @@ private enum NotchMetrics {
     static let bellIndicatorSize: CGFloat = 12
     static let overlayHeight: CGFloat = 1
     static let shadowRadius: CGFloat = 5
+    static let openedHorizontalPadding: CGFloat = 20
+    static let openedBottomPadding: CGFloat = 12
     // Detachment hint
     static let hintArrowWidth: CGFloat = 76
     static let hintArrowHeight: CGFloat = 40
@@ -281,6 +283,19 @@ struct NotchView: View {
 
     private var closedInnerWidth: CGFloat {
         max(0, closedContentWidth - (cornerRadiusInsets.closed.bottom * 2))
+    }
+
+    private var openedContentLayoutWidth: CGFloat {
+        max(0, viewModel.openedSize.width - NotchMetrics.openedHorizontalPadding * 2)
+    }
+
+    private var openedContentAvailableHeight: CGFloat {
+        max(
+            0,
+            viewModel.openedSize.height
+                - closedNotchSize.height
+                - NotchMetrics.openedBottomPadding
+        )
     }
 
     // MARK: - Corner Radii

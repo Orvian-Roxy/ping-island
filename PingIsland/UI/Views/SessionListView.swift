@@ -855,6 +855,7 @@ struct InstanceRow: View {
         }
         .padding(.horizontal, Self.rowHorizontalPadding)
         .padding(.vertical, usesSingleLineCompactLayout ? Self.compactVerticalPadding : Self.expandedVerticalPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .onTapGesture(count: 2) {
             onSelect()
