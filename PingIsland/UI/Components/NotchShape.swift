@@ -19,6 +19,16 @@ struct NotchShape: Shape {
         self.bottomCornerRadius = bottomCornerRadius
     }
 
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get {
+            .init(topCornerRadius, bottomCornerRadius)
+        }
+        set {
+            topCornerRadius = newValue.first
+            bottomCornerRadius = newValue.second
+        }
+    }
+
     func path(in rect: CGRect) -> Path {
         var path = Path()
 
