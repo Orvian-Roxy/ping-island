@@ -482,19 +482,20 @@ struct NotchView: View {
                     .frame(width: closedInnerWidth, height: closedNotchSize.height)
             } else {
                 let petStatus = closedMascotStatus
-                HStack(alignment: .center, spacing: 0) {
-                    // Left side - pet fades out when opened.
-                    let petProvider = latestMascotSourceSession(from: sessionMonitor.instances)?.provider
-                    MascotView(
-                        status: petStatus,
-                        provider: petProvider,
-                        gifURL: settings.gifURL(for: petStatus, provider: petProvider),
-                        isIdleProtectionActive: settings.idleAutoRoutePromptsToTerminalActive,
-                        size: petIconSize,
-                        showOverlays: false
-                    )
-                    .frame(width: viewModel.status == .opened ? 0 : sideWidth)
-                    .opacity(viewModel.status == .opened || !showsClosedLeadingIcon ? 0 : 1)
+                HStack(spacing: 0) {
+                    // Left side - pet only visible while closed.
+                    if viewModel.status != .opened && showsClosedLeadingIcon {
+                        let petProvider = latestMascotSourceSession(from: sessionMonitor.instances)?.provider
+                        MascotView(
+                            status: petStatus,
+                            provider: petProvider,
+                            gifURL: settings.gifURL(for: petStatus, provider: petProvider),
+                            isIdleProtectionActive: settings.idleAutoRoutePromptsToTerminalActive,
+                            size: petIconSize,
+                            showOverlays: false
+                        )
+                        .frame(width: sideWidth)
+                    }
 
                     // Center content
                     if viewModel.status == .opened {
@@ -503,16 +504,17 @@ struct NotchView: View {
                         closedCenterContent
                     }
 
-                    // Right side - fades out when opened.
-                    ZStack {
-                        if hasManualAttentionIndicator {
-                            BellIndicatorIcon(size: NotchMetrics.bellIndicatorSize, color: closedIndicatorTone.emphasisColor)
-                        } else if activeSessionCount > 0 {
-                            SessionCountIndicator(count: activeSessionCount)
+                    // Right side - only visible while closed.
+                    if viewModel.status != .opened {
+                        ZStack {
+                            if hasManualAttentionIndicator {
+                                BellIndicatorIcon(size: NotchMetrics.bellIndicatorSize, color: closedIndicatorTone.emphasisColor)
+                            } else if activeSessionCount > 0 {
+                                SessionCountIndicator(count: activeSessionCount)
+                            }
                         }
+                        .frame(width: closedTrailingWidth, alignment: .trailing)
                     }
-                    .frame(width: viewModel.status == .opened ? 0 : closedTrailingWidth, alignment: .trailing)
-                    .opacity(viewModel.status == .opened ? 0 : 1)
                 }
             }
         }
@@ -567,7 +569,7 @@ struct NotchView: View {
 
     @ViewBuilder
     private var openedHeaderContent: some View {
-        HStack(alignment: .center, spacing: NotchMetrics.headerSpacing) {
+        HStack(spacing: NotchMetrics.headerSpacing) {
             if viewModel.openReason == .notification,
                coordinator.activeCompletionNotification != nil {
                 let notifProvider = coordinator.activeCompletionNotification?.session.provider
@@ -578,7 +580,6 @@ struct NotchView: View {
                     isIdleProtectionActive: settings.idleAutoRoutePromptsToTerminalActive,
                     size: petIconSize
                 )
-                .frame(maxHeight: .infinity, alignment: .center)
                 .padding(.leading, 14)
             }
 
