@@ -482,7 +482,7 @@ struct NotchView: View {
                     .frame(width: closedInnerWidth, height: closedNotchSize.height)
             } else {
                 let petStatus = closedMascotStatus
-                HStack(spacing: 0) {
+                HStack(alignment: .center, spacing: 0) {
                     // Left side - pet fades out when opened.
                     let petProvider = latestMascotSourceSession(from: sessionMonitor.instances)?.provider
                     MascotView(
@@ -567,7 +567,7 @@ struct NotchView: View {
 
     @ViewBuilder
     private var openedHeaderContent: some View {
-        HStack(spacing: NotchMetrics.headerSpacing) {
+        HStack(alignment: .center, spacing: NotchMetrics.headerSpacing) {
             if viewModel.openReason == .notification,
                coordinator.activeCompletionNotification != nil {
                 let notifProvider = coordinator.activeCompletionNotification?.session.provider
@@ -578,7 +578,7 @@ struct NotchView: View {
                     isIdleProtectionActive: settings.idleAutoRoutePromptsToTerminalActive,
                     size: petIconSize
                 )
-                .frame(maxHeight: .infinity)
+                .frame(maxHeight: .infinity, alignment: .center)
                 .padding(.leading, 14)
             }
 
