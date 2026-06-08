@@ -679,21 +679,11 @@ private struct AnimatedShellView<Content: View>: View, Equatable {
     }
 
     var body: some View {
-        // Fixed container at maximum size — content layouts only once.
-        // Animation drives the mask rect (GPU compositing, zero layout cost).
         content()
-            .frame(width: notchWidth, alignment: .top)
+            .frame(width: isOpened ? notchWidth : closedWidth, alignment: .top)
             .padding(.horizontal, horizontalInset)
             .padding(.bottom, isOpened ? NotchMetrics.openedBottomPadding : 0)
             .background(.black)
-            .mask(
-                Rectangle()
-                    .frame(
-                        width: isOpened ? notchWidth : closedWidth,
-                        height: isOpened ? notchHeight : closedHeight
-                    )
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            )
             .clipShape(notchShape)
             .overlay(alignment: .top) {
                 Rectangle()
