@@ -17,7 +17,7 @@ struct SessionListView: View {
     private static let emptyStateTitleFontSize: CGFloat = 13
     private static let emptyStateSubtitleFontSize: CGFloat = 11
     private static let emptyStateMinHeight: CGFloat = 80
-    private static let listGroupSpacing: CGFloat = 4
+    private static let listGroupSpacing: CGFloat = 0
     private static let listRowSpacing: CGFloat = 0
     private static let subagentTopSpacing: CGFloat = 3
     private static let subagentBottomSpacing: CGFloat = 5
