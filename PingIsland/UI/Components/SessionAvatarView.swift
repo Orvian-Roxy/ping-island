@@ -22,13 +22,13 @@ struct SessionAvatarView: View {
                 provider: session.provider,
                 gifURL: mascotGIFURL,
                 isIdleProtectionActive: isIdleProtectionActive,
-                size: 45
+                size: 34
             )
 
             avatarStatusBadge
                 .offset(x: 2, y: 2)
         }
-        .frame(width: 45, height: 45)
+        .frame(width: 34, height: 34)
     }
 
     @ViewBuilder

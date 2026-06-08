@@ -59,8 +59,9 @@ struct NotchView: View {
     @State private var isHovering: Bool = false
     @State private var hasMaskExpanded: Bool = false
 
-    private var petIconSize: CGFloat { 31 }
-    private var openedPetIconSize: CGFloat { 40 }
+    private var petIconSize: CGFloat {
+        max(16, sideWidth - 4)
+    }
 
     /// Pre-computed summary of session state in a single pass.
     /// Optimized: no intermediate array allocations — uses counters and running max.
@@ -407,7 +408,7 @@ struct NotchView: View {
                 maxHeight: isOpened ? notchSize.height : nil,
                 alignment: .top
             )
-            .scaleEffect(x: hasMaskExpanded ? 1 : 0.333, y: 1, anchor: .center)
+            .scaleEffect(x: hasMaskExpanded ? 1 : 0.1, y: 1, anchor: .center)
             .animation(.spring(response: 0.42, dampingFraction: 0.8, blendDuration: 0), value: closedNotchSize)
             .animation(.smooth, value: showClosedActivity)
             .animation(.spring(response: 0.3, dampingFraction: 0.5), value: coordinator.isBouncing)
@@ -575,7 +576,7 @@ struct NotchView: View {
                     provider: notifProvider,
                     gifURL: settings.gifURL(for: .idle, provider: notifProvider),
                     isIdleProtectionActive: settings.idleAutoRoutePromptsToTerminalActive,
-                    size: openedPetIconSize
+                    size: petIconSize
                 )
                 .padding(.leading, 14)
             }
