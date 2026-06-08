@@ -685,7 +685,7 @@ struct InstanceRow: View {
     /// 行垂直内边距（紧凑模式）
     private static let compactVerticalPadding: CGFloat = 4
     /// 行垂直内边距（展开模式）
-    private static let expandedVerticalPadding: CGFloat = 6
+    private static let expandedVerticalPadding: CGFloat = 4
 
     /// Whether we're showing the approval UI
     private var isWaitingForApproval: Bool {
